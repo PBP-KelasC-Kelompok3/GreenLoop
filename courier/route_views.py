@@ -145,6 +145,12 @@ def build_route_payload(request):
 
     return {
         "dateDisplay": format_day_date(today),
+        "courier": {
+            "isOnDuty": bool(getattr(request.user, "courierprofile", None) and request.user.courierprofile.is_on_duty),
+            "isApproved": bool(getattr(request.user, "courierprofile", None) and request.user.courierprofile.is_approved),
+            "plateNumber": getattr(getattr(request.user, "courierprofile", None), "plate_number", ""),
+            "vehicleType": getattr(getattr(request.user, "courierprofile", None), "get_vehicle_type_display", lambda: "")(),
+        },
         "total": len(order),
         "origin": {"lat": origin[0], "lng": origin[1]} if origin else None,
         "locationNote": location_note,

@@ -26,25 +26,27 @@ SECRET_KEY = 'django-insecure-$tf4n)9sygw6c&m!m=xt75rhe#qbf4m#d5^)ikb-d%ko^_p&=k
 
 DEBUG = True
 
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:53172",
+    "http://127.0.0.1:53172",
+    "https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id",
+]
+
+CORS_ALLOW_CREDENTIALS = True
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:51447",
+    "http://127.0.0.1:51447",
+    "http://localhost:53172",
+    "http://127.0.0.1:53172",
+    "https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id",
+]
+
 ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
     'muhammad-fayadh51-greenloop.pws.cs.ui.ac.id',
 ]
-
-
-CSRF_TRUSTED_ORIGINS = [
-    'https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id',
-    'http://localhost:5000',
-    'http://127.0.0.1:5000',
-]
-
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5000',
-    'http://127.0.0.1:5000',
-]
-
-CORS_ALLOW_CREDENTIALS = True
 
 
 INSTALLED_APPS = [
@@ -65,6 +67,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'accounts.local_cors.LocalFlutterCorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',

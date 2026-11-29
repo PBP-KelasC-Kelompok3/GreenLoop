@@ -7,5 +7,4 @@ python-dotenv
 whitenoise
 requests
 midtransclient
-django-cors-headers
 django-cors-headers==4.9.0

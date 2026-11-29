@@ -2,7 +2,7 @@
 {% block title %}Kelola Pesanan | Dashboard Admin{% endblock title %}
 {% block admin_content %}
 <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
-  <div><p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">Dashboard Admin</p><h3 class="fw-bold text-dark mb-1">Pesanan</h3><p class="text-muted small mb-0">Pantau pembayaran dan perbarui status pengiriman pesanan.</p></div>
+  <div><p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">Dashboard Admin</p><h3 class="fw-bold text-dark mb-1">Pesanan</h3><p class="text-muted small mb-0">Perbarui pembayaran, proses packing, serah terima ekspedisi, atau pengambilan Mitra.</p></div>
   <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2">{{ orders|length }} pesanan</span>
 </div>
 <section class="card border-0 shadow-sm rounded-4 p-4 bg-white">
@@ -15,14 +15,14 @@
         <td>{{ order.user.get_full_name|default:order.user.username }}</td>
         <td><span class="badge {% if order.payment_status == 'PAID' %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ order.get_payment_status_display }}</span><div class="small text-muted mt-1">{{ order.get_status_display }}</div></td>
         <td>{{ order.items.count }} item<div class="fw-semibold">Rp {{ order.total_amount|floatformat:0 }}</div></td>
-        <td>{{ order.tracking_number|default:"Belum ada resi" }}</td>
+        <td>{% if order.fulfillment_method == 'self_pickup' %}<span class="badge bg-info-subtle text-info-emphasis">Ambil sendiri</span><div class="small text-muted mt-1">{{ order.pickup_date|date:"d M Y"|default:"Tanggal belum dipilih" }}</div>{% else %}<span class="badge bg-primary-subtle text-primary-emphasis">{{ order.courier_name|default:"Ekspedisi" }} {{ order.courier_service }}</span><div class="small text-muted mt-1">{{ order.tracking_number|default:"Resi belum diinput" }}</div>{% endif %}</td>
         <td style="min-width: 250px"><form method="post" action="{% url 'katalog:update_admin_order' order.order_id %}" class="d-flex flex-column gap-2">
           {% csrf_token %}
           <select class="form-select form-select-sm" name="status" aria-label="Status pesanan">
             <option value="{{ order.status }}">{{ order.get_status_display }} (tetap)</option>
-            {% if order.next_admin_status %}<option value="{{ order.next_admin_status }}">Lanjut ke {{ order.next_admin_status|title }}</option>{% endif %}
+            {% if order.next_admin_status %}<option value="{{ order.next_admin_status }}">Lanjut ke {{ order.next_admin_label }}</option>{% endif %}
           </select>
-          <input class="form-control form-control-sm" type="text" name="tracking_number" value="{{ order.tracking_number }}" maxlength="100" placeholder="Nomor resi" aria-label="Nomor resi">
+          {% if order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' %}<input class="form-control form-control-sm" type="text" name="tracking_number" value="{{ order.tracking_number }}" maxlength="100" placeholder="Masukkan nomor resi JNE/J&T" aria-label="Nomor resi ekspedisi">{% else %}<input type="hidden" name="tracking_number" value="{{ order.tracking_number }}">{% endif %}
           <button class="btn btn-success btn-sm rounded-pill align-self-start px-3" type="submit">Simpan</button>
         </form></td>
       </tr>

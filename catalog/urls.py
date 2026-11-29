@@ -1,5 +1,7 @@
 from django.urls import path
 
+from greenloop.drf_compat import drf_legacy_view
+
 from . import views
 
 app_name = 'katalog'
@@ -19,15 +21,19 @@ urlpatterns = [
     path('admin/pesanan/', views.admin_orders_page, name='admin_orders'),
     path('admin/pesanan/<str:order_id>/update/', views.update_admin_order, name='update_admin_order'),
     path('pesanan/<str:order_id>/', views.order_tracking, name='order_tracking'),
-    path('api/products/', views.get_products, name='get_products'),
-    path('api/products/add/', views.add_product, name='add_product'),
-    path('api/products/edit/<int:id>/', views.edit_product, name='edit_product'),
-    path('api/cart/add/', views.add_to_cart, name='add_to_cart'),
-    path('api/cart/<int:product_id>/', views.update_cart_item, name='update_cart_item'),
-    path('api/shipping/destinations/', views.search_destinations_api, name='search_destinations'),
-    path('api/shipping/calculate/', views.calculate_shipping_api, name='calculate_shipping'),
-    path('api/orders/create/', views.create_order, name='create_order'),
-    path('api/orders/', views.get_orders, name='get_orders'),
-    path('api/orders/<str:order_id>/refresh-payment/', views.refresh_order_payment, name='refresh_order_payment'),
-    path('api/payment/notification/', views.midtrans_notification, name='midtrans_notification'),
+    path('api/products/', drf_legacy_view(views.get_products, ['GET']), name='get_products'),
+    path('api/products/add/', drf_legacy_view(views.add_product, ['POST']), name='add_product'),
+    path('api/products/edit/<int:id>/', drf_legacy_view(views.edit_product, ['POST']), name='edit_product'),
+    path('api/products/delete/<int:id>/', drf_legacy_view(views.delete_product_api, ['POST']), name='delete_product_api'),
+    path('api/cart/', drf_legacy_view(views.get_cart, ['GET']), name='get_cart'),
+    path('api/cart/add/', drf_legacy_view(views.add_to_cart, ['POST']), name='add_to_cart'),
+    path('api/cart/<int:product_id>/', drf_legacy_view(views.update_cart_item, ['POST']), name='update_cart_item'),
+    path('api/shipping/destinations/', drf_legacy_view(views.search_destinations_api, ['GET']), name='search_destinations'),
+    path('api/shipping/calculate/', drf_legacy_view(views.calculate_shipping_api, ['POST']), name='calculate_shipping'),
+    path('api/orders/create/', drf_legacy_view(views.create_order, ['POST']), name='create_order'),
+    path('api/orders/', drf_legacy_view(views.get_orders, ['GET']), name='get_orders'),
+    path('api/admin/orders/', drf_legacy_view(views.admin_orders_api, ['GET']), name='api_admin_orders'),
+    path('api/admin/orders/<str:order_id>/', drf_legacy_view(views.update_admin_order_api, ['POST']), name='api_admin_update_order'),
+    path('api/orders/<str:order_id>/refresh-payment/', drf_legacy_view(views.refresh_order_payment, ['POST']), name='refresh_order_payment'),
+    path('api/payment/notification/', drf_legacy_view(views.midtrans_notification, ['POST']), name='midtrans_notification'),
 ]

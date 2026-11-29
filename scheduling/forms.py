@@ -56,7 +56,15 @@ class PickupScheduleForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['waste_photo'].required = True
+        self.fields['waste_photo'].required = self.instance.pk is None
+ 
+    def clean_estimate_weigth(self):
+        weight = self.cleaned_data.get('estimate_weight')
+        armada = self.cleaned.data.get('armada')
+
+        if weight is not None and weight > 30 and armada == 'MotorBox' :
+            raise forms.ValidationError('Berat Maksimal untuk Motor Box adalah 30')
+        return weight
 
     def clean_waste_photo(self):
         photo = self.cleaned_data.get('waste_photo')
@@ -66,6 +74,10 @@ class PickupScheduleForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        weight = cleaned_data.get('estimated_weight')
+        armada = cleaned_data.get('armada')
+        if weight is not None and armada == 'Motor Box' and weight > 20:
+            self.add_error('armada', 'Motor Box maksimal 20 kg.')
         pickup_date = cleaned_data.get('pickup_date')
         time_slot = cleaned_data.get('pickup_time_slot')
         if pickup_date and time_slot:

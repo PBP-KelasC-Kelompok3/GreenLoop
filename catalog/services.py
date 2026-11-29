@@ -98,6 +98,10 @@ def snap_js_url():
     return _midtrans_hosts()[0] + "/snap/snap.js"
 
 
+def snap_redirect_url(token):
+    return _midtrans_hosts()[0] + "/snap/v2/vtweb/" + token
+
+
 def create_snap_token(order):
     if not settings.MIDTRANS_SERVER_KEY:
         raise ServiceError("Pembayaran belum dikonfigurasi. Tambahkan MIDTRANS_SERVER_KEY.")
@@ -126,7 +130,7 @@ def create_snap_token(order):
             "name": f"Ongkir {order.courier_code.upper()} {order.courier_service}"[:50],
         })
     payload = {
-        "transaction_details": {"order_id": order.order_id, "gross_amount": order.total_amount},
+        "transaction_details": {"order_id": str(order.order_id), "gross_amount": order.total_amount},
         "item_details": items,
         "expiry": {"unit": "hours", "duration": 24},
         "customer_details": {

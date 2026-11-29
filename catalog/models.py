@@ -5,6 +5,7 @@ import uuid
 
 class Product(models.Model):
     name = models.CharField(max_length=255)
+    category = models.CharField(max_length=80, default='Lainnya')
     description = models.TextField()
     image = models.ImageField(upload_to='product_images/', blank=True, null=True)
     price_b2c = models.IntegerField(help_text="Harga Konsumen Publik (B2C)", default=10000)
@@ -21,10 +22,18 @@ class Order(models.Model):
         ('PENDING', 'Menunggu Pembayaran'),
         ('PAID', 'Dibayar - Sedang Diproses'),
         ('PROCESSING', 'Sedang Disiapkan'),
+        ('PACKED', 'Sudah Dikemas'),
+        ('READY_FOR_PICKUP', 'Siap Diambil di Pabrik'),
+        ('COURIER_BOOKED', 'Siap Diserahkan ke Ekspedisi'),
         ('SHIPPED', 'Dalam Pengiriman'),
         ('DELIVERED', 'Terkirim'),
+        ('PICKED_UP', 'Sudah Diambil Mitra'),
         ('CANCELLED', 'Dibatalkan'),
     )
+
+    class FulfillmentMethod(models.TextChoices):
+        COURIER = 'courier', 'Dikirim Ekspedisi'
+        SELF_PICKUP = 'self_pickup', 'Ambil Sendiri di Pabrik'
 
     class PaymentStatus(models.TextChoices):
         PENDING = 'PENDING', 'Menunggu Pembayaran'
@@ -48,6 +57,12 @@ class Order(models.Model):
     )
     total_amount = models.IntegerField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    fulfillment_method = models.CharField(
+        max_length=20,
+        choices=FulfillmentMethod.choices,
+        default=FulfillmentMethod.COURIER,
+    )
+    pickup_date = models.DateField(null=True, blank=True)
     payment_status = models.CharField(max_length=12, choices=PaymentStatus.choices, default=PaymentStatus.PENDING)
     recipient_name = models.CharField(max_length=150, blank=True)
     phone = models.CharField(max_length=25, blank=True)

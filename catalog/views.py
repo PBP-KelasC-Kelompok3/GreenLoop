@@ -24,6 +24,7 @@ from .services import (
     create_snap_token,
     fetch_transaction_status,
     search_destinations,
+    snap_redirect_url,
     snap_js_url,
     valid_notification_signature,
 )
@@ -246,8 +247,72 @@ def admin_orders_page(request):
         return HttpResponseForbidden("Halaman ini hanya untuk Admin.")
     orders = Order.objects.select_related("user").prefetch_related("items").order_by("-created_at")
     for order in orders:
-        order.next_admin_status = {"PAID": "PROCESSING", "PROCESSING": "SHIPPED", "SHIPPED": "DELIVERED"}.get(order.status, "")
+        if order.status == "PAID":
+            order.next_admin_status = "PROCESSING"
+        elif order.status == "PROCESSING":
+            order.next_admin_status = "PACKED"
+        elif order.status == "PACKED":
+            order.next_admin_status = "READY_FOR_PICKUP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "COURIER_BOOKED"
+        elif order.status == "COURIER_BOOKED":
+            order.next_admin_status = "SHIPPED"
+        elif order.status == "SHIPPED":
+            order.next_admin_status = "DELIVERED"
+        elif order.status == "READY_FOR_PICKUP":
+            order.next_admin_status = "PICKED_UP"
+        else:
+            order.next_admin_status = ""
+        order.next_admin_label = dict(Order.STATUS_CHOICES).get(order.next_admin_status, "")
     return render(request, "catalog/admin_orders.html", _page_context(request, orders=orders))
+
+
+@login_required
+@require_GET
+def admin_orders_api(request):
+    if not _is_catalog_admin(request.user):
+        return HttpResponseForbidden("Hanya Admin yang dapat melihat pesanan.")
+    orders = Order.objects.select_related("user").prefetch_related("items").order_by("-created_at")
+    return JsonResponse({"results": [{
+        "order_id": order.order_id,
+        "username": order.user.username,
+        "buyer_name": order.recipient_name or order.user.get_full_name() or order.user.username,
+        "payment_status": order.payment_status,
+        "status": order.status,
+        "fulfillment_method": order.fulfillment_method,
+        "amount": order.total_amount,
+        "courier_name": order.courier_name,
+        "courier_service": order.courier_service,
+        "tracking_number": order.tracking_number,
+        "pickup_date": order.pickup_date.isoformat() if order.pickup_date else None,
+        "created_at": order.created_at.isoformat(),
+        "items": [{"name": item.product_name, "quantity": item.quantity} for item in order.items.all()],
+    } for order in orders]})
+
+
+@login_required
+@require_POST
+def update_admin_order_api(request, order_id):
+    if not _is_catalog_admin(request.user):
+        return HttpResponseForbidden("Hanya Admin yang dapat memperbarui pesanan.")
+    order = get_object_or_404(Order, order_id=order_id)
+    body = _json_body(request) or {}
+    new_status = (request.POST.get("status") or body.get("status") or order.status).strip()
+    tracking_number = (request.POST.get("tracking_number") or body.get("tracking_number") or order.tracking_number).strip()
+    allowed_next = {
+        "PAID": "PROCESSING",
+        "PROCESSING": "PACKED",
+        "PACKED": "READY_FOR_PICKUP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "COURIER_BOOKED",
+        "COURIER_BOOKED": "SHIPPED",
+        "SHIPPED": "DELIVERED",
+        "READY_FOR_PICKUP": "PICKED_UP",
+    }
+    if new_status != order.status and allowed_next.get(order.status) != new_status:
+        return JsonResponse({"detail": "Status pesanan hanya dapat maju sesuai urutan proses."}, status=400)
+    if new_status == "SHIPPED" and order.fulfillment_method != Order.FulfillmentMethod.SELF_PICKUP and not tracking_number:
+        return JsonResponse({"detail": "Masukkan nomor resi JNE/J&T sebelum menandai pesanan sebagai dikirim."}, status=400)
+    order.status = new_status
+    order.tracking_number = tracking_number
+    order.save(update_fields=["status", "tracking_number"])
+    return JsonResponse({"detail": "Status pesanan diperbarui.", "status": order.status})
 
 
 @login_required
@@ -258,12 +323,26 @@ def update_admin_order(request, order_id):
     order = get_object_or_404(Order, order_id=order_id)
     new_status = request.POST.get("status", order.status)
     tracking_number = request.POST.get("tracking_number", "").strip()
-    allowed_next = {"PAID": "PROCESSING", "PROCESSING": "SHIPPED", "SHIPPED": "DELIVERED"}
+    allowed_next = {
+        "PAID": "PROCESSING",
+        "PROCESSING": "PACKED",
+        "PACKED": "READY_FOR_PICKUP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "COURIER_BOOKED",
+        "COURIER_BOOKED": "SHIPPED",
+        "SHIPPED": "DELIVERED",
+        "READY_FOR_PICKUP": "PICKED_UP",
+    }
     if new_status != order.status and allowed_next.get(order.status) != new_status:
         messages.error(request, "Status pesanan hanya dapat maju sesuai urutan proses.")
         return redirect("katalog:admin_orders")
-    if new_status not in (order.status, "PROCESSING", "SHIPPED", "DELIVERED"):
+    if new_status not in (order.status, *allowed_next.values()):
         messages.error(request, "Status pembayaran atau pesanan ini tidak dapat diubah dari halaman ini.")
+        return redirect("katalog:admin_orders")
+    if (
+        new_status == "SHIPPED"
+        and order.fulfillment_method != Order.FulfillmentMethod.SELF_PICKUP
+        and not tracking_number
+    ):
+        messages.error(request, "Masukkan nomor resi JNE/J&T sebelum menandai pesanan sebagai dikirim.")
         return redirect("katalog:admin_orders")
     order.status = new_status
     order.tracking_number = tracking_number
@@ -292,9 +371,15 @@ def order_tracking(request, order_id):
     steps = [
         ("Pesanan dibuat", True),
         ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID),
-        ("Pesanan disiapkan", order.status in ("PROCESSING", "SHIPPED", "DELIVERED")),
-        ("Diserahkan ke kurir", order.status in ("SHIPPED", "DELIVERED")),
-        ("Pesanan diterima", order.status == "DELIVERED"),
+        ("Pesanan dikemas", order.status in ("PACKED", "COURIER_BOOKED", "SHIPPED", "DELIVERED", "READY_FOR_PICKUP", "PICKED_UP")),
+        (
+            "Siap diambil Mitra" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "Diserahkan ke ekspedisi",
+            order.status in ("READY_FOR_PICKUP", "PICKED_UP") if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else order.status in ("SHIPPED", "DELIVERED"),
+        ),
+        (
+            "Sudah diambil" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "Pesanan diterima",
+            order.status == "PICKED_UP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else order.status == "DELIVERED",
+        ),
     ]
     return render(request, "catalog/order_tracking.html", _page_context(
         request,
@@ -313,6 +398,7 @@ def get_products(request):
         item = {
             "id": product.pk,
             "name": product.name,
+            "category": product.category,
             "description": product.description,
             "image_url": product.image.url if product.image else None,
             "price": _unit_price(request.user, product),
@@ -325,6 +411,35 @@ def get_products(request):
             item["price_b2b"] = product.price_b2b
         data.append(item)
     return JsonResponse({"products": data, "is_mitra": is_user_mitra})
+
+
+@login_required
+@require_GET
+def get_cart(request):
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Keranjang hanya tersedia untuk Mitra dan konsumen.")
+    cart = _cart(request)
+    items = []
+    for line in cart["items"]:
+        product = line["product"]
+        items.append({
+            "id": product.pk,
+            "name": product.name,
+            "category": product.category,
+            "description": product.description,
+            "image_url": request.build_absolute_uri(product.image.url) if product.image else None,
+            "unit_price": line["unit_price"],
+            "quantity": line["quantity"],
+            "line_total": line["line_total"],
+            "stock": product.stock,
+            "weight_grams": product.weight_grams,
+        })
+    return JsonResponse({
+        "items": items,
+        "count": cart["count"],
+        "subtotal": cart["subtotal"],
+        "weight_grams": cart["weight_grams"],
+    })
 
 
 @csrf_exempt
@@ -350,6 +465,20 @@ def edit_product(request, id):
         form.save()
         return JsonResponse({"status": "updated"})
     return JsonResponse({"status": "error", "errors": form.errors}, status=400)
+
+
+@login_required
+@require_POST
+def delete_product_api(request, id):
+    if not _is_catalog_admin(request.user):
+        return HttpResponseForbidden("Hanya Admin yang dapat menghapus produk.")
+    product = get_object_or_404(Product, pk=id)
+    image_name = product.image.name if product.image else None
+    image_storage = product.image.storage if product.image else None
+    product.delete()
+    if image_name:
+        image_storage.delete(image_name)
+    return JsonResponse({"status": "deleted"})
 
 
 @login_required
@@ -447,15 +576,37 @@ def create_order(request):
     if not cart["items"]:
         return JsonResponse({"error": "Keranjang kosong."}, status=400)
     data = form.cleaned_data
-    try:
-        shipping_options = get_shipping_options(data["destination_id"], cart["weight_grams"])
-    except ServiceError as error:
-        return JsonResponse({"error": str(error)}, status=502)
-    selected = next((option for option in shipping_options if
-        option["courier_code"].casefold() == data["courier_code"].casefold()
-        and option["service"] == data["courier_service"]), None)
-    if selected is None:
-        return JsonResponse({"error": "Pilihan ongkir berubah. Hitung ulang ongkir lalu pilih kurir."}, status=400)
+    fulfillment_method = data.get("fulfillment_method") or Order.FulfillmentMethod.COURIER
+    if fulfillment_method not in Order.FulfillmentMethod.values:
+        return JsonResponse({"error": "Pilih cara menerima pesanan."}, status=400)
+
+    if fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
+        if not data.get("pickup_date") or data["pickup_date"] < timezone.localdate():
+            return JsonResponse({"error": "Pilih tanggal pengambilan hari ini atau setelahnya."}, status=400)
+        selected = {
+            "cost": 0,
+            "courier_code": "",
+            "courier_name": "",
+            "service": "",
+            "etd": "",
+        }
+    else:
+        if not all((data.get("destination_id"), data.get("destination_label"), data.get("shipping_address", "").strip(), data.get("courier_code"), data.get("courier_service"))):
+            return JsonResponse({"error": "Lengkapi alamat dan pilih layanan ekspedisi."}, status=400)
+        destination_label = data.get("destination_label", "").strip()
+        if _user_is_mitra(request.user) and "depok" not in destination_label.casefold():
+            return JsonResponse({"error": "Pengiriman untuk Mitra hanya tersedia ke alamat di Kota Depok."}, status=400)
+        if _user_is_mitra(request.user) and data.get("courier_code", "").casefold() not in {"jne", "jnt"}:
+            return JsonResponse({"error": "Pengiriman produk Mitra hanya mendukung JNE atau J&T."}, status=400)
+        try:
+            shipping_options = get_shipping_options(data["destination_id"], cart["weight_grams"])
+        except ServiceError as error:
+            return JsonResponse({"error": str(error)}, status=502)
+        selected = next((option for option in shipping_options if
+            option["courier_code"].casefold() == data["courier_code"].casefold()
+            and option["service"] == data["courier_service"]), None)
+        if selected is None:
+            return JsonResponse({"error": "Pilihan ongkir berubah. Hitung ulang ongkir lalu pilih kurir."}, status=400)
 
     locked_products = {}
     try:
@@ -474,13 +625,15 @@ def create_order(request):
                 total_amount=cart["subtotal"] + selected["cost"],
                 recipient_name=data["recipient_name"],
                 phone=data["phone"],
-                shipping_address=data["shipping_address"],
-                destination_id=data["destination_id"],
-                destination_label=data["destination_label"],
+                shipping_address=data.get("shipping_address", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "",
+                destination_id=data.get("destination_id", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "",
+                destination_label=data.get("destination_label", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425",
                 courier_code=selected["courier_code"],
                 courier_name=selected["courier_name"],
                 courier_service=selected["service"],
                 shipping_eta=selected["etd"],
+                fulfillment_method=fulfillment_method,
+                pickup_date=data.get("pickup_date"),
                 stock_reserved=True,
             )
             voucher_code = data.get("voucher_code", "").strip()
@@ -524,6 +677,7 @@ def create_order(request):
     return JsonResponse({
         "order_url": reverse("katalog:order_tracking", args=[order.order_id]),
         "snap_token": order.snap_token,
+        "snap_url": snap_redirect_url(order.snap_token),
         "total_amount": order.total_amount,
     }, status=201)
 
@@ -596,8 +750,21 @@ def get_orders(request):
         "order_id": order.order_id,
         "amount": order.total_amount,
         "status": order.get_status_display(),
+        "status_code": order.status,
         "payment_status": order.get_payment_status_display(),
+        "payment_status_code": order.payment_status,
+        "fulfillment_method": order.fulfillment_method,
+        "subtotal": order.subtotal,
+        "shipping_cost": order.shipping_cost,
+        "destination_label": order.destination_label,
+        "shipping_address": order.shipping_address,
+        "courier_name": order.courier_name,
+        "courier_service": order.courier_service,
+        "tracking_number": order.tracking_number,
+        "pickup_date": order.pickup_date.isoformat() if order.pickup_date else None,
+        "created_at": order.created_at.isoformat(),
+        "snap_url": snap_redirect_url(order.snap_token) if order.payment_status == Order.PaymentStatus.PENDING and order.snap_token else "",
         "tracking_url": reverse("katalog:order_tracking", args=[order.order_id]),
-        "products": [{"name": item.product_name, "quantity": item.quantity} for item in order.items.all()],
+        "products": [{"name": item.product_name, "quantity": item.quantity, "unit_price": item.unit_price} for item in order.items.all()],
     } for order in orders]
     return JsonResponse(data, safe=False)

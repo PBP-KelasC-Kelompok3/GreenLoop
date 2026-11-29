@@ -7,8 +7,12 @@ from .views import home, coming_soon, admin_dashboard
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', home, name='home'),
     path('api/auth/', include('accounts.api_urls')),
+    path('api/pickups/', include('scheduling.api_urls')),
+    path('api/admin/', include('scheduling.admin_api_urls')) ,
+    path('api/mitra/', include('scheduling.mitra_api_urls')) ,
+    path('api/rewards/', include('waste_reward.api_urls')),
+    path('', home, name='home'),
     path('accounts/', include('accounts.urls')),
     path('courier/', include('courier.urls')),
     path('scheduling/', include('scheduling.urls')),

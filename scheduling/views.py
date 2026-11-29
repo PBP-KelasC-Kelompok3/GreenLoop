@@ -22,11 +22,12 @@ from greenloop.impact import estimate_co2e_avoided
 from accounts.permissions import can_manage_greenloop
 from .schedule_rules import PICKUP_TIME_SLOTS, validate_pickup_window
 from functools import wraps
+from django.core import serializers
+from django.http import HttpResponse
 
 
 def _can_manage_pickups(user):
     return can_manage_greenloop(user)
-
 
 def mitra_required(view_func):
     @wraps(view_func)
@@ -37,7 +38,6 @@ def mitra_required(view_func):
             raise PermissionDenied('Halaman ini hanya dapat diakses oleh mitra.')
         return view_func(request, *args, **kwargs)
     return wrapped
-
 
 def _ajax_feedback(request, message, *, errors=None, level='success', status=200, trigger=None):
     response = render(request, 'scheduling/partials/form_feedback.html', {
@@ -153,7 +153,7 @@ def mitra_dashboard(request):
         'current_tier': current_tier,
         'next_tier': next_tier,
         'target_points': target_points,
-        'target_points_display': f'{target_points:,}'.replace(',', '.'),
+        'target_points_di~splay': f'{target_points:,}'.replace(',', '.'),
         'kg_needed': kg_needed,
         'level_progress_pct': level_progress_pct,
     }
@@ -583,3 +583,15 @@ def update_mitra_profile_photo(request):
         previous_photo.delete(save=False)
 
     return JsonResponse({'ok': True, 'photo_url': profile.profile_photo.url})
+
+
+@login_required
+def pickup_schedules_json(request):
+    status_query = request.GET.get("status", "").strip()
+    pickups = PickupSchedule.objects.filter(mitra=request.user)
+    
+    if status_query:
+        projects = projects.filter(status=status_query)
+
+    pickups_json = serializers.serialize("json", pickups)
+    return HttpResponse(pickups_json, content_type="application/json")

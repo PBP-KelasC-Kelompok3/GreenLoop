@@ -188,7 +188,6 @@ Selain itu, biar performanya makin mantap dan memenuhi standar interaktif, kita 
 Dalam pengerjaan modul Mitra, Admin, dan Scheduling ini, OpenAI Codex dan Claude digunakan sebagai rekan diskusi (coding assistant). AI membantu dalam merancang arsitektur logika bisnis, menyusun integrasi partials HTMX untuk interaktivitas, mengimplementasikan dekorator hak akses, serta merapikan struktur file dan dokumentasi. Pendekatan yang dipakai adalah memberikan kebutuhan fitur dan aturan bisnis secara detail terlebih dahulu, meminta AI memeriksa struktur kode yang ada, lalu mengeksekusi penambahan fungsi secara bertahap sambil terus divalidasi.
 
 Meskipun sangat membantu, AI sempat keliru memahami beberapa aturan bisnis lokal dan batasan sistem. Dari hasil code review dan pengujian manual, terdapat beberapa logika yang harus disesuaikan dan dikoreksi secara mandiri:
-
 1. Validasi Waktu Penjemputan: AI sempat mengizinkan pemilihan jam bebas, sehingga harus diperbaiki agar slot otomatis terkunci jika sudah melewati batas jam operasional harian (pukul 16:00 WIB).
 
 2. Alur Verifikasi Ganda Admin: Logika awal dari AI sempat melewatkan tahap persetujuan akun kurir baru, lalu dikoreksi agar pendaftaran kurir wajib melalui proses verifikasi admin dan otentikasi mitra terlebih dahulu.
