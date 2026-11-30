@@ -18,6 +18,13 @@ def points_for_weight(weight_kg):
     return int((weight * POINTS_PER_KILOGRAM).to_integral_value(rounding=ROUND_DOWN))
 
 
+NEXT_MEMBERSHIP_TIER = {
+    "Bronze": "Silver",
+    "Silver": "Gold",
+    "Gold": "Platinum",
+}
+
+
 def membership_tier(balance):
     """Satu aturan level mitra untuk dashboard, profil, dan halaman reward."""
     balance = int(balance or 0)
@@ -28,3 +35,32 @@ def membership_tier(balance):
     if balance >= MEMBERSHIP_THRESHOLDS["Silver"]:
         return "Silver"
     return "Bronze"
+
+
+def membership_progress(balance):
+    """Level, level berikutnya, dan persentase progres untuk kartu poin."""
+    balance = int(balance or 0)
+    tier = membership_tier(balance)
+    next_tier = NEXT_MEMBERSHIP_TIER.get(tier)
+    if next_tier is None:
+        threshold = MEMBERSHIP_THRESHOLDS[tier]
+        return {
+            "tier": tier,
+            "next_tier": tier,
+            "next_threshold": threshold,
+            "points_to_next": 0,
+            "progress": 100,
+            "is_max_level": True,
+        }
+
+    start = MEMBERSHIP_THRESHOLDS[tier]
+    threshold = MEMBERSHIP_THRESHOLDS[next_tier]
+    progress = round((balance - start) / (threshold - start) * 100)
+    return {
+        "tier": tier,
+        "next_tier": next_tier,
+        "next_threshold": threshold,
+        "points_to_next": max(0, threshold - balance),
+        "progress": max(0, min(100, progress)),
+        "is_max_level": False,
+    }

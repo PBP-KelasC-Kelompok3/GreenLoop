@@ -24,7 +24,7 @@ from .services import (
     get_balance,
     redeem_voucher,
 )
-from .points import membership_tier, points_for_weight
+from .points import membership_progress, membership_tier, points_for_weight
 
 
 User = get_user_model()
@@ -878,3 +878,119 @@ class RewardAdminSecurityTests(WasteRewardTestCase):
         voucher.refresh_from_db()
         self.assertFalse(voucher.is_active)
         self.assertTrue(RewardVoucher.objects.filter(pk=voucher.pk).exists())
+
+
+class MembershipProgressTests(TestCase):
+    def test_progress_toward_next_tier(self):
+        for balance, tier, next_tier, threshold, to_next, progress in (
+            (0, 'Bronze', 'Silver', 1000, 1000, 0),
+            (500, 'Bronze', 'Silver', 1000, 500, 50),
+            (1000, 'Silver', 'Gold', 3000, 2000, 0),
+            (2430, 'Silver', 'Gold', 3000, 570, 72),
+            (4000, 'Gold', 'Platinum', 5000, 1000, 50),
+        ):
+            with self.subTest(balance=balance):
+                self.assertEqual(membership_progress(balance), {
+                    'tier': tier,
+                    'next_tier': next_tier,
+                    'next_threshold': threshold,
+                    'points_to_next': to_next,
+                    'progress': progress,
+                    'is_max_level': False,
+                })
+
+    def test_platinum_is_max_level(self):
+        result = membership_progress(9000)
+        self.assertEqual(result['tier'], 'Platinum')
+        self.assertEqual(result['next_tier'], 'Platinum')
+        self.assertEqual(result['points_to_next'], 0)
+        self.assertEqual(result['progress'], 100)
+        self.assertTrue(result['is_max_level'])
+
+
+class RewardApiTests(WasteRewardTestCase):
+    dashboard_url = '/api/rewards/'
+
+    def setUp(self):
+        cache.clear()
+        self.mitra = self.make_user('mitra-api')
+        self.client.force_login(self.mitra)
+
+    def redeem_url(self, voucher):
+        return f'/api/rewards/redeem/{voucher.pk}/'
+
+    def test_dashboard_returns_balance_membership_and_lists(self):
+        self.add_points(self.mitra, 2430, description='Setoran PK-1 · 486,0 kg')
+        cheap = self.make_voucher(title='Diskon Rp10.000', points_cost=200)
+        pricey = self.make_voucher(title='Grosir B2B 15%', points_cost=5000)
+        self.make_voucher(title='Nonaktif', is_active=False)
+        self.make_owned_voucher(self.mitra, cheap)
+
+        response = self.client.get(self.dashboard_url)
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['balance'], 2430)
+        self.assertEqual(data['points_per_kg'], 5)
+        self.assertEqual(data['membership_tier'], 'Silver')
+        self.assertEqual(data['membership']['next_tier'], 'Gold')
+        self.assertEqual(data['membership']['points_to_next'], 570)
+        self.assertEqual(data['membership']['progress'], 72)
+        can_redeem = {row['id']: row['can_redeem'] for row in data['vouchers']}
+        self.assertTrue(can_redeem[cheap.pk])
+        self.assertFalse(can_redeem[pricey.pk])
+        self.assertNotIn('Nonaktif', [row['title'] for row in data['vouchers']])
+        self.assertEqual(len(data['owned_vouchers']), 1)
+        self.assertEqual(data['owned_vouchers'][0]['code'], 'GLV-TESTCODE')
+        self.assertTrue(data['owned_vouchers'][0]['available'])
+        self.assertEqual(data['transactions'][0]['points_delta'], 2430)
+
+    def test_dashboard_rejects_non_mitra(self):
+        self.client.force_login(self.make_user('konsumen-api', role='consumer'))
+        self.assertEqual(self.client.get(self.dashboard_url).status_code, 403)
+
+    def test_dashboard_requires_login(self):
+        self.client.logout()
+        self.assertIn(self.client.get(self.dashboard_url).status_code, (401, 403))
+
+    def test_redeem_returns_code_balance_membership_and_transaction(self):
+        self.add_points(self.mitra, 1100)
+        voucher = self.make_voucher(title='Diskon Rp10.000', points_cost=200)
+
+        response = self.client.post(self.redeem_url(voucher))
+
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        self.assertEqual(data['balance'], 900)
+        self.assertEqual(data['membership']['tier'], 'Bronze')
+        self.assertEqual(data['membership']['points_to_next'], 100)
+        owned = UserVoucher.objects.get(user=self.mitra)
+        self.assertEqual(data['voucher']['code'], owned.code)
+        self.assertTrue(data['voucher']['available'])
+        self.assertEqual(data['transaction']['points_delta'], -200)
+        self.assertEqual(data['transaction']['balance_after'], 900)
+        self.assertEqual(get_balance(self.mitra), 900)
+
+    def test_redeem_with_insufficient_points_returns_409(self):
+        self.add_points(self.mitra, 100)
+        voucher = self.make_voucher(points_cost=200)
+
+        response = self.client.post(self.redeem_url(voucher))
+
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('belum cukup', response.json()['detail'])
+        self.assertFalse(UserVoucher.objects.filter(user=self.mitra).exists())
+        self.assertEqual(get_balance(self.mitra), 100)
+
+    def test_redeem_inactive_voucher_returns_404(self):
+        self.add_points(self.mitra, 1000)
+        voucher = self.make_voucher(is_active=False)
+
+        self.assertEqual(self.client.post(self.redeem_url(voucher)).status_code, 404)
+        self.assertEqual(get_balance(self.mitra), 1000)
+
+    def test_redeem_rejects_non_mitra_and_get(self):
+        voucher = self.make_voucher()
+        self.assertEqual(self.client.get(self.redeem_url(voucher)).status_code, 405)
+        self.client.force_login(self.make_user('konsumen-redeem', role='consumer'))
+        self.assertEqual(self.client.post(self.redeem_url(voucher)).status_code, 403)
