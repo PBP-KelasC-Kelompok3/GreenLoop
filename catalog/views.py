@@ -442,7 +442,6 @@ def get_cart(request):
     })
 
 
-@csrf_exempt
 @require_POST
 def add_product(request):
     if not _is_catalog_admin(request.user):
@@ -454,7 +453,6 @@ def add_product(request):
     return JsonResponse({"status": "error", "errors": form.errors}, status=400)
 
 
-@csrf_exempt
 @require_POST
 def edit_product(request, id):
     if not _is_catalog_admin(request.user):

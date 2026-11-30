@@ -138,16 +138,28 @@ Gunakan Python yang kompatibel dengan Django 5.2. Dari direktori root proyek:
 py -3 -m venv env
 .\env\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Isi `SECRET_KEY` di `.env` lokal dengan key privat yang dibuat secara lokal (misalnya melalui `django.core.management.utils.get_random_secret_key()`). Jangan menaruh key di source, membagikannya, atau meng-commit `.env`. Konfigurasi development memakai `DJANGO_ENV=development`, `DEBUG=true`, cookie HTTP non-Secure, dan SQLite. Setelah environment siap, jalankan:
+
+```powershell
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Buka `http://127.0.0.1:8000/`. Database lokal memakai SQLite. `createsuperuser` membuat akun administrator Django; alur pengujian peran Mitra/Kurir/Konsumen memerlukan akun dengan profil dan role yang sesuai.
+Buka `http://127.0.0.1:8000/`. `createsuperuser` membuat akun administrator Django; alur pengujian peran Mitra/Kurir/Konsumen memerlukan akun dengan profil dan role yang sesuai.
+
+### Deployment HTTPS
+
+Atur variabel runtime berikut di secret/environment settings platform, bukan di Git: `DJANGO_ENV=production`, `DEBUG=false`, `PRODUCTION=true`, `SECRET_KEY` privat minimal 50 karakter, `ALLOWED_HOSTS` berisi hostname backend yang tepat, serta `CSRF_TRUSTED_ORIGINS` dan `CORS_ALLOWED_ORIGINS` berisi origin HTTPS yang tepat. Isi juga variabel PostgreSQL yang tercantum pada `.env.example`. Aplikasi akan berhenti saat konfigurasi deployment wajib kosong atau tidak aman. Cookie session dan CSRF otomatis memakai Secure; session tetap HttpOnly, nama cookie Django tetap default, dan token CSRF tetap tersedia melalui endpoint bootstrap JSON.
+
+SameSite default dipertahankan pada `Lax`. Gunakan `None` hanya bila Flutter Web dan API terbukti cross-site; browser mewajibkan Secure untuk SameSite=None. HTTPS redirect, HSTS, dan `SECURE_PROXY_SSL_HEADER` sengaja tidak dikonfigurasi otomatis karena repo belum menjelaskan terminasi TLS/header proxy platform. Konfirmasikan hostname final, HTTPS forwarding, dan header tepercaya di platform sebelum mengaktifkannya. Workflow yang ada hanya mendorong source ke PWS dan bukan bukti konfigurasi environment runtime.
 
 Integrasi checkout memerlukan konfigurasi `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `RAJAONGKIR_API_KEY`, dan bila perlu `RAJAONGKIR_ORIGIN_ID`, `RAJAONGKIR_BASE_URL`, serta `RAJAONGKIR_COURIERS` di file `.env` lokal. Jangan commit `.env` atau kredensial API. Kunci pembayaran dan API eksternal tidak diperlukan untuk membuka dashboard Waste & Reward.
 
-Untuk PostgreSQL, setting memilih database produksi melalui `PRODUCTION=True` dan variabel `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, serta `SCHEMA`. Konfigurasi lokal di `greenloop/settings.py` masih memakai `DEBUG=True` dan development secret key; konfigurasi tersebut perlu diamankan sebelum deployment baru.
+Untuk PostgreSQL, setting memilih database melalui `PRODUCTION=True` dan variabel `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, serta `SCHEMA`. Konfigurasi keamanan production dikendalikan terpisah melalui `DJANGO_ENV=production`; lihat bagian Deployment HTTPS.
 
 Tes proyek dijalankan dengan `python manage.py test`; tes khusus Waste & Reward dengan `python manage.py test waste_reward`.
 

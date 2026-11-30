@@ -6,7 +6,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.permissions import can_manage_greenloop
+from accounts.permissions import IsGreenLoopAdmin, IsMitraUser, can_manage_greenloop
 from .api_serializers import (
     AdminRewardVoucherSerializer, RewardTransactionSerializer,
     RewardVoucherSerializer, UserVoucherSerializer,
@@ -18,21 +18,13 @@ from .services import (
 )
 
 
-def _is_mitra(user):
-    profile = getattr(user, 'userprofile', None)
-    return bool(profile and profile.role == 'mitra')
-
-
 def _forbidden(detail):
     return Response({'detail': detail}, status=status.HTTP_403_FORBIDDEN)
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsMitraUser])
 def reward_dashboard(request):
-    if not _is_mitra(request.user):
-        return _forbidden('Waste & Reward hanya tersedia untuk akun Mitra.')
-
     balance = get_balance(request.user)
     vouchers = RewardVoucher.objects.filter(is_active=True)
     owned = UserVoucher.objects.filter(user=request.user).select_related('voucher')
@@ -50,10 +42,8 @@ def reward_dashboard(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsMitraUser])
 def redeem_reward_voucher(request, voucher_id):
-    if not _is_mitra(request.user):
-        return _forbidden('Penukaran Waste Points hanya tersedia untuk akun Mitra.')
     voucher = get_object_or_404(RewardVoucher, pk=voucher_id, is_active=True)
     try:
         owned = redeem_voucher(request.user, voucher.pk)
@@ -75,10 +65,8 @@ def redeem_reward_voucher(request, voucher_id):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsGreenLoopAdmin])
 def admin_reward_vouchers(request):
-    if not can_manage_greenloop(request.user):
-        return _forbidden('Fitur ini hanya tersedia untuk admin.')
     if request.method == 'GET':
         rows = RewardVoucher.objects.all()
         serializer = AdminRewardVoucherSerializer(rows, many=True)
@@ -95,10 +83,8 @@ def admin_reward_vouchers(request):
 
 
 @api_view(['PATCH', 'DELETE'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsGreenLoopAdmin])
 def admin_reward_voucher_detail(request, voucher_id):
-    if not can_manage_greenloop(request.user):
-        return _forbidden('Fitur ini hanya tersedia untuk admin.')
     voucher = get_object_or_404(RewardVoucher, pk=voucher_id)
     if request.method == 'DELETE':
         voucher.is_active = False

@@ -6,17 +6,19 @@ HTTP method enforcement, session authentication, and CSRF checks.
 """
 from functools import wraps
 
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
 
+from rest_framework.authentication import SessionAuthentication
 
-def drf_legacy_view(view, methods):
+
+def drf_legacy_view(view, methods, permissions=None):
     @wraps(view)
     def dispatch(request, *args, **kwargs):
         # Keep the established Django implementation unchanged during migration.
         return view(request._request, *args, **kwargs)
 
     dispatch = authentication_classes([SessionAuthentication])(dispatch)
-    dispatch = permission_classes([AllowAny])(dispatch)
+    perms = permissions if permissions is not None else [AllowAny]
+    dispatch = permission_classes(perms)(dispatch)
     return api_view(methods)(dispatch)

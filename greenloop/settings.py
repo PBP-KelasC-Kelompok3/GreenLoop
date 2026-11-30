@@ -11,42 +11,129 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # =========================================================
-# SECURITY
+# ENVIRONMENT AND SECURITY
 # =========================================================
 
-MIDTRANS_CLIENT_KEY = os.getenv('MIDTRANS_CLIENT_KEY')
-MIDTRANS_SERVER_KEY = os.getenv('MIDTRANS_SERVER_KEY')
-MIDTRANS_IS_PRODUCTION = os.getenv('MIDTRANS_IS_PRODUCTION', 'False').lower() == 'true'
-RAJAONGKIR_API_KEY = os.getenv('RAJAONGKIR_API_KEY')
-RAJAONGKIR_BASE_URL = os.getenv('RAJAONGKIR_BASE_URL', 'https://rajaongkir.komerce.id/api/v1')
-RAJAONGKIR_ORIGIN_ID = os.getenv('RAJAONGKIR_ORIGIN_ID', '153')
-RAJAONGKIR_COURIERS = os.getenv('RAJAONGKIR_COURIERS', 'jne:jnt:sicepat:pos').split(':')
+def _env_bool(name, default):
+    value = os.getenv(name)
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized not in {"true", "false", "1", "0", "yes", "no"}:
+        raise ValueError(f"{name} must be a boolean value.")
+    return normalized in {"true", "1", "yes"}
 
-SECRET_KEY = 'django-insecure-$tf4n)9sygw6c&m!m=xt75rhe#qbf4m#d5^)ikb-d%ko^_p&=k'
 
-DEBUG = True
+def _env_list(name, default=None, required=False):
+    raw_value = os.getenv(name)
+    if raw_value is None:
+        if required:
+            raise RuntimeError(f"{name} must be configured for deployment.")
+        return list(default or [])
+    values = [item.strip() for item in raw_value.split(",") if item.strip()]
+    if required and not values:
+        raise RuntimeError(f"{name} must contain at least one value for deployment.")
+    return values
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:53172",
-    "http://127.0.0.1:53172",
-    "https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id",
-]
+
+PRODUCTION = _env_bool("PRODUCTION", False)
+DJANGO_ENV = os.getenv(
+    "DJANGO_ENV",
+    "production" if PRODUCTION else "development",
+).strip().lower()
+if DJANGO_ENV not in {"development", "production"}:
+    raise RuntimeError("DJANGO_ENV must be either development or production.")
+if PRODUCTION and DJANGO_ENV != "production":
+    raise RuntimeError("PRODUCTION=True requires DJANGO_ENV=production.")
+
+IS_DEPLOYMENT = DJANGO_ENV == "production"
+DEBUG = _env_bool("DEBUG", not IS_DEPLOYMENT)
+if IS_DEPLOYMENT and DEBUG:
+    raise RuntimeError("DEBUG must be False when DJANGO_ENV=production.")
+
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    raise RuntimeError("SECRET_KEY is required; configure it outside source code.")
+if IS_DEPLOYMENT and (
+    SECRET_KEY.startswith("django-insecure-") or len(SECRET_KEY) < 50
+):
+    raise RuntimeError(
+        "Deployment SECRET_KEY is insecure; provide a private key of at least 50 characters."
+    )
+
+MIDTRANS_CLIENT_KEY = os.getenv("MIDTRANS_CLIENT_KEY")
+MIDTRANS_SERVER_KEY = os.getenv("MIDTRANS_SERVER_KEY")
+MIDTRANS_IS_PRODUCTION = _env_bool("MIDTRANS_IS_PRODUCTION", False)
+RAJAONGKIR_API_KEY = os.getenv("RAJAONGKIR_API_KEY")
+RAJAONGKIR_BASE_URL = os.getenv(
+    "RAJAONGKIR_BASE_URL",
+    "https://rajaongkir.komerce.id/api/v1",
+)
+RAJAONGKIR_ORIGIN_ID = os.getenv("RAJAONGKIR_ORIGIN_ID", "153")
+RAJAONGKIR_COURIERS = os.getenv(
+    "RAJAONGKIR_COURIERS",
+    "jne:jnt:sicepat:pos",
+).split(":")
+
+ALLOWED_HOSTS = _env_list(
+    "ALLOWED_HOSTS",
+    default=["localhost", "127.0.0.1"] if not IS_DEPLOYMENT else None,
+    required=IS_DEPLOYMENT,
+)
+if "*" in ALLOWED_HOSTS:
+    raise RuntimeError("ALLOWED_HOSTS must not contain a wildcard.")
+
+CSRF_TRUSTED_ORIGINS = _env_list(
+    "CSRF_TRUSTED_ORIGINS",
+    default=[
+        "http://localhost:51447",
+        "http://127.0.0.1:51447",
+        "http://localhost:53172",
+        "http://127.0.0.1:53172",
+    ] if not IS_DEPLOYMENT else None,
+    required=IS_DEPLOYMENT,
+)
+CORS_ALLOWED_ORIGINS = _env_list(
+    "CORS_ALLOWED_ORIGINS",
+    default=[
+        "http://localhost:53172",
+        "http://127.0.0.1:53172",
+    ] if not IS_DEPLOYMENT else None,
+    required=IS_DEPLOYMENT,
+)
+if IS_DEPLOYMENT and any(
+    not origin.startswith("https://")
+    for origin in (*CSRF_TRUSTED_ORIGINS, *CORS_ALLOWED_ORIGINS)
+):
+    raise RuntimeError(
+        "Deployment CSRF_TRUSTED_ORIGINS and CORS_ALLOWED_ORIGINS must use HTTPS origins."
+    )
 
 CORS_ALLOW_CREDENTIALS = True
 
-CSRF_TRUSTED_ORIGINS = [
-    "http://localhost:51447",
-    "http://127.0.0.1:51447",
-    "http://localhost:53172",
-    "http://127.0.0.1:53172",
-    "https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id",
-]
+# Cookies remain host-only. Their names and HttpOnly behavior are unchanged.
+SESSION_COOKIE_SECURE = IS_DEPLOYMENT
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SECURE = IS_DEPLOYMENT
+# Keep Django's default CSRF_COOKIE_HTTPONLY=False for existing client compatibility.
+# Flutter receives the masked token from /api/auth/csrf/ as JSON.
+SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax").strip()
+CSRF_COOKIE_SAMESITE = os.getenv("CSRF_COOKIE_SAMESITE", "Lax").strip()
+for cookie_setting, cookie_value in (
+    ("SESSION_COOKIE_SAMESITE", SESSION_COOKIE_SAMESITE),
+    ("CSRF_COOKIE_SAMESITE", CSRF_COOKIE_SAMESITE),
+):
+    if cookie_value not in {"Lax", "Strict", "None"}:
+        raise RuntimeError(f"{cookie_setting} must be Lax, Strict, or None.")
+if IS_DEPLOYMENT and (
+    SESSION_COOKIE_SAMESITE == "None" or CSRF_COOKIE_SAMESITE == "None"
+):
+    if not SESSION_COOKIE_SECURE or not CSRF_COOKIE_SECURE:
+        raise RuntimeError("SameSite=None requires Secure cookies over HTTPS.")
 
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    'muhammad-fayadh51-greenloop.pws.cs.ui.ac.id',
-]
+# HTTPS redirect, proxy trust, and HSTS are intentionally not enabled by default:
+# configure them only after confirming the deployment proxy behavior.
+SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", False)
 
 
 INSTALLED_APPS = [
@@ -103,9 +190,7 @@ WSGI_APPLICATION = 'greenloop.wsgi.application'
 # DATABASE
 # =========================================================
 
-PRODUCTION = os.getenv('PRODUCTION', 'False').lower() == 'true'
-
-if PRODUCTION:
+if IS_DEPLOYMENT:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',

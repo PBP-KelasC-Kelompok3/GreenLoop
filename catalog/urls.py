@@ -1,5 +1,7 @@
 from django.urls import path
+from rest_framework.permissions import IsAuthenticated
 
+from accounts.permissions import IsConsumerOrMitraUser, IsGreenLoopAdmin
 from greenloop.drf_compat import drf_legacy_view
 
 from . import views
@@ -22,18 +24,18 @@ urlpatterns = [
     path('admin/pesanan/<str:order_id>/update/', views.update_admin_order, name='update_admin_order'),
     path('pesanan/<str:order_id>/', views.order_tracking, name='order_tracking'),
     path('api/products/', drf_legacy_view(views.get_products, ['GET']), name='get_products'),
-    path('api/products/add/', drf_legacy_view(views.add_product, ['POST']), name='add_product'),
-    path('api/products/edit/<int:id>/', drf_legacy_view(views.edit_product, ['POST']), name='edit_product'),
-    path('api/products/delete/<int:id>/', drf_legacy_view(views.delete_product_api, ['POST']), name='delete_product_api'),
-    path('api/cart/', drf_legacy_view(views.get_cart, ['GET']), name='get_cart'),
-    path('api/cart/add/', drf_legacy_view(views.add_to_cart, ['POST']), name='add_to_cart'),
-    path('api/cart/<int:product_id>/', drf_legacy_view(views.update_cart_item, ['POST']), name='update_cart_item'),
-    path('api/shipping/destinations/', drf_legacy_view(views.search_destinations_api, ['GET']), name='search_destinations'),
-    path('api/shipping/calculate/', drf_legacy_view(views.calculate_shipping_api, ['POST']), name='calculate_shipping'),
-    path('api/orders/create/', drf_legacy_view(views.create_order, ['POST']), name='create_order'),
-    path('api/orders/', drf_legacy_view(views.get_orders, ['GET']), name='get_orders'),
-    path('api/admin/orders/', drf_legacy_view(views.admin_orders_api, ['GET']), name='api_admin_orders'),
-    path('api/admin/orders/<str:order_id>/', drf_legacy_view(views.update_admin_order_api, ['POST']), name='api_admin_update_order'),
-    path('api/orders/<str:order_id>/refresh-payment/', drf_legacy_view(views.refresh_order_payment, ['POST']), name='refresh_order_payment'),
+    path('api/products/add/', drf_legacy_view(views.add_product, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='add_product'),
+    path('api/products/edit/<int:id>/', drf_legacy_view(views.edit_product, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='edit_product'),
+    path('api/products/delete/<int:id>/', drf_legacy_view(views.delete_product_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='delete_product_api'),
+    path('api/cart/', drf_legacy_view(views.get_cart, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='get_cart'),
+    path('api/cart/add/', drf_legacy_view(views.add_to_cart, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='add_to_cart'),
+    path('api/cart/<int:product_id>/', drf_legacy_view(views.update_cart_item, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='update_cart_item'),
+    path('api/shipping/destinations/', drf_legacy_view(views.search_destinations_api, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='search_destinations'),
+    path('api/shipping/calculate/', drf_legacy_view(views.calculate_shipping_api, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='calculate_shipping'),
+    path('api/orders/create/', drf_legacy_view(views.create_order, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='create_order'),
+    path('api/orders/', drf_legacy_view(views.get_orders, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='get_orders'),
+    path('api/admin/orders/', drf_legacy_view(views.admin_orders_api, ['GET'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_orders'),
+    path('api/admin/orders/<str:order_id>/', drf_legacy_view(views.update_admin_order_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_update_order'),
+    path('api/orders/<str:order_id>/refresh-payment/', drf_legacy_view(views.refresh_order_payment, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='refresh_order_payment'),
     path('api/payment/notification/', drf_legacy_view(views.midtrans_notification, ['POST']), name='midtrans_notification'),
 ]
