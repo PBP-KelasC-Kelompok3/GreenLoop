@@ -12,7 +12,7 @@ from .api_serializers import (
     RewardVoucherSerializer, UserVoucherSerializer,
 )
 from .models import RewardTransaction, RewardVoucher, UserVoucher
-from .points import membership_tier
+from .points import POINTS_PER_KILOGRAM, membership_progress, membership_tier
 from .services import (
     InsufficientPoints, VoucherUnavailable, get_balance, redeem_voucher,
 )
@@ -31,8 +31,9 @@ def reward_dashboard(request):
     transactions = RewardTransaction.objects.filter(user=request.user)[:50]
     return Response({
         'balance': balance,
-        'points_per_kg': 5,
+        'points_per_kg': POINTS_PER_KILOGRAM,
         'membership_tier': membership_tier(balance),
+        'membership': membership_progress(balance),
         'vouchers': RewardVoucherSerializer(
             vouchers, many=True, context={'balance': balance},
         ).data,
@@ -57,10 +58,14 @@ def redeem_reward_voucher(request, voucher_id):
     except PermissionDenied as error:
         return Response({'detail': str(error)}, status=status.HTTP_403_FORBIDDEN)
 
+    balance = get_balance(request.user)
+    transaction = RewardTransaction.objects.filter(user=request.user).first()
     return Response({
         'detail': 'Voucher berhasil ditukar.',
-        'balance': get_balance(request.user),
+        'balance': balance,
+        'membership': membership_progress(balance),
         'voucher': UserVoucherSerializer(owned).data,
+        'transaction': RewardTransactionSerializer(transaction).data,
     }, status=status.HTTP_201_CREATED)
 
 

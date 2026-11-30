@@ -13,7 +13,7 @@ from django.utils.timezone import now
 from django.views.decorators.http import require_POST, require_http_methods
 
 from accounts.permissions import can_manage_greenloop
-from .points import POINTS_PER_KILOGRAM, membership_tier
+from .points import POINTS_PER_KILOGRAM, membership_progress
 
 from .forms import RewardVoucherForm
 from .models import RewardTransaction, RewardVoucher, UserVoucher
@@ -158,21 +158,11 @@ def dashboard(request):
     balance = get_balance(request.user)
     query = request.GET.get('q', '').strip()[:100]
 
-    level = membership_tier(balance)
-    if level == 'Platinum':
-        next_level, next_threshold = 'Platinum', 5000
-    elif level == 'Gold':
-        next_level, next_threshold = 'Platinum', 5000
-    elif level == 'Silver':
-        next_level, next_threshold = 'Gold', 3000
-    else:
-        next_level, next_threshold = 'Silver', 1000
-
-    progress_start = {'Bronze': 0, 'Silver': 1000, 'Gold': 3000, 'Platinum': 5000}[level]
-    progress = 100 if level == 'Platinum' else min(
-        100,
-        round((balance - progress_start) / max(1, next_threshold - progress_start) * 100),
-    )
+    membership = membership_progress(balance)
+    level = membership['tier']
+    next_level = membership['next_tier']
+    next_threshold = membership['next_threshold']
+    progress = membership['progress']
 
     transactions_query = RewardTransaction.objects.filter(user=request.user)
     vouchers_query = RewardVoucher.objects.filter(is_active=True)
@@ -267,27 +257,17 @@ def redeem(request, voucher_id):
     else:
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             balance = get_balance(request.user)
-            level = membership_tier(balance)
-            next_level, next_threshold = {
-                'Bronze': ('Silver', 1000),
-                'Silver': ('Gold', 3000),
-                'Gold': ('Platinum', 5000),
-                'Platinum': ('Platinum', 5000),
-            }[level]
-            progress_start = {'Bronze': 0, 'Silver': 1000, 'Gold': 3000, 'Platinum': 5000}[level]
-            progress = 100 if level == 'Platinum' else min(100, round(
-                (balance - progress_start) / max(1, next_threshold - progress_start) * 100
-            ))
+            membership = membership_progress(balance)
             return JsonResponse({
                 'status': 'redeemed',
                 'balance': balance,
                 'balance_display': _format_points(balance),
-                'level': level,
-                'next_level': next_level,
-                'next_threshold': _format_points(next_threshold),
-                'points_to_next': _format_points(max(0, next_threshold - balance)),
-                'progress': progress,
-                'is_max_level': level == 'Platinum',
+                'level': membership['tier'],
+                'next_level': membership['next_tier'],
+                'next_threshold': _format_points(membership['next_threshold']),
+                'points_to_next': _format_points(membership['points_to_next']),
+                'progress': membership['progress'],
+                'is_max_level': membership['is_max_level'],
                 'voucher': {
                     'code': owned.code,
                     'title': owned.voucher.title,
