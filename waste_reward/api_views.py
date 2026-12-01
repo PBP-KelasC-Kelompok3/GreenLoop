@@ -1,3 +1,5 @@
+import re
+
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.shortcuts import get_object_or_404
@@ -20,6 +22,8 @@ from .services import (
 
 
 TRANSACTIONS_PAGE_SIZE = 20
+# Kode buatan UserVoucher.save(): "GLV-" + 12 heksadesimal (data lama 8).
+VOUCHER_CODE_PATTERN = re.compile(r'^GLV-[A-Z0-9]{8,12}$')
 
 
 def _forbidden(detail):
@@ -115,6 +119,42 @@ def redeem_reward_voucher(request, voucher_id):
         'voucher': UserVoucherSerializer(owned).data,
         'transaction': RewardTransactionSerializer(transaction).data,
     }, status=status.HTTP_201_CREATED)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsMitraUser])
+def check_voucher_code(request):
+    """Cek kode voucher milik Mitra sebelum dipakai di checkout (tidak memakainya)."""
+    code = request.GET.get('code', '').strip().upper()
+    if not VOUCHER_CODE_PATTERN.match(code):
+        return Response(
+            {'detail': 'Format kode voucher harus GLV- diikuti 8–12 huruf/angka.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    owned = (
+        UserVoucher.objects.filter(user=request.user, code=code)
+        .select_related('voucher')
+        .first()
+    )
+    if owned is None:
+        return Response(
+            {'detail': 'Kode voucher tidak ditemukan di akun kamu.'},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    if owned.used_at is not None:
+        state, message = 'used', 'Voucher ini sudah dipakai.'
+    elif owned.expires_at <= timezone.now():
+        state, message = 'expired', 'Masa berlaku voucher sudah habis.'
+    elif owned.voucher.kind == RewardVoucher.Kind.WHOLESALE:
+        state, message = 'active', 'Voucher aktif, khusus pesanan grosir B2B.'
+    else:
+        state, message = 'active', 'Voucher aktif dan bisa dipakai saat checkout.'
+    return Response({
+        'status': state,
+        'detail': message,
+        'voucher': UserVoucherSerializer(owned).data,
+    })
 
 
 @api_view(['GET', 'POST'])

@@ -1121,3 +1121,63 @@ class RewardTransactionPaginationTests(WasteRewardTestCase):
 
         self.client.force_login(self.make_user('konsumen-history', role='consumer'))
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+
+class VoucherCodeCheckTests(WasteRewardTestCase):
+    url = '/api/rewards/vouchers/check/'
+
+    def setUp(self):
+        cache.clear()
+        self.mitra = self.make_user('mitra-cek')
+        self.client.force_login(self.mitra)
+        self.voucher = self.make_voucher(title='Diskon Rp10.000')
+
+    def check(self, code):
+        return self.client.get(self.url, {'code': code})
+
+    def test_active_voucher_case_insensitive_and_not_consumed(self):
+        self.make_owned_voucher(self.mitra, self.voucher, code='GLV-AB12CD34EF56')
+
+        response = self.check('  glv-ab12cd34ef56 ')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'active')
+        self.assertEqual(response.json()['voucher']['code'], 'GLV-AB12CD34EF56')
+        self.assertIsNone(UserVoucher.objects.get(user=self.mitra).used_at)
+
+    def test_used_and_expired(self):
+        used = self.make_owned_voucher(self.mitra, self.voucher, code='GLV-USED0001')
+        used.used_at = timezone.now()
+        used.save(update_fields=('used_at',))
+        self.make_owned_voucher(
+            self.mitra, self.voucher, code='GLV-EXPD0001',
+            expires_at=timezone.now() - timedelta(days=1),
+        )
+
+        self.assertEqual(self.check('GLV-USED0001').json()['status'], 'used')
+        self.assertEqual(self.check('GLV-EXPD0001').json()['status'], 'expired')
+
+    def test_wholesale_voucher_mentions_b2b(self):
+        wholesale = self.make_voucher(kind=RewardVoucher.Kind.WHOLESALE, value_label='15%')
+        self.make_owned_voucher(self.mitra, wholesale, code='GLV-GROS0001')
+
+        data = self.check('GLV-GROS0001').json()
+
+        self.assertEqual(data['status'], 'active')
+        self.assertIn('grosir', data['detail'])
+
+    def test_invalid_format_and_unknown_code(self):
+        self.assertEqual(self.check('').status_code, 400)
+        self.assertEqual(self.check('DISKON10').status_code, 400)
+        self.assertEqual(self.check('GLV-12').status_code, 400)
+        self.assertEqual(self.check('GLV-NOTFOUND01').status_code, 404)
+
+    def test_other_users_code_is_not_revealed(self):
+        other = self.make_user('mitra-pemilik')
+        self.make_owned_voucher(other, self.voucher, code='GLV-MILIKLAIN')
+
+        self.assertEqual(self.check('GLV-MILIKLAIN').status_code, 404)
+
+    def test_mitra_only(self):
+        self.client.force_login(self.make_user('konsumen-cek', role='consumer'))
+        self.assertEqual(self.check('GLV-AB12CD34EF56').status_code, 403)
