@@ -105,7 +105,8 @@ def redeem_voucher(user, voucher_id):
         points_spent=voucher.points_cost,
         expires_at=timezone.now() + timedelta(days=voucher.valid_days),
     )
-    RewardTransaction.objects.create(
+    # Disimpan di objek hasil agar pemanggil (mis. API) tidak perlu query ulang.
+    user_voucher.redemption_transaction = RewardTransaction.objects.create(
         user=user,
         kind=RewardTransaction.Kind.REDEMPTION,
         points_delta=-voucher.points_cost,

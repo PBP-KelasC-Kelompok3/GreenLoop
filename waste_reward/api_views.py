@@ -45,21 +45,23 @@ def reward_dashboard(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated, IsMitraUser])
 def redeem_reward_voucher(request, voucher_id):
-    voucher = get_object_or_404(RewardVoucher, pk=voucher_id, is_active=True)
+    # Voucher dicari (dan dikunci) sekali saja di dalam redeem_voucher.
     try:
-        owned = redeem_voucher(request.user, voucher.pk)
+        owned = redeem_voucher(request.user, voucher_id)
     except InsufficientPoints:
         return Response(
             {'detail': 'Poin kamu belum cukup untuk menukar voucher ini.'},
             status=status.HTTP_409_CONFLICT,
         )
     except VoucherUnavailable as error:
-        return Response({'detail': str(error)}, status=status.HTTP_409_CONFLICT)
+        return Response({'detail': str(error)}, status=status.HTTP_404_NOT_FOUND)
     except PermissionDenied as error:
         return Response({'detail': str(error)}, status=status.HTTP_403_FORBIDDEN)
 
-    balance = get_balance(request.user)
-    transaction = RewardTransaction.objects.filter(user=request.user).first()
+    # Entri riwayat milik penukaran ini sendiri (bukan "transaksi terbaru user"),
+    # dan saldo dari balance_after: tanpa query atau agregasi ulang.
+    transaction = owned.redemption_transaction
+    balance = transaction.balance_after
     return Response({
         'detail': 'Voucher berhasil ditukar.',
         'balance': balance,

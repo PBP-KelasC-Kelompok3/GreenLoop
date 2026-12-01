@@ -10,7 +10,9 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError
 from django.db import transaction
+from django.db import connection
 from django.test import Client, RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from scheduling.models import PickupSchedule
@@ -28,6 +30,9 @@ from .points import membership_progress, membership_tier, points_for_weight
 
 
 User = get_user_model()
+# Batas query API reward (lihat RewardApiQueryTests). Naikkan hanya dengan alasan.
+DASHBOARD_QUERIES = 7
+REDEEM_QUERIES = 11
 
 
 class WasteRewardTestCase(TestCase):
@@ -994,3 +999,70 @@ class RewardApiTests(WasteRewardTestCase):
         self.assertEqual(self.client.get(self.redeem_url(voucher)).status_code, 405)
         self.client.force_login(self.make_user('konsumen-redeem', role='consumer'))
         self.assertEqual(self.client.post(self.redeem_url(voucher)).status_code, 403)
+
+
+class RewardApiQueryTests(WasteRewardTestCase):
+    """Jumlah query API reward tetap, tidak bertambah mengikuti jumlah data."""
+
+    def setUp(self):
+        cache.clear()
+        self.mitra = self.make_user('mitra-query')
+        self.client.force_login(self.mitra)
+
+    def seed(self, count):
+        start = UserVoucher.objects.filter(user=self.mitra).count()
+        for index in range(start, start + count):
+            voucher = self.make_voucher(title=f'Voucher {index}')
+            self.make_owned_voucher(self.mitra, voucher, code=f'GLV-Q{index:07d}')
+            self.add_points(self.mitra, 10, reference=f'pickup-query-{index}')
+
+    def count_queries(self, method, url):
+        with CaptureQueriesContext(connection) as context:
+            response = getattr(self.client, method)(url)
+        self.assertLess(response.status_code, 300)
+        return len(context)
+
+    def test_dashboard_query_count_does_not_grow_with_rows(self):
+        self.seed(1)
+        few = self.count_queries('get', '/api/rewards/')
+        self.seed(15)
+        many = self.count_queries('get', '/api/rewards/')
+
+        self.assertEqual(few, many)
+
+    def test_dashboard_query_count_is_fixed(self):
+        self.seed(5)
+        # Sesi + profil (izin Mitra), saldo, katalog, voucher milik + vouchernya
+        # (select_related), satu halaman riwayat.
+        with self.assertNumQueries(DASHBOARD_QUERIES):
+            self.client.get('/api/rewards/')
+
+    def test_redeem_query_count_is_fixed(self):
+        self.add_points(self.mitra, 1000)
+        voucher = self.make_voucher(points_cost=200)
+
+        # Sesi + user + profil, lalu di dalam transaksi: kunci user, kunci
+        # voucher, saldo, cek kode unik, simpan voucher & riwayat (+ savepoint).
+        with self.assertNumQueries(REDEEM_QUERIES):
+            response = self.client.post(f'/api/rewards/redeem/{voucher.pk}/')
+        self.assertEqual(response.status_code, 201)
+
+    def test_two_redeems_in_a_row_charge_points_exactly_twice(self):
+        self.add_points(self.mitra, 500)
+        voucher = self.make_voucher(points_cost=200)
+        url = f'/api/rewards/redeem/{voucher.pk}/'
+
+        first = self.client.post(url).json()
+        second = self.client.post(url).json()
+        third = self.client.post(url)
+
+        self.assertEqual(first['balance'], 300)
+        self.assertEqual(second['balance'], 100)
+        self.assertEqual(third.status_code, 409)
+        self.assertNotEqual(first['voucher']['code'], second['voucher']['code'])
+        self.assertEqual(get_balance(self.mitra), 100)
+        self.assertEqual(UserVoucher.objects.filter(user=self.mitra).count(), 2)
+        self.assertEqual(
+            second['transaction']['balance_after'], 100,
+            'Respons memuat entri riwayat milik penukaran itu sendiri.',
+        )
