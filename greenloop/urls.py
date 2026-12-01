@@ -12,6 +12,7 @@ urlpatterns = [
     path('api/admin/', include('scheduling.admin_api_urls')) ,
     path('api/mitra/', include('scheduling.mitra_api_urls')) ,
     path('api/rewards/', include('waste_reward.api_urls')),
+    path('api/courier/', include('courier.api_urls')),
     path('', home, name='home'),
     path('accounts/', include('accounts.urls')),
     path('courier/', include('courier.urls')),

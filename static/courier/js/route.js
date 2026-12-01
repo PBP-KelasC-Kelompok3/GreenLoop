@@ -413,7 +413,15 @@
     function renderDirections() {
         els.dirs.innerHTML = "";
         els.dirsTitle.textContent = plan.targetName ? "Petunjuk Arah ke " + plan.targetName : "Petunjuk Arah";
-        var steps = plan.directions || [];
+        var steps = (plan.directions || []).map(function (step, index) {
+            return { step: step, index: index };
+        }).filter(function (entry) {
+            if (!entry.step) return false;
+            var text = String((entry.step.text || "").trim() || entry.step.instruction || "")
+                .replace(/[\u00a0\u00ad\u034f\u061c\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/g, "")
+                .trim();
+            return text.length > 0;
+        });
 
         if (!steps.length) {
             var note = !plan.targetId
@@ -423,8 +431,12 @@
             return;
         }
 
-        var current = Math.min(Math.max(stepIndex, 1), steps.length - 1);
-        steps.forEach(function (d, i) {
+        var activeRawIndex = Math.min(Math.max(stepIndex, 1), (plan.directions || []).length - 1);
+        var current = steps.findIndex(function (entry) { return entry.index >= activeRawIndex; });
+        if (current < 0) current = steps.length - 1;
+        steps.forEach(function (entry, i) {
+            var d = entry.step;
+            var label = String((d.text || "").trim() || d.instruction || "").trim();
             var item = el("button", {
                 type: "button",
                 class: "route-step" + (i === current ? " is-current" : ""),
@@ -432,15 +444,14 @@
             }, [
                 el("span", "route-step-icon", [icon(d.icon)]),
                 el("span", "route-step-text", [
-                    el("strong", { text: d.text }),
+                    el("strong", { text: label }),
                     d.distance ? el("small", { text: d.distance }) : null
                 ])
             ]);
-            item.addEventListener("click", function () { setStep(Math.max(i, 1)); });
+            item.addEventListener("click", function () { setStep(Math.max(entry.index, 1)); });
             els.dirs.appendChild(el("li", "", [item]));
         });
     }
-
     /* ===== Peta (Leaflet) ===== */
 
     var map = null, layer = null;
