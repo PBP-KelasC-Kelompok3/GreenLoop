@@ -31,7 +31,7 @@ from .points import membership_progress, membership_tier, points_for_weight
 
 User = get_user_model()
 # Batas query API reward (lihat RewardApiQueryTests). Naikkan hanya dengan alasan.
-DASHBOARD_QUERIES = 7
+DASHBOARD_QUERIES = 8
 REDEEM_QUERIES = 11
 
 
@@ -1032,8 +1032,8 @@ class RewardApiQueryTests(WasteRewardTestCase):
 
     def test_dashboard_query_count_is_fixed(self):
         self.seed(5)
-        # Sesi + profil (izin Mitra), saldo, katalog, voucher milik + vouchernya
-        # (select_related), satu halaman riwayat.
+        # Sesi + user + profil (izin Mitra), saldo, katalog, voucher milik +
+        # vouchernya (select_related), jumlah riwayat + satu halaman riwayat.
         with self.assertNumQueries(DASHBOARD_QUERIES):
             self.client.get('/api/rewards/')
 
@@ -1066,3 +1066,58 @@ class RewardApiQueryTests(WasteRewardTestCase):
             second['transaction']['balance_after'], 100,
             'Respons memuat entri riwayat milik penukaran itu sendiri.',
         )
+
+
+class RewardTransactionPaginationTests(WasteRewardTestCase):
+    url = '/api/rewards/transactions/'
+
+    def setUp(self):
+        cache.clear()
+        self.mitra = self.make_user('mitra-history')
+        self.client.force_login(self.mitra)
+        # 23 setoran + 2 penukaran; makin besar indeks makin baru.
+        for index in range(23):
+            self.add_points(self.mitra, 10, reference=f'pickup-history-{index}')
+        voucher = self.make_voucher(points_cost=10)
+        redeem_voucher(self.mitra, voucher.pk)
+        redeem_voucher(self.mitra, voucher.pk)
+
+    def test_dashboard_returns_first_page_and_next_page(self):
+        data = self.client.get('/api/rewards/').json()
+
+        self.assertEqual(len(data['transactions']), 20)
+        self.assertEqual(data['transactions_count'], 25)
+        self.assertEqual(data['transactions_next_page'], 2)
+        self.assertEqual(data['transactions'][0]['kind'], 'redemption')
+
+    def test_pages_continue_without_overlap(self):
+        first = self.client.get(self.url).json()
+        second = self.client.get(self.url, {'page': 2}).json()
+
+        self.assertEqual(first['page'], 1)
+        self.assertEqual(first['next_page'], 2)
+        self.assertEqual(second['page'], 2)
+        self.assertIsNone(second['next_page'])
+        self.assertEqual(len(second['results']), 5)
+        ids = [row['id'] for row in first['results'] + second['results']]
+        self.assertEqual(len(set(ids)), 25)
+
+    def test_filter_by_kind(self):
+        data = self.client.get(self.url, {'kind': 'redemption'}).json()
+
+        self.assertEqual(data['count'], 2)
+        self.assertEqual({row['kind'] for row in data['results']}, {'redemption'})
+
+    def test_invalid_page_and_kind(self):
+        self.assertEqual(self.client.get(self.url, {'page': 'abc'}).status_code, 400)
+        self.assertEqual(self.client.get(self.url, {'page': 9}).status_code, 404)
+        self.assertEqual(self.client.get(self.url, {'kind': 'bonus'}).status_code, 400)
+
+    def test_only_own_history_and_mitra_only(self):
+        other = self.make_user('mitra-lain')
+        self.add_points(other, 999, reference='pickup-other')
+        data = self.client.get(self.url, {'page': 2}).json()
+        self.assertNotIn(999, [row['points_delta'] for row in data['results']])
+
+        self.client.force_login(self.make_user('konsumen-history', role='consumer'))
+        self.assertEqual(self.client.get(self.url).status_code, 403)

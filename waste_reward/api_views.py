@@ -1,4 +1,5 @@
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -18,8 +19,25 @@ from .services import (
 )
 
 
+TRANSACTIONS_PAGE_SIZE = 20
+
+
 def _forbidden(detail):
     return Response({'detail': detail}, status=status.HTTP_403_FORBIDDEN)
+
+
+def _transaction_page(user, page_number=1, kind=''):
+    """Satu halaman riwayat poin (terbaru dulu), opsional difilter per jenis."""
+    rows = RewardTransaction.objects.filter(user=user)
+    if kind:
+        rows = rows.filter(kind=kind)
+    page = Paginator(rows, TRANSACTIONS_PAGE_SIZE).page(page_number)
+    return {
+        'count': page.paginator.count,
+        'page': page.number,
+        'next_page': page.next_page_number() if page.has_next() else None,
+        'results': RewardTransactionSerializer(page.object_list, many=True).data,
+    }
 
 
 @api_view(['GET'])
@@ -28,7 +46,7 @@ def reward_dashboard(request):
     balance = get_balance(request.user)
     vouchers = RewardVoucher.objects.filter(is_active=True)
     owned = UserVoucher.objects.filter(user=request.user).select_related('voucher')
-    transactions = RewardTransaction.objects.filter(user=request.user)[:50]
+    history = _transaction_page(request.user)
     return Response({
         'balance': balance,
         'points_per_kg': POINTS_PER_KILOGRAM,
@@ -38,8 +56,36 @@ def reward_dashboard(request):
             vouchers, many=True, context={'balance': balance},
         ).data,
         'owned_vouchers': UserVoucherSerializer(owned, many=True).data,
-        'transactions': RewardTransactionSerializer(transactions, many=True).data,
+        # Halaman pertama riwayat; halaman berikutnya lewat /api/rewards/transactions/.
+        'transactions': history['results'],
+        'transactions_count': history['count'],
+        'transactions_next_page': history['next_page'],
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsMitraUser])
+def reward_transactions(request):
+    kind = request.GET.get('kind', '').strip()
+    if kind and kind not in RewardTransaction.Kind.values:
+        return Response(
+            {'detail': 'Jenis riwayat tidak dikenal.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        return Response(
+            _transaction_page(request.user, request.GET.get('page', 1), kind),
+        )
+    except PageNotAnInteger:
+        return Response(
+            {'detail': 'Nomor halaman harus berupa angka.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    except EmptyPage:
+        return Response(
+            {'detail': 'Halaman riwayat tidak ditemukan.'},
+            status=status.HTTP_404_NOT_FOUND,
+        )
 
 
 @api_view(['POST'])
