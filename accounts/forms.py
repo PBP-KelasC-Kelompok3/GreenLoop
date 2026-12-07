@@ -251,3 +251,39 @@ class RegisterForm(UserCreationForm):
                 user.first_name = full_name
                 user.last_name = ''
                 user.save(update_fields=['first_name', 'last_name'])
+
+
+class UserAccountEditForm(forms.ModelForm):
+    email = forms.EmailField(required=True, label='Email')
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'first_name', 'last_name']
+        labels = {
+            'username': 'Username',
+            'email': 'Email',
+            'first_name': 'Nama Depan',
+            'last_name': 'Nama Belakang',
+        }
+
+    def clean_username(self):
+        username = (self.cleaned_data.get('username') or '').strip()
+        if not username:
+            raise forms.ValidationError('Username wajib diisi.')
+        if User.objects.filter(username__iexact=username).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError('Username sudah dipakai akun lain.')
+        return username
+
+    def clean_email(self):
+        email = (self.cleaned_data.get('email') or '').strip().lower()
+        if not email:
+            raise forms.ValidationError('Email wajib diisi.')
+        if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError('Email sudah dipakai akun lain.')
+        return email
+
+    def clean_first_name(self):
+        return (self.cleaned_data.get('first_name') or '').strip()
+
+    def clean_last_name(self):
+        return (self.cleaned_data.get('last_name') or '').strip()

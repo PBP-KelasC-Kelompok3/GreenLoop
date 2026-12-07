@@ -207,3 +207,24 @@ class UserProfileUpdateSerializer(serializers.Serializer):
             profile.save(update_fields=sorted(courier_fields))
 
         return instance
+
+
+
+class AccountDeactivationSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def to_internal_value(self, data):
+        if hasattr(data, 'keys'):
+            unexpected = set(data.keys()) - {'password'}
+            if unexpected:
+                raise serializers.ValidationError({
+                    field: ['Field ini tidak diizinkan.']
+                    for field in sorted(unexpected)
+                })
+        return super().to_internal_value(data)
+
+    def validate_password(self, value):
+        user = self.context['request'].user
+        if not user.check_password(value):
+            raise serializers.ValidationError('Password saat ini salah.')
+        return value
