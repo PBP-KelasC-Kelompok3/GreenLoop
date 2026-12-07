@@ -1,12 +1,12 @@
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.local_cors import LocalSessionAuthentication
 from .models import Order, OrderReview
 
 
@@ -40,7 +40,7 @@ def _consumer_only(request):
 
 
 class ConsumerReviewListAPIView(APIView):
-    authentication_classes = (SessionAuthentication,)
+    authentication_classes = (LocalSessionAuthentication,)
     permission_classes = (IsAuthenticated,)
     renderer_classes = (JSONRenderer,)
 
@@ -73,7 +73,7 @@ class ConsumerReviewListAPIView(APIView):
 
 
 class ConsumerOrderReviewAPIView(APIView):
-    authentication_classes = (SessionAuthentication,)
+    authentication_classes = (LocalSessionAuthentication,)
     permission_classes = (IsAuthenticated,)
     renderer_classes = (JSONRenderer,)
 

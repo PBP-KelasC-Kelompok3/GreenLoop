@@ -1,4 +1,5 @@
 """Logika filter periode dan ringkasan untuk halaman Rekap Timbangan."""
+from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -45,9 +46,12 @@ def parse_filters(params, today):
     if period == "today":
         date_from, date_to = today, today
     elif period == "week":
-        date_from, date_to = today - timedelta(days=6), today
+        # "Minggu ini" mengikuti minggu kalender, Senin sampai Minggu.
+        date_from = today - timedelta(days=today.weekday())
+        date_to = date_from + timedelta(days=6)
     elif period == "month":
-        date_from, date_to = today.replace(day=1), today
+        date_from = today.replace(day=1)
+        date_to = today.replace(day=monthrange(today.year, today.month)[1])
     elif period == "custom":
         date_from, date_to = start, end
     else:  # all
