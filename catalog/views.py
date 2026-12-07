@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Count, F
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,7 +18,7 @@ from waste_reward.models import UserVoucher
 from waste_reward.services import VoucherUnavailable, apply_voucher_at_checkout
 
 from .forms import CheckoutForm, ProductForm
-from .models import CheckoutPromotion, Order, OrderItem, Product
+from .models import CheckoutPromotion, Order, OrderItem, Product, ProductFavorite
 from .services import (
     ServiceError,
     calculate_shipping as get_shipping_options,
@@ -206,12 +206,14 @@ def product_detail(request, product_id):
     if _is_catalog_admin(request.user):
         return redirect("katalog:admin_products")
     product = get_object_or_404(Product, pk=product_id)
+    is_favorited = request.user.is_authenticated and ProductFavorite.objects.filter(user=request.user, product=product).exists()
     return render(request, "catalog/product_detail.html", _page_context(
         request,
         product=product,
         price=_unit_price(request.user, product),
         form=ProductForm(),
         is_admin=_is_catalog_admin(request.user),
+        is_favorited=is_favorited,
     ))
 
 
@@ -410,8 +412,13 @@ def order_tracking(request, order_id):
 @require_GET
 def get_products(request):
     search = request.GET.get("search", "").strip()
-    products = Product.objects.filter(name__icontains=search).order_by("name")
+    sort = request.GET.get("sort", "popular")
+    products = Product.objects.filter(name__icontains=search).annotate(favorite_count=Count("favorites"))
+    products = products.order_by("-favorite_count", "name") if sort == "favorites" else products.order_by("name")
     is_user_mitra = _user_is_mitra(request.user)
+    favorite_ids = set()
+    if request.user.is_authenticated:
+        favorite_ids = set(ProductFavorite.objects.filter(user=request.user).values_list("product_id", flat=True))
     data = []
     for product in products:
         item = {
@@ -424,12 +431,27 @@ def get_products(request):
             "stock": product.stock,
             "weight_grams": product.weight_grams,
             "detail_url": reverse("katalog:product_detail", args=[product.pk]),
+            "favorite_count": product.favorite_count,
+            "is_favorited": product.pk in favorite_ids,
         }
         if _is_catalog_admin(request.user):
             item["price_b2c"] = product.price_b2c
             item["price_b2b"] = product.price_b2b
         data.append(item)
     return JsonResponse({"products": data, "is_mitra": is_user_mitra})
+
+
+def toggle_product_favorite(request, product_id):
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Favorit hanya tersedia untuk Mitra dan konsumen.")
+    product = get_object_or_404(Product, pk=product_id)
+    favorite, created = ProductFavorite.objects.get_or_create(user=request.user, product=product)
+    if not created:
+        favorite.delete()
+    return JsonResponse({
+        "is_favorited": created,
+        "favorite_count": ProductFavorite.objects.filter(product=product).count(),
+    })
 
 
 @login_required

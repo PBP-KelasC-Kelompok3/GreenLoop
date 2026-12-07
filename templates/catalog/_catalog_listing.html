@@ -15,7 +15,11 @@
             {% if is_admin and not is_preview %}<button class="btn btn-outline" type="button" onclick="openProductModal()">+ Tambah Produk</button>{% endif %}
         </div>
     </section>
-    <div class="catalog-toolbar"><span class="catalog-results-label">Produk GreenLoop</span><span id="catalogResultsCount" class="catalog-result-count"></span></div>
+    <nav class="catalog-category-tabs" aria-label="Filter kategori">
+        <button type="button" class="is-active" data-filter="all" onclick="setCatalogFilter('all', this)">Semua</button>
+        <button type="button" data-filter="favorites" onclick="setCatalogFilter('favorites', this)">Favorite</button>
+    </nav>
+    <div class="catalog-toolbar"><span class="catalog-results-label">Produk GreenLoop</span><div class="catalog-toolbar-tools"><label class="catalog-sort-label" for="catalogSort">Urutkan</label><select id="catalogSort" class="catalog-sort" onchange="loadProducts()"><option value="popular">Nama produk</option><option value="favorites">Paling difavoritkan</option></select><span id="catalogResultsCount" class="catalog-result-count"></span></div></div>
     <div id="productContainer" class="product-grid" aria-live="polite"></div>
 </div>
 
@@ -31,6 +35,12 @@
     const productEndpoint = "{% url 'katalog:get_products' %}";
     const addCartEndpoint = "{% url 'katalog:add_to_cart' %}";
     const cartCountElement = document.getElementById('catalog-cart-count');
+    let catalogFilter = 'all';
+    function setCatalogFilter(filter, button) {
+        catalogFilter = filter;
+        document.querySelectorAll('.catalog-category-tabs button').forEach(tab => tab.classList.toggle('is-active', tab === button));
+        loadProducts();
+    }
 
     function showMessage(title, text) {
         document.getElementById('messageTitle').innerText = title;
@@ -54,10 +64,13 @@
         const query = document.getElementById('searchInput').value;
         const container = document.getElementById('productContainer');
         try {
-            const response = await fetch(`${productEndpoint}?search=${encodeURIComponent(query)}`);
+            const sort = document.getElementById('catalogSort').value;
+            const response = await fetch(`${productEndpoint}?search=${encodeURIComponent(query)}&sort=${encodeURIComponent(sort)}`);
             if (!response.ok) throw new Error('Gagal memuat katalog.');
             const data = await response.json();
-            const products = data.products || [];
+            let products = data.products || [];
+            if (catalogFilter === 'favorites') products = products.filter(product => product.is_favorited);
+            else if (catalogFilter !== 'all') products = products.filter(product => product.category === catalogFilter || (catalogFilter === 'Sabun Cuci Piring' && product.name.toLowerCase().includes('sabun cuci piring')));
             document.getElementById('catalogResultsCount').textContent = `${products.length} produk`;
             if (products.length === 0) {
                 container.innerHTML = '<div class="catalog-empty-state"><span class="empty-icon">⌕</span><h2>Produk belum ditemukan</h2><p>Tidak ada produk yang cocok. Coba kata kunci lain.</p></div>';
@@ -70,7 +83,7 @@
                         <p class="product-category">Sabun eco-enzyme</p>
                         <a class="product-title-link" href="${isPreview ? `/katalog/preview/produk/${Number(product.id)}/` : escapeHtml(product.detail_url)}"><h2>${escapeHtml(product.name)}</h2></a>
                         <p class="product-description">${escapeHtml(product.description)}</p>
-                        <div class="product-card-meta"><strong>Rp ${Number(product.price).toLocaleString('id-ID')}</strong><span>${product.stock > 0 ? `Stok ${product.stock}` : 'Stok habis'}</span></div>
+                        <div class="product-card-meta"><strong>Rp ${Number(product.price).toLocaleString('id-ID')}</strong><span>♥ ${Number(product.favorite_count)} · ${product.stock > 0 ? `Stok ${product.stock}` : 'Stok habis'}</span></div>
                         <div class="product-card-actions">
                             <a class="btn btn-outline" href="${isPreview ? `/katalog/preview/produk/${Number(product.id)}/` : escapeHtml(product.detail_url)}">Detail</a>
                             ${canShop ? `<button class="btn btn-primary" type="button" onclick="addToCart(${Number(product.id)})" ${product.stock < 1 ? 'disabled' : ''}>Tambah ke Keranjang</button>` : isPreview ? `<button class="btn btn-primary" type="button" disabled>Tambah ke Keranjang</button>` : (!isAuthenticated && !isAdmin) ? `<a class="btn btn-primary" href="${escapeHtml(loginUrl)}?next=${encodeURIComponent(window.location.pathname + window.location.search)}">Masuk untuk membeli</a>` : ''}
@@ -92,8 +105,11 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Produk tidak dapat ditambahkan.');
-            cartCountElement.textContent = data.count;
-            showMessage('Masuk ke keranjang', 'Produk berhasil ditambahkan ke keranjang belanja.');
+            if (cartCountElement) {
+                cartCountElement.textContent = data.count;
+                cartCountElement.classList.remove('is-empty');
+            }
+            showMessage('Masuk ke daftar checkout', 'Produk berhasil ditambahkan ke daftar checkout. Klik ikon keranjang di header untuk melihatnya.');
         } catch (error) { showMessage('Belum berhasil', error.message); }
     }
     function openProductModal(button = null) {
