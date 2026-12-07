@@ -27,7 +27,9 @@ class ProductForm(forms.ModelForm):
 class CheckoutForm(forms.Form):
     recipient_name = forms.CharField(max_length=150, label='Nama penerima')
     phone = forms.CharField(max_length=25, label='Nomor WhatsApp')
-    shipping_address = forms.CharField(max_length=500, required=False, widget=forms.Textarea(attrs={'rows': 3}), label='Alamat lengkap')
+    shipping_address = forms.CharField(max_length=2000, required=False, widget=forms.Textarea(attrs={'rows': 3}), label='Alamat lengkap')
+    delivery_latitude = forms.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False)
+    delivery_longitude = forms.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, required=False)
     destination_id = forms.CharField(max_length=30, required=False, widget=forms.HiddenInput())
     destination_label = forms.CharField(max_length=200, required=False, widget=forms.HiddenInput())
     courier_code = forms.CharField(max_length=30, required=False, widget=forms.HiddenInput())
@@ -38,6 +40,15 @@ class CheckoutForm(forms.Form):
     )
     pickup_date = forms.DateField(required=False, input_formats=('%Y-%m-%d',))
     voucher_code = forms.CharField(max_length=16, required=False)
+    promotion_code = forms.CharField(max_length=40, required=False)
+
+    def clean(self):
+        cleaned = super().clean()
+        latitude = cleaned.get('delivery_latitude')
+        longitude = cleaned.get('delivery_longitude')
+        if (latitude is None) != (longitude is None):
+            raise forms.ValidationError('Koordinat pin alamat harus dikirim berpasangan.')
+        return cleaned
 
     def clean_destination_id(self):
         value = self.cleaned_data.get('destination_id', '')

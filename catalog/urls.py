@@ -1,10 +1,10 @@
-from django.urls import path
+﻿from django.urls import path
 from rest_framework.permissions import IsAuthenticated
 
 from accounts.permissions import IsConsumerOrMitraUser, IsGreenLoopAdmin
 from greenloop.drf_compat import drf_legacy_view
 
-from . import views
+from . import api_review_views, views
 
 app_name = 'katalog'
 
@@ -28,14 +28,20 @@ urlpatterns = [
     path('api/products/edit/<int:id>/', drf_legacy_view(views.edit_product, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='edit_product'),
     path('api/products/delete/<int:id>/', drf_legacy_view(views.delete_product_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='delete_product_api'),
     path('api/cart/', drf_legacy_view(views.get_cart, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='get_cart'),
+    path('api/promotions/', drf_legacy_view(views.promotions_api, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='promotions_api'),
+    path('api/admin/promotions/', drf_legacy_view(views.admin_promotions_api, ['GET', 'POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='admin_promotions_api'),
+    path('api/admin/promotions/<int:promotion_id>/', drf_legacy_view(views.admin_promotion_detail_api, ['PATCH', 'DELETE'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='admin_promotion_detail_api'),
     path('api/cart/add/', drf_legacy_view(views.add_to_cart, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='add_to_cart'),
     path('api/cart/<int:product_id>/', drf_legacy_view(views.update_cart_item, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='update_cart_item'),
     path('api/shipping/destinations/', drf_legacy_view(views.search_destinations_api, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='search_destinations'),
     path('api/shipping/calculate/', drf_legacy_view(views.calculate_shipping_api, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='calculate_shipping'),
     path('api/orders/create/', drf_legacy_view(views.create_order, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='create_order'),
     path('api/orders/', drf_legacy_view(views.get_orders, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='get_orders'),
+    path('api/orders/<str:order_id>/tracking/', drf_legacy_view(views.track_order_api, ['GET'], permissions=[IsAuthenticated]), name='track_order_api'),
+    path('api/reviews/', api_review_views.ConsumerReviewListAPIView.as_view(), name='consumer_reviews'),
+    path('api/orders/<str:order_id>/review/', api_review_views.ConsumerOrderReviewAPIView.as_view(), name='consumer_order_review'),
     path('api/admin/orders/', drf_legacy_view(views.admin_orders_api, ['GET'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_orders'),
     path('api/admin/orders/<str:order_id>/', drf_legacy_view(views.update_admin_order_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_update_order'),
-    path('api/orders/<str:order_id>/refresh-payment/', drf_legacy_view(views.refresh_order_payment, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='refresh_order_payment'),
+    path('api/orders/<str:order_id>/refresh-payment/', drf_legacy_view(views.refresh_order_payment, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='refresh_order_payment')
     path('api/payment/notification/', drf_legacy_view(views.midtrans_notification, ['POST']), name='midtrans_notification'),
 ]

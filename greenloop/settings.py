@@ -90,6 +90,8 @@ CSRF_TRUSTED_ORIGINS = _env_list(
         "http://127.0.0.1:51447",
         "http://localhost:53172",
         "http://127.0.0.1:53172",
+        "http://localhost:55123",
+        "http://127.0.0.1:55123",
     ] if not IS_DEPLOYMENT else None,
     required=IS_DEPLOYMENT,
 )
@@ -98,6 +100,8 @@ CORS_ALLOWED_ORIGINS = _env_list(
     default=[
         "http://localhost:53172",
         "http://127.0.0.1:53172",
+        "http://localhost:55123",
+        "http://127.0.0.1:55123",
     ] if not IS_DEPLOYMENT else None,
     required=IS_DEPLOYMENT,
 )

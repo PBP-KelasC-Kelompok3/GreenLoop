@@ -92,6 +92,8 @@ def _voucher_json(voucher):
         'title': voucher.title,
         'kind': voucher.kind,
         'kind_display': voucher.get_kind_display(),
+        'target': voucher.target,
+        'target_display': voucher.get_target_display(),
         'value_label': voucher.value_label,
         'points_cost': voucher.points_cost,
         'description': voucher.description,
@@ -165,7 +167,10 @@ def dashboard(request):
     progress = membership['progress']
 
     transactions_query = RewardTransaction.objects.filter(user=request.user)
-    vouchers_query = RewardVoucher.objects.filter(is_active=True)
+    vouchers_query = RewardVoucher.objects.filter(
+        is_active=True,
+        target__in=(RewardVoucher.Target.MITRA, RewardVoucher.Target.ALL),
+    )
     if query:
         transactions_query = transactions_query.filter(description__icontains=query)
         vouchers_query = vouchers_query.filter(

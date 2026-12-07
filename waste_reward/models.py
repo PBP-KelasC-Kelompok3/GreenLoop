@@ -6,6 +6,11 @@ from django.db.models import Q
 
 
 class RewardVoucher(models.Model):
+    class Target(models.TextChoices):
+        MITRA = 'mitra', 'Khusus Mitra'
+        CONSUMER = 'consumer', 'Khusus Konsumen'
+        ALL = 'all', 'Mitra dan Konsumen'
+
     class Kind(models.TextChoices):
         DISCOUNT = 'discount', 'Diskon'
         SHIPPING = 'shipping', 'Gratis ongkir'
@@ -14,6 +19,11 @@ class RewardVoucher(models.Model):
     code = models.SlugField(max_length=40, unique=True)
     title = models.CharField(max_length=100)
     kind = models.CharField(max_length=16, choices=Kind.choices)
+    target = models.CharField(
+        max_length=8,
+        choices=Target.choices,
+        default=Target.MITRA,
+    )
     value_label = models.CharField(max_length=40)
     points_cost = models.PositiveIntegerField()
     description = models.CharField(max_length=160, blank=True)

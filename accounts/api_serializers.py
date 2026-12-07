@@ -28,6 +28,14 @@ class MitraProfileReadSerializer(serializers.ModelSerializer):
             'pic_name',
             'phone_number',
             'operational_hours',
+            'provinsi',
+            'kota',
+            'kecamatan',
+            'kelurahan',
+            'address_detail',
+            'latitude',
+            'longitude',
+            'location_locked',
             'courier_notes',
         )
         read_only_fields = fields
@@ -95,6 +103,14 @@ class UserProfileUpdateSerializer(serializers.Serializer):
     operational_hours = serializers.CharField(
         max_length=50, required=False, allow_blank=True, allow_null=True,
     )
+    provinsi = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
+    kota = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
+    kecamatan = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
+    kelurahan = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
+    address_detail = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    latitude = serializers.FloatField(required=False, allow_null=True)
+    longitude = serializers.FloatField(required=False, allow_null=True)
+    location_locked = serializers.BooleanField(required=False)
     courier_notes = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
     plate_number = serializers.CharField(max_length=15, required=False)
@@ -106,7 +122,9 @@ class UserProfileUpdateSerializer(serializers.Serializer):
     COMMON_FIELDS = {'username', 'email', 'first_name', 'last_name'}
     MITRA_FIELDS = {
         'business_name', 'business_type', 'pic_name', 'phone_number',
-        'operational_hours', 'courier_notes',
+        'operational_hours', 'provinsi', 'kota', 'kecamatan', 'kelurahan',
+        'address_detail', 'latitude', 'longitude', 'location_locked',
+        'courier_notes',
     }
     COURIER_FIELDS = {'plate_number', 'vehicle_type'}
 
@@ -154,25 +172,44 @@ class UserProfileUpdateSerializer(serializers.Serializer):
         return plate
 
     def validate(self, attrs):
-        mitra_fields = self.MITRA_FIELDS.intersection(attrs)
-        if mitra_fields:
+        mitra_form_fields = set(MitraProfileForm.Meta.fields).intersection(attrs)
+        if mitra_form_fields:
             try:
                 profile = self.instance.user.profile
             except ObjectDoesNotExist:
                 raise serializers.ValidationError({
                     field: ['Profil Mitra tidak tersedia.']
-                    for field in sorted(mitra_fields)
+                    for field in sorted(mitra_form_fields)
                 })
 
             form_data = {
                 field: getattr(profile, field) or ''
                 for field in MitraProfileForm.Meta.fields
             }
-            form_data.update({field: attrs[field] for field in mitra_fields})
+            form_data.update({field: attrs[field] for field in mitra_form_fields})
             form = MitraProfileForm(data=form_data, instance=profile)
             if not form.is_valid():
                 raise serializers.ValidationError(form.errors)
             self._mitra_form = form
+
+        mitra_fields = self.MITRA_FIELDS.intersection(attrs)
+        if mitra_fields:
+            try:
+                self._mitra_profile = self.instance.user.profile
+            except ObjectDoesNotExist:
+                raise serializers.ValidationError({
+                    field: ['Profil Mitra tidak tersedia.']
+                    for field in sorted(mitra_fields)
+                })
+
+        if ('latitude' in attrs) != ('longitude' in attrs):
+            raise serializers.ValidationError(
+                'Latitude dan longitude harus dikirim bersama-sama.'
+            )
+        if attrs.get('latitude') is not None and not -90 <= attrs['latitude'] <= 90:
+            raise serializers.ValidationError({'latitude': 'Latitude di luar rentang valid.'})
+        if attrs.get('longitude') is not None and not -180 <= attrs['longitude'] <= 180:
+            raise serializers.ValidationError({'longitude': 'Longitude di luar rentang valid.'})
 
         courier_fields = self.COURIER_FIELDS.intersection(attrs)
         if courier_fields:
@@ -196,7 +233,13 @@ class UserProfileUpdateSerializer(serializers.Serializer):
 
         mitra_fields = self.MITRA_FIELDS.intersection(validated_data)
         if mitra_fields:
-            profile = self._mitra_form.save(commit=False)
+            form_fields = set(MitraProfileForm.Meta.fields).intersection(mitra_fields)
+            if form_fields:
+                profile = self._mitra_form.save(commit=False)
+            else:
+                profile = self._mitra_profile
+            for field in mitra_fields - form_fields:
+                setattr(profile, field, validated_data[field])
             profile.save(update_fields=sorted(mitra_fields))
 
         courier_fields = self.COURIER_FIELDS.intersection(validated_data)

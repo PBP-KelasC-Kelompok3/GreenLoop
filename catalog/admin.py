@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Order, OrderItem, Product
+from .models import CheckoutPromotion, Order, OrderItem, Product
 
 
 @admin.register(Product)
@@ -23,3 +23,11 @@ class OrderAdmin(admin.ModelAdmin):
     list_editable = ('status', 'tracking_number')
     readonly_fields = ('order_id', 'user', 'subtotal', 'shipping_cost', 'total_amount', 'goods_discount', 'shipping_discount', 'created_at')
     inlines = (OrderItemInline,)
+
+
+@admin.register(CheckoutPromotion)
+class CheckoutPromotionAdmin(admin.ModelAdmin):
+    list_display = ('title', 'code', 'target', 'discount_type', 'discount_value', 'minimum_subtotal', 'is_active')
+    list_filter = ('target', 'discount_type', 'is_active')
+    search_fields = ('title', 'code')
+    list_editable = ('is_active',)

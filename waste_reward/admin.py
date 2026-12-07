@@ -8,10 +8,10 @@ from .models import RewardTransaction, RewardVoucher, UserVoucher
 class RewardVoucherAdmin(admin.ModelAdmin):
     actions = ('activate_vouchers', 'deactivate_vouchers')
     list_display = (
-        'title', 'kind', 'value_label', 'points_cost', 'valid_days',
+        'title', 'kind', 'target', 'value_label', 'points_cost', 'valid_days',
         'redemption_count', 'is_active',
     )
-    list_filter = ('kind', 'is_active')
+    list_filter = ('kind', 'target', 'is_active')
     search_fields = ('title', 'value_label', 'code', 'description')
     ordering = ('sort_order', 'points_cost')
     list_per_page = 50

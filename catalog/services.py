@@ -66,21 +66,70 @@ def calculate_shipping(destination_id, weight_grams):
     if response.status_code != 200:
         raise ServiceError(_ro_message(body, "Tidak ada pilihan pengiriman untuk tujuan ini."))
     options = []
+    cargo_markers = ("JTR", "KARGO", "CARGO", "TRUCKING")
     for item in body.get("data") or []:
+        service = str(item.get("service") or "").strip()
+        description = str(item.get("description") or "").strip()
+        # Barang GreenLoop dibeli per produk; layanan trucking/kargo dengan
+        # tarif minimum besar tidak cocok untuk paket sabun konsumen.
+        # Harga layanan reguler tetap persis dari respons RajaOngkir.
+        service_label = f"{service} {description}".upper()
+        if any(marker in service_label for marker in cargo_markers):
+            continue
         try:
             cost = int(item["cost"])
         except (KeyError, TypeError, ValueError):
             continue
+        if cost <= 0:
+            continue
         options.append({
             "courier_code": item.get("code", ""),
             "courier_name": item.get("name", item.get("code", "Kurir")),
-            "service": item.get("service", ""),
-            "description": item.get("description", ""),
+            "service": service,
+            "description": description,
             "etd": item.get("etd", ""),
             "cost": cost,
         })
     return sorted(options, key=lambda option: option["cost"])
 
+
+def track_waybill(awb, courier_code, last_phone_number):
+    """Fetch carrier scan events through RajaOngkir Shipping Cost Tracking."""
+    awb = (awb or "").strip()
+    courier_code = (courier_code or "").strip().lower()
+    phone_digits = "".join(character for character in str(last_phone_number or "") if character.isdigit())
+    if not awb or not courier_code or len(phone_digits) < 5:
+        raise ServiceError("Nomor resi, kurir, dan lima digit terakhir nomor penerima diperlukan.")
+    try:
+        response = requests.post(
+            f"{settings.RAJAONGKIR_BASE_URL.rstrip('/')}/track/waybill",
+            params={"awb": awb, "courier": courier_code},
+            data={"last_phone_number": phone_digits[-5:]},
+            headers=_ro_headers(),
+            timeout=20,
+        )
+        body = response.json()
+    except (requests.RequestException, ValueError):
+        raise ServiceError("Pelacakan resi sedang tidak dapat dihubungi.")
+    if response.status_code != 200 or not isinstance(body, dict) or not body.get("data"):
+        raise ServiceError(_ro_message(body, "Riwayat resi belum tersedia dari pihak ekspedisi."))
+    data = body["data"]
+    summary = data.get("summary") or {}
+    events = []
+    for item in data.get("manifest") or []:
+        events.append({
+            "description": str(item.get("manifest_description") or item.get("manifest_code") or "Pembaruan status"),
+            "date": str(item.get("manifest_date") or ""),
+            "time": str(item.get("manifest_time") or ""),
+            "location": str(item.get("city_name") or ""),
+        })
+    return {
+        "awb": str(summary.get("waybill_number") or awb),
+        "courier": str(summary.get("courier_name") or courier_code.upper()),
+        "status": str(summary.get("status") or ""),
+        "delivered": bool(data.get("delivered")),
+        "events": events,
+    }
 
 def _ro_message(body, fallback):
     if not isinstance(body, dict):
@@ -114,13 +163,13 @@ def create_snap_token(order):
         }
         for item in order.items.all()
     ]
-    discount_amount = order.goods_discount + order.shipping_discount
+    discount_amount = order.goods_discount + order.shipping_discount + order.promotion_discount
     if discount_amount:
         items.append({
             "id": "voucher",
             "price": -discount_amount,
             "quantity": 1,
-            "name": "Voucher Waste Points",
+            "name": (f"Promo {order.promotion_code}" if order.promotion_code else "Voucher Waste Points"),
         })
     if order.shipping_cost:
         items.append({

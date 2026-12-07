@@ -9,7 +9,7 @@ class RewardVoucherSerializer(serializers.ModelSerializer):
     class Meta:
         model = RewardVoucher
         fields = (
-            'id', 'code', 'title', 'kind', 'value_label', 'points_cost',
+            'id', 'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
             'description', 'valid_days', 'can_redeem',
         )
 
@@ -44,6 +44,6 @@ class AdminRewardVoucherSerializer(serializers.ModelSerializer):
     class Meta:
         model = RewardVoucher
         fields = (
-            'id', 'code', 'title', 'kind', 'value_label', 'points_cost',
+            'id', 'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
             'description', 'valid_days', 'is_active', 'sort_order',
         )
