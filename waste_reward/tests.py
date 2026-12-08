@@ -10,7 +10,9 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError
 from django.db import transaction
+from django.db import connection
 from django.test import Client, RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from scheduling.models import PickupSchedule
@@ -28,6 +30,10 @@ from .points import membership_progress, membership_tier, points_for_weight
 
 
 User = get_user_model()
+# Batas query API reward (lihat RewardApiQueryTests). Naikkan hanya dengan alasan.
+# +1 query: total poin kumulatif (lifetime_points) untuk level Mitra.
+DASHBOARD_QUERIES = 9
+REDEEM_QUERIES = 12
 
 
 class WasteRewardTestCase(TestCase):
@@ -364,10 +370,14 @@ class CheckoutVoucherTests(WasteRewardTestCase):
             with self.subTest(code=code), self.assertRaises(VoucherUnavailable):
                 apply_voucher_at_checkout(user, code, order_ref, subtotal='10000')
 
-        with self.assertRaises(PermissionDenied):
+        # Konsumen hanya bisa memakai voucher kampanye Konsumen, bukan kode
+        # voucher milik Mitra.
+        with self.assertRaises(VoucherUnavailable):
             apply_voucher_at_checkout(
                 consumer, available.code, 'ORDER-CONSUMER', subtotal='10000'
             )
+        available.refresh_from_db()
+        self.assertIsNone(available.used_at)
 
     def test_invalid_checkout_amount_or_reference_is_rejected_without_consumption(self):
         mitra = self.make_user('mitra-invalid-checkout')
@@ -836,8 +846,10 @@ class RewardAdminSecurityTests(WasteRewardTestCase):
             'code': 'ajax-demo-voucher',
             'title': 'Voucher AJAX',
             'kind': RewardVoucher.Kind.DISCOUNT,
+            'target': RewardVoucher.Target.MITRA,
             'value_label': 'Rp 15.000',
             'points_cost': 300,
+            'minimum_subtotal': 0,
             'description': 'Voucher contoh',
             'valid_days': 14,
             'is_active': 'on',
@@ -962,8 +974,11 @@ class RewardApiTests(WasteRewardTestCase):
         self.assertEqual(response.status_code, 201)
         data = response.json()
         self.assertEqual(data['balance'], 900)
-        self.assertEqual(data['membership']['tier'], 'Bronze')
-        self.assertEqual(data['membership']['points_to_next'], 100)
+        # Level dari total poin yang pernah didapat (1100), jadi tetap Silver
+        # walaupun saldo turun ke 900 setelah penukaran.
+        self.assertEqual(data['lifetime_points'], 1100)
+        self.assertEqual(data['membership']['tier'], 'Silver')
+        self.assertEqual(data['membership']['points_to_next'], 1900)
         owned = UserVoucher.objects.get(user=self.mitra)
         self.assertEqual(data['voucher']['code'], owned.code)
         self.assertTrue(data['voucher']['available'])
@@ -994,3 +1009,185 @@ class RewardApiTests(WasteRewardTestCase):
         self.assertEqual(self.client.get(self.redeem_url(voucher)).status_code, 405)
         self.client.force_login(self.make_user('konsumen-redeem', role='consumer'))
         self.assertEqual(self.client.post(self.redeem_url(voucher)).status_code, 403)
+
+
+class RewardApiQueryTests(WasteRewardTestCase):
+    """Jumlah query API reward tetap, tidak bertambah mengikuti jumlah data."""
+
+    def setUp(self):
+        cache.clear()
+        self.mitra = self.make_user('mitra-query')
+        self.client.force_login(self.mitra)
+
+    def seed(self, count):
+        start = UserVoucher.objects.filter(user=self.mitra).count()
+        for index in range(start, start + count):
+            voucher = self.make_voucher(title=f'Voucher {index}')
+            self.make_owned_voucher(self.mitra, voucher, code=f'GLV-Q{index:07d}')
+            self.add_points(self.mitra, 10, reference=f'pickup-query-{index}')
+
+    def count_queries(self, method, url):
+        with CaptureQueriesContext(connection) as context:
+            response = getattr(self.client, method)(url)
+        self.assertLess(response.status_code, 300)
+        return len(context)
+
+    def test_dashboard_query_count_does_not_grow_with_rows(self):
+        self.seed(1)
+        few = self.count_queries('get', '/api/rewards/')
+        self.seed(15)
+        many = self.count_queries('get', '/api/rewards/')
+
+        self.assertEqual(few, many)
+
+    def test_dashboard_query_count_is_fixed(self):
+        self.seed(5)
+        # Sesi + user + profil (izin Mitra), saldo, katalog, voucher milik +
+        # vouchernya (select_related), jumlah riwayat + satu halaman riwayat.
+        with self.assertNumQueries(DASHBOARD_QUERIES):
+            self.client.get('/api/rewards/')
+
+    def test_redeem_query_count_is_fixed(self):
+        self.add_points(self.mitra, 1000)
+        voucher = self.make_voucher(points_cost=200)
+
+        # Sesi + user + profil, lalu di dalam transaksi: kunci user, kunci
+        # voucher, saldo, cek kode unik, simpan voucher & riwayat (+ savepoint).
+        with self.assertNumQueries(REDEEM_QUERIES):
+            response = self.client.post(f'/api/rewards/redeem/{voucher.pk}/')
+        self.assertEqual(response.status_code, 201)
+
+    def test_two_redeems_in_a_row_charge_points_exactly_twice(self):
+        self.add_points(self.mitra, 500)
+        voucher = self.make_voucher(points_cost=200)
+        url = f'/api/rewards/redeem/{voucher.pk}/'
+
+        first = self.client.post(url).json()
+        second = self.client.post(url).json()
+        third = self.client.post(url)
+
+        self.assertEqual(first['balance'], 300)
+        self.assertEqual(second['balance'], 100)
+        self.assertEqual(third.status_code, 409)
+        self.assertNotEqual(first['voucher']['code'], second['voucher']['code'])
+        self.assertEqual(get_balance(self.mitra), 100)
+        self.assertEqual(UserVoucher.objects.filter(user=self.mitra).count(), 2)
+        self.assertEqual(
+            second['transaction']['balance_after'], 100,
+            'Respons memuat entri riwayat milik penukaran itu sendiri.',
+        )
+
+
+class RewardTransactionPaginationTests(WasteRewardTestCase):
+    url = '/api/rewards/transactions/'
+
+    def setUp(self):
+        cache.clear()
+        self.mitra = self.make_user('mitra-history')
+        self.client.force_login(self.mitra)
+        # 23 setoran + 2 penukaran; makin besar indeks makin baru.
+        for index in range(23):
+            self.add_points(self.mitra, 10, reference=f'pickup-history-{index}')
+        voucher = self.make_voucher(points_cost=10)
+        redeem_voucher(self.mitra, voucher.pk)
+        redeem_voucher(self.mitra, voucher.pk)
+
+    def test_dashboard_returns_first_page_and_next_page(self):
+        data = self.client.get('/api/rewards/').json()
+
+        self.assertEqual(len(data['transactions']), 20)
+        self.assertEqual(data['transactions_count'], 25)
+        self.assertEqual(data['transactions_next_page'], 2)
+        self.assertEqual(data['transactions'][0]['kind'], 'redemption')
+
+    def test_pages_continue_without_overlap(self):
+        first = self.client.get(self.url).json()
+        second = self.client.get(self.url, {'page': 2}).json()
+
+        self.assertEqual(first['page'], 1)
+        self.assertEqual(first['next_page'], 2)
+        self.assertEqual(second['page'], 2)
+        self.assertIsNone(second['next_page'])
+        self.assertEqual(len(second['results']), 5)
+        ids = [row['id'] for row in first['results'] + second['results']]
+        self.assertEqual(len(set(ids)), 25)
+
+    def test_filter_by_kind(self):
+        data = self.client.get(self.url, {'kind': 'redemption'}).json()
+
+        self.assertEqual(data['count'], 2)
+        self.assertEqual({row['kind'] for row in data['results']}, {'redemption'})
+
+    def test_invalid_page_and_kind(self):
+        self.assertEqual(self.client.get(self.url, {'page': 'abc'}).status_code, 400)
+        self.assertEqual(self.client.get(self.url, {'page': 9}).status_code, 404)
+        self.assertEqual(self.client.get(self.url, {'kind': 'bonus'}).status_code, 400)
+
+    def test_only_own_history_and_mitra_only(self):
+        other = self.make_user('mitra-lain')
+        self.add_points(other, 999, reference='pickup-other')
+        data = self.client.get(self.url, {'page': 2}).json()
+        self.assertNotIn(999, [row['points_delta'] for row in data['results']])
+
+        self.client.force_login(self.make_user('konsumen-history', role='consumer'))
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+
+class VoucherCodeCheckTests(WasteRewardTestCase):
+    url = '/api/rewards/vouchers/check/'
+
+    def setUp(self):
+        cache.clear()
+        self.mitra = self.make_user('mitra-cek')
+        self.client.force_login(self.mitra)
+        self.voucher = self.make_voucher(title='Diskon Rp10.000')
+
+    def check(self, code):
+        return self.client.get(self.url, {'code': code})
+
+    def test_active_voucher_case_insensitive_and_not_consumed(self):
+        self.make_owned_voucher(self.mitra, self.voucher, code='GLV-AB12CD34EF56')
+
+        response = self.check('  glv-ab12cd34ef56 ')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'active')
+        self.assertEqual(response.json()['voucher']['code'], 'GLV-AB12CD34EF56')
+        self.assertIsNone(UserVoucher.objects.get(user=self.mitra).used_at)
+
+    def test_used_and_expired(self):
+        used = self.make_owned_voucher(self.mitra, self.voucher, code='GLV-USED0001')
+        used.used_at = timezone.now()
+        used.save(update_fields=('used_at',))
+        self.make_owned_voucher(
+            self.mitra, self.voucher, code='GLV-EXPD0001',
+            expires_at=timezone.now() - timedelta(days=1),
+        )
+
+        self.assertEqual(self.check('GLV-USED0001').json()['status'], 'used')
+        self.assertEqual(self.check('GLV-EXPD0001').json()['status'], 'expired')
+
+    def test_wholesale_voucher_mentions_b2b(self):
+        wholesale = self.make_voucher(kind=RewardVoucher.Kind.WHOLESALE, value_label='15%')
+        self.make_owned_voucher(self.mitra, wholesale, code='GLV-GROS0001')
+
+        data = self.check('GLV-GROS0001').json()
+
+        self.assertEqual(data['status'], 'active')
+        self.assertIn('grosir', data['detail'])
+
+    def test_invalid_format_and_unknown_code(self):
+        self.assertEqual(self.check('').status_code, 400)
+        self.assertEqual(self.check('DISKON10').status_code, 400)
+        self.assertEqual(self.check('GLV-12').status_code, 400)
+        self.assertEqual(self.check('GLV-NOTFOUND01').status_code, 404)
+
+    def test_other_users_code_is_not_revealed(self):
+        other = self.make_user('mitra-pemilik')
+        self.make_owned_voucher(other, self.voucher, code='GLV-MILIKLAIN')
+
+        self.assertEqual(self.check('GLV-MILIKLAIN').status_code, 404)
+
+    def test_mitra_only(self):
+        self.client.force_login(self.make_user('konsumen-cek', role='consumer'))
+        self.assertEqual(self.check('GLV-AB12CD34EF56').status_code, 403)
