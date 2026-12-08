@@ -2090,11 +2090,31 @@ button {
 }
  
 .route-photo-thumb {
+    display: grid;
     flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
+    width: 60px;
+    height: 60px;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 9px;
     background: linear-gradient(135deg, var(--light-green), var(--green));
+    color: var(--forest);
+}
+.route-photo-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.route-photo-thumb--empty {
+    background: var(--light-green);
+}
+.route-photo-note {
+    margin: -6px 0 14px;
+    color: var(--dark-green);
+    font-size: 12px;
+}
+.route-photo-note strong {
+    color: var(--forest);
 }
  
 /* Input berat dengan satuan kg di dalamnya */
@@ -2737,16 +2757,11 @@ button {
 /* ===== Dashboard Kurir ===== */
 /* Kepala halaman: judul di kiri, pilihan periode di kanan, lencana di baris sendiri selebar penuh */
 .dash-head {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: start;
-    column-gap: 16px;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
 }
 
-/* Pembungkus judul dilepas supaya tulisan kecil, judul, dan lencana bisa ditata satu per satu */
 .dash-head > div {
-    display: contents;
+    display: block;
 }
 
 /* Tulisan kecil huruf kapital di atas judul */
@@ -2808,23 +2823,90 @@ button {
 /* Titik berwarna putih pada lencana hijau */
 .dash-badge.is-on .dash-dot { background: var(--white); }
 
+/* Kartu cuaca memakai susunan yang sama dengan dashboard mobile */
+.courier-weather-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 20px;
+    padding: 11px 12px;
+    border: 1px solid var(--line, #C0CCBB);
+    border-radius: 16px;
+    background: var(--white, #fff);
+}
+.courier-weather-icon {
+    display: grid;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 12px;
+    background: #FFF2D8;
+    color: #E89A1C;
+}
+.courier-weather-icon svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+.courier-weather-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+}
+.courier-weather-copy strong {
+    overflow: hidden;
+    color: var(--forest);
+    font-size: 12px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.courier-weather-copy small {
+    color: var(--dark-green, #526B55);
+    font-size: 10px;
+}
+.courier-weather-status {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    border-radius: 12px;
+    background: #EAF5EB;
+    color: var(--primary, #0F5A3D);
+    font-size: 10px;
+    font-weight: 700;
+}
+.courier-weather-status.is-warn {
+    background: #FFF0E6;
+    color: #B76617;
+}
+
 /* Pilihan periode */
 .dash-tabs {
-    display: inline-flex;
-    grid-column: 2;        /* kolom kanan, sejajar dengan tulisan kecil + judul */
-    grid-row: 1 / span 2;
-    flex-shrink: 0;
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 16px 0 20px;
     gap: 4px;
     padding: 4px;
     border-radius: 12px;
     background: #DDEBDD;
 }
 
-/* Satu tombol periode */
+/* Tombol periode berbagi ruang agar urutannya terasa sama seperti di mobile */
 .dash-tabs a {
-    padding: 8px 18px;
+    flex: 1;
+    padding: 8px 6px;
     border-radius: 9px;
     font-size: 13px;
+    text-align: center;
     color: var(--dark-green);
 }
 
@@ -2834,6 +2916,32 @@ button {
     font-weight: 600;
     color: var(--forest);
     box-shadow: 0 1px 3px rgba(15, 61, 42, .12);
+}
+
+/* Ringkasan tugas kurir untuk tanggal hari ini */
+.dash-today-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+.dash-today-stats article {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--light-green);
+    border-radius: 18px;
+    background: var(--white);
+}
+.dash-today-stats strong {
+    font-size: 20px;
+    line-height: 1.25;
+}
+.dash-today-stats span {
+    color: var(--dark-green);
+    font-size: 13px;
 }
 
 /* Empat angka utama */
@@ -3403,7 +3511,7 @@ button {
 
 /* Dashboard di HP dan tablet portrait (<= 895px) */
 @media (max-width: 895px) {
-    /* Judul dan periode ditumpuk */
+    /* Judul, cuaca, ringkasan, dan periode mengikuti urutan vertikal */
     .dash-head {
         display: flex;
         flex-direction: column;
@@ -3420,16 +3528,22 @@ button {
         font-size: 24px;
     }
 
-    /* Pilihan periode selebar layar */
-    .dash-tabs {
-        align-self: stretch;
-    }
 
-    /* Tombol periode berbagi lebar sama rata */
-    .dash-tabs a {
-        flex: 1;
-        padding: 8px 6px;
-        text-align: center;
+
+    /* Ringkasan tugas tetap tiga kolom dan rapat di layar kecil */
+    .dash-today-stats {
+        gap: 8px;
+        margin: 12px 0;
+    }
+    .dash-today-stats article {
+        padding: 14px 10px;
+        border-radius: 16px;
+    }
+    .dash-today-stats strong {
+        font-size: 18px;
+    }
+    .dash-today-stats span {
+        font-size: 12px;
     }
 
     /* Kartu angka lebih rapat */
