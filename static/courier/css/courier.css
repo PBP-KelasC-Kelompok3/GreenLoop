@@ -735,7 +735,9 @@ button {
 
 /* Tombol meredup saat sedang mengirim */
 .btn-submit:disabled {
-    opacity: .6;
+    background: #d4dad4;
+    color: #ffffff;
+    opacity: 1;
     cursor: not-allowed;
 }
 

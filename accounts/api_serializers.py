@@ -44,7 +44,7 @@ class MitraProfileReadSerializer(serializers.ModelSerializer):
 class CourierProfileReadSerializer(serializers.ModelSerializer):
     class Meta:
         model = CourierProfile
-        fields = ('plate_number', 'vehicle_type')
+        fields = ('plate_number', 'vehicle_type', 'is_approved', 'is_on_duty')
         read_only_fields = fields
 
 

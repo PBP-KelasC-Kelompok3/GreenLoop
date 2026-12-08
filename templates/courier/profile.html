@@ -106,7 +106,7 @@
 
                 <div id="panel-edit" class="accordion-panel" hidden>
                     <form method="post" action="{% url 'courier:update_profile' %}"
-                          class="profile-form" data-ajax-form novalidate>
+                          class="profile-form" data-ajax-form data-validate="profile" novalidate>
                         {% csrf_token %}
                         <p class="form-message" data-form-message role="status" hidden></p>
                         <div class="form-grid">
@@ -125,7 +125,7 @@
                             </div>
                         </div>
                         <div class="form-actions">
-                            <button type="submit" class="btn-submit">
+                            <button type="submit" class="btn-submit" disabled>
                                 <i data-lucide="check"></i> Simpan Perubahan
                             </button>
                         </div>
@@ -149,7 +149,7 @@
 
                 <div id="panel-password" class="accordion-panel" hidden>
                     <form method="post" action="{% url 'courier:change_password' %}"
-                          class="profile-form" data-ajax-form data-reset-on-success novalidate>
+                          class="profile-form" data-ajax-form data-validate="password" data-reset-on-success novalidate>
                         {% csrf_token %}
 
                         <p class="form-message" data-form-message role="status" hidden></p>
@@ -162,7 +162,7 @@
                         </div>
 
                         <div class="form-actions">
-                            <button type="submit" class="btn-submit">Ganti Kata Sandi</button>
+                            <button type="submit" class="btn-submit" disabled>Ganti Kata Sandi</button>
                         </div>
                     </form>
                 </div>
