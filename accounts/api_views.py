@@ -4,7 +4,7 @@ from django.db import transaction
 from django.middleware.csrf import get_token
 
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from accounts.local_cors import LocalSessionAuthentication
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
@@ -23,7 +23,7 @@ from courier.models import CourierAssignment
 class SessionCSRFAPIView(APIView):
     """Require CSRF for session-based unsafe requests, including anonymous ones."""
 
-    authentication_classes = (SessionAuthentication,)
+    authentication_classes = (LocalSessionAuthentication,)
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -31,7 +31,7 @@ class SessionCSRFAPIView(APIView):
         # SessionAuthentication checks CSRF after identifying a logged-in user.
         # Login/register/logout also need a check when the request is anonymous.
         if request.method not in ('GET', 'HEAD', 'OPTIONS', 'TRACE') and not request.user.is_authenticated:
-            SessionAuthentication().enforce_csrf(request)
+            LocalSessionAuthentication().enforce_csrf(request)
 
 
 class CsrfTokenAPIView(APIView):
@@ -143,7 +143,7 @@ class LogoutAPIView(SessionCSRFAPIView):
 class ReadProfileAPIView(APIView):
     """Return the profile belonging to the session-authenticated user."""
 
-    authentication_classes = (SessionAuthentication,)
+    authentication_classes = (LocalSessionAuthentication,)
     permission_classes = (IsAuthenticated,)
     renderer_classes = (JSONRenderer,)
 

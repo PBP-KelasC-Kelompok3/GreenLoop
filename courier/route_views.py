@@ -185,10 +185,10 @@ def build_route_payload(request):
         "notice": plan["notice"],
         "weather": current_weather(),
         "pointsPerKg": POINTS_PER_KG,
-        "dataUrl": reverse("courier:route_data"),
-        "startUrl": reverse("courier:start_pickup", args=[0]).replace("/0/", "/{id}/"),
-        "finishUrl": reverse("courier:finish_pickup", args=[0]).replace("/0/", "/{id}/"),
-        "dutyUrl": reverse("courier:toggle_duty"),
+        "dataUrl": reverse("courier_api:route_data"),
+        "startUrl": reverse("courier_api:start_pickup", args=[0]).replace("/0/", "/{id}/"),
+        "finishUrl": reverse("courier_api:finish_pickup", args=[0]).replace("/0/", "/{id}/"),
+        "dutyUrl": reverse("courier_api:toggle_duty"),
     }
 
 

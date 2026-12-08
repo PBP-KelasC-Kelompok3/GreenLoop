@@ -9,7 +9,7 @@ class RewardVoucherForm(forms.ModelForm):
     class Meta:
         model = RewardVoucher
         fields = (
-            'code', 'title', 'kind', 'value_label', 'points_cost',
+            'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
             'description', 'valid_days', 'is_active', 'sort_order',
         )
         widgets = {

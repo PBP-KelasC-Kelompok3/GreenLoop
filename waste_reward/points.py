@@ -1,4 +1,4 @@
-"""Satu aturan konversi berat terverifikasi menjadi Waste Points."""
+"""Satu aturan konversi poin dan level Mitra."""
 from decimal import Decimal, ROUND_DOWN
 
 
@@ -10,6 +10,11 @@ MEMBERSHIP_THRESHOLDS = {
     "Gold": 3000,
     "Platinum": 5000,
 }
+NEXT_MEMBERSHIP_TIER = {
+    "Bronze": "Silver",
+    "Silver": "Gold",
+    "Gold": "Platinum",
+}
 
 
 def points_for_weight(weight_kg):
@@ -18,29 +23,22 @@ def points_for_weight(weight_kg):
     return int((weight * POINTS_PER_KILOGRAM).to_integral_value(rounding=ROUND_DOWN))
 
 
-NEXT_MEMBERSHIP_TIER = {
-    "Bronze": "Silver",
-    "Silver": "Gold",
-    "Gold": "Platinum",
-}
-
-
-def membership_tier(balance):
-    """Satu aturan level mitra untuk dashboard, profil, dan halaman reward."""
-    balance = int(balance or 0)
-    if balance >= MEMBERSHIP_THRESHOLDS["Platinum"]:
+def membership_tier(total_earned_points):
+    """Tentukan level dari total poin yang pernah didapat Mitra."""
+    points = max(0, int(total_earned_points or 0))
+    if points >= MEMBERSHIP_THRESHOLDS["Platinum"]:
         return "Platinum"
-    if balance >= MEMBERSHIP_THRESHOLDS["Gold"]:
+    if points >= MEMBERSHIP_THRESHOLDS["Gold"]:
         return "Gold"
-    if balance >= MEMBERSHIP_THRESHOLDS["Silver"]:
+    if points >= MEMBERSHIP_THRESHOLDS["Silver"]:
         return "Silver"
     return "Bronze"
 
 
-def membership_progress(balance):
-    """Level, level berikutnya, dan persentase progres untuk kartu poin."""
-    balance = int(balance or 0)
-    tier = membership_tier(balance)
+def membership_progress(total_earned_points):
+    """Level dan progres dihitung kumulatif agar penukaran tidak menurunkan level."""
+    points = max(0, int(total_earned_points or 0))
+    tier = membership_tier(points)
     next_tier = NEXT_MEMBERSHIP_TIER.get(tier)
     if next_tier is None:
         threshold = MEMBERSHIP_THRESHOLDS[tier]
@@ -55,12 +53,12 @@ def membership_progress(balance):
 
     start = MEMBERSHIP_THRESHOLDS[tier]
     threshold = MEMBERSHIP_THRESHOLDS[next_tier]
-    progress = round((balance - start) / (threshold - start) * 100)
+    progress = round((points - start) / (threshold - start) * 100)
     return {
         "tier": tier,
         "next_tier": next_tier,
         "next_threshold": threshold,
-        "points_to_next": max(0, threshold - balance),
+        "points_to_next": max(0, threshold - points),
         "progress": max(0, min(100, progress)),
         "is_max_level": False,
     }

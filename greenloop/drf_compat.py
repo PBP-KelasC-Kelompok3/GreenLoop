@@ -9,7 +9,7 @@ from functools import wraps
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
 
-from rest_framework.authentication import SessionAuthentication
+from accounts.local_cors import LocalSessionAuthentication
 
 
 def drf_legacy_view(view, methods, permissions=None):
@@ -18,7 +18,7 @@ def drf_legacy_view(view, methods, permissions=None):
         # Keep the established Django implementation unchanged during migration.
         return view(request._request, *args, **kwargs)
 
-    dispatch = authentication_classes([SessionAuthentication])(dispatch)
+    dispatch = authentication_classes([LocalSessionAuthentication])(dispatch)
     perms = permissions if permissions is not None else [AllowAny]
     dispatch = permission_classes(perms)(dispatch)
     return api_view(methods)(dispatch)

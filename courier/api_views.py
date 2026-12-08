@@ -4,9 +4,9 @@ import json
 from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 
+from accounts.local_cors import LocalSessionAuthentication
 from accounts.permissions import IsCourierUser
 from .forms import CourierPasswordForm, CourierPhotoForm, CourierProfileForm, errors_to_dict
 from .models import CourierProfile, WeightLog, points_for
@@ -38,7 +38,7 @@ def _weight_item(log):
 
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsCourierUser])
 def recap(request):
     filters = parse_filters(request.query_params, timezone.localdate())
@@ -78,7 +78,7 @@ def recap(request):
 
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsCourierUser])
 def history(request):
     valid = {"scheduled", "ongoing", "done", "cancelled"}
@@ -99,7 +99,7 @@ def history(request):
 
 
 @api_view(["GET", "PATCH"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsCourierUser])
 def profile(request):
     courier, _ = CourierProfile.objects.get_or_create(user=request.user)
@@ -120,7 +120,7 @@ def profile(request):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsCourierUser])
 def profile_photo(request):
     form = CourierPhotoForm(request.data, request.FILES)
@@ -136,7 +136,7 @@ def profile_photo(request):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsCourierUser])
 def password(request):
     form = CourierPasswordForm(request.user, _parse_body(request))
@@ -149,7 +149,7 @@ def password(request):
 
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsCourierUser])
 def dashboard(request):
     from .dashboard import build_dashboard
