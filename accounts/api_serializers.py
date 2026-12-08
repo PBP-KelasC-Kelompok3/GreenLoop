@@ -1,8 +1,11 @@
+import math
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
 from courier.forms import PLATE_RE
+from courier.maps import in_depok
 from courier.models import CourierProfile
 from scheduling.forms import MitraProfileForm
 from scheduling.models import MitraProfile
@@ -44,7 +47,7 @@ class MitraProfileReadSerializer(serializers.ModelSerializer):
 class CourierProfileReadSerializer(serializers.ModelSerializer):
     class Meta:
         model = CourierProfile
-        fields = ('plate_number', 'vehicle_type')
+        fields = ('plate_number', 'vehicle_type', 'is_approved', 'is_on_duty')
         read_only_fields = fields
 
 
@@ -126,6 +129,11 @@ class UserProfileUpdateSerializer(serializers.Serializer):
         'address_detail', 'latitude', 'longitude', 'location_locked',
         'courier_notes',
     }
+    MITRA_ADDRESS_FIELDS = (
+        'provinsi', 'kota', 'kecamatan', 'kelurahan', 'address_detail',
+    )
+    MITRA_FORM_FIELDS = set(MitraProfileForm.Meta.fields)
+    MITRA_LOCATION_FIELDS = {'latitude', 'longitude', 'location_locked'}
     COURIER_FIELDS = {'plate_number', 'vehicle_type'}
 
     def to_internal_value(self, data):
@@ -172,44 +180,95 @@ class UserProfileUpdateSerializer(serializers.Serializer):
         return plate
 
     def validate(self, attrs):
-        mitra_form_fields = set(MitraProfileForm.Meta.fields).intersection(attrs)
-        if mitra_form_fields:
-            try:
-                profile = self.instance.user.profile
-            except ObjectDoesNotExist:
-                raise serializers.ValidationError({
-                    field: ['Profil Mitra tidak tersedia.']
-                    for field in sorted(mitra_form_fields)
-                })
-
-            form_data = {
-                field: getattr(profile, field) or ''
-                for field in MitraProfileForm.Meta.fields
-            }
-            form_data.update({field: attrs[field] for field in mitra_form_fields})
-            form = MitraProfileForm(data=form_data, instance=profile)
-            if not form.is_valid():
-                raise serializers.ValidationError(form.errors)
-            self._mitra_form = form
-
         mitra_fields = self.MITRA_FIELDS.intersection(attrs)
         if mitra_fields:
             try:
-                self._mitra_profile = self.instance.user.profile
+                profile = self.instance.user.profile
             except ObjectDoesNotExist:
                 raise serializers.ValidationError({
                     field: ['Profil Mitra tidak tersedia.']
                     for field in sorted(mitra_fields)
                 })
 
-        if ('latitude' in attrs) != ('longitude' in attrs):
-            raise serializers.ValidationError(
-                'Latitude dan longitude harus dikirim bersama-sama.'
-            )
-        if attrs.get('latitude') is not None and not -90 <= attrs['latitude'] <= 90:
-            raise serializers.ValidationError({'latitude': 'Latitude di luar rentang valid.'})
-        if attrs.get('longitude') is not None and not -180 <= attrs['longitude'] <= 180:
-            raise serializers.ValidationError({'longitude': 'Longitude di luar rentang valid.'})
+            if attrs.get('location_locked') is False and profile.location_locked:
+                raise serializers.ValidationError({
+                    'location_locked': ['Status kunci lokasi tidak dapat dibuka kembali.']
+                })
+
+            has_latitude = 'latitude' in attrs
+            has_longitude = 'longitude' in attrs
+            if has_latitude != has_longitude:
+                missing_field = 'longitude' if has_latitude else 'latitude'
+                raise serializers.ValidationError({
+                    missing_field: ['Latitude dan longitude harus dikirim bersamaan.']
+                })
+
+            if has_latitude and has_longitude:
+                latitude = attrs['latitude']
+                longitude = attrs['longitude']
+                if latitude is None or longitude is None:
+                    raise serializers.ValidationError({
+                        'latitude': ['Koordinat lokasi tidak boleh kosong.']
+                    })
+                if (
+                    not (math.isfinite(latitude) and math.isfinite(longitude))
+                    or not (-90 <= latitude <= 90 and -180 <= longitude <= 180)
+                    or not in_depok(latitude, longitude)
+                ):
+                    raise serializers.ValidationError({
+                        'latitude': ['Pilih titik lokasi di dalam Kota Depok.']
+                    })
+                if profile.location_locked and (
+                    profile.latitude is None
+                    or profile.longitude is None
+                    or not math.isclose(
+                        latitude, profile.latitude, rel_tol=0.0, abs_tol=1e-7
+                    )
+                    or not math.isclose(
+                        longitude, profile.longitude, rel_tol=0.0, abs_tol=1e-7
+                    )
+                ):
+                    raise serializers.ValidationError({
+                        'latitude': ['Lokasi penjemputan sudah dikunci dan tidak dapat diubah.']
+                    })
+                attrs['location_locked'] = True
+            elif (
+                attrs.get('location_locked') is True
+                and not profile.location_locked
+                and (profile.latitude is None or profile.longitude is None)
+            ):
+                raise serializers.ValidationError({
+                    'latitude': ['Pilih titik lokasi di dalam Kota Depok sebelum mengunci lokasi.']
+                })
+
+            if profile.location_locked:
+                address_errors = {}
+                for field in self.MITRA_ADDRESS_FIELDS:
+                    if field not in attrs:
+                        continue
+                    incoming = '' if attrs[field] is None else str(attrs[field]).strip()
+                    current = (getattr(profile, field) or '').strip()
+                    if incoming != current:
+                        address_errors[field] = [
+                            'Alamat penjemputan sudah dikunci dan tidak dapat diubah.'
+                        ]
+                if address_errors:
+                    raise serializers.ValidationError(address_errors)
+
+            form_fields = self.MITRA_FORM_FIELDS.intersection(attrs)
+            if form_fields:
+                form_data = {
+                    field: getattr(profile, field) or ''
+                    for field in MitraProfileForm.Meta.fields
+                }
+                form_data.update({
+                    field: '' if attrs[field] is None else attrs[field]
+                    for field in form_fields
+                })
+                form = MitraProfileForm(data=form_data, instance=profile)
+                if not form.is_valid():
+                    raise serializers.ValidationError(form.errors)
+                self._mitra_form = form
 
         courier_fields = self.COURIER_FIELDS.intersection(attrs)
         if courier_fields:
@@ -233,14 +292,21 @@ class UserProfileUpdateSerializer(serializers.Serializer):
 
         mitra_fields = self.MITRA_FIELDS.intersection(validated_data)
         if mitra_fields:
-            form_fields = set(MitraProfileForm.Meta.fields).intersection(mitra_fields)
-            if form_fields:
-                profile = self._mitra_form.save(commit=False)
-            else:
-                profile = self._mitra_profile
-            for field in mitra_fields - form_fields:
+            form_fields = self.MITRA_FORM_FIELDS.intersection(mitra_fields)
+            location_fields = self.MITRA_LOCATION_FIELDS.intersection(mitra_fields)
+            other_fields = mitra_fields - form_fields - location_fields
+            profile = (
+                self._mitra_form.save(commit=False)
+                if form_fields
+                else self._mitra_profile
+            )
+            for field in location_fields | other_fields:
                 setattr(profile, field, validated_data[field])
-            profile.save(update_fields=sorted(mitra_fields))
+            # Save every allowed Mitra field, including form, location, and
+            # any additional non-form field retained by the current API contract.
+            profile.save(
+                update_fields=sorted(form_fields | location_fields | other_fields)
+            )
 
         courier_fields = self.COURIER_FIELDS.intersection(validated_data)
         if courier_fields:

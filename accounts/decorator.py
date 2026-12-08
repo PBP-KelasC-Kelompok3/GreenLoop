@@ -16,6 +16,10 @@ def _is_json_request(request):
         or request.path.startswith('/katalog/api/')
         or request.path.startswith('/courier/route/data')
         or request.path.startswith('/courier/duty')
+        or (
+            request.path.startswith('/courier/route/')
+            and request.path.endswith(('/start/', '/finish/'))
+        )
         or request.headers.get('x-requested-with') == 'XMLHttpRequest'
         or 'application/json' in accept
         or 'application/json' in content_type
