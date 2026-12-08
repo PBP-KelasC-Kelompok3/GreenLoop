@@ -60,6 +60,8 @@ def login_view(request):
         )
         if user is not None:
             login(request, user)
+            if can_manage_greenloop(user):
+                return redirect('admin_dashboard')
             redirect_to = request.POST.get('next') or request.GET.get('next')
             if redirect_to and url_has_allowed_host_and_scheme(redirect_to, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
                 return redirect(redirect_to)

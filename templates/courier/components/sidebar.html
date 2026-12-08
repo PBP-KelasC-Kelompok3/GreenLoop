@@ -9,9 +9,6 @@
 
     <p class="menu-label">Menu</p>
     <nav class="menu">
-        <a href="{% url 'home' %}" class="menu-item" data-transition-target="home">
-            <i data-lucide="house"></i><span>Beranda</span>
-        </a>
         <a href="{% url 'courier:show_dashboard' %}" class="menu-item {% if current == 'show_dashboard' %}active{% endif %}">
             <i data-lucide="layout-dashboard"></i><span>Dashboard Kurir</span>
         </a>

@@ -1,0 +1,116 @@
+.orders-page .orders-list { display:grid; gap:18px; }
+.orders-page .order-list-entry {
+  position:relative !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:0 !important;
+  overflow:hidden !important;
+  border:1px solid #dfe9de !important;
+  border-radius:22px !important;
+  background:#fff !important;
+  box-shadow:0 9px 26px rgba(20,61,39,.055) !important;
+  animation:order-card-enter .42s both;
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.orders-page .order-list-entry::before {
+  position:absolute;
+  z-index:2;
+  top:0;
+  right:22px;
+  left:22px;
+  height:3px;
+  border-radius:0 0 5px 5px;
+  background:linear-gradient(90deg,#9bd77a,#39a875,#bfe17b);
+  content:"";
+}
+.orders-page .order-list-entry:nth-child(2) { animation-delay:.07s; }
+.orders-page .order-list-entry:nth-child(3) { animation-delay:.14s; }
+.orders-page .order-list-entry:hover { transform:translateY(-2px); box-shadow:0 14px 32px rgba(20,61,39,.09) !important; }
+.orders-page .order-list-card {
+  grid-template-columns:48px minmax(0,1.2fr) minmax(170px,.9fr) minmax(120px,.65fr) 18px !important;
+  gap:14px !important;
+  padding:22px 23px 17px !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+.orders-page .order-list-card:hover { border:0 !important; box-shadow:none !important; }
+.orders-page .order-list-identity,.orders-page .order-list-state,.orders-page .order-list-total { display:flex; min-width:0; flex-direction:column; align-items:flex-start; gap:4px; }
+.orders-page .order-list-icon { width:44px; height:44px; border-radius:14px; }
+.orders-page .order-list-identity strong { overflow:hidden; max-width:100%; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+.orders-page .order-list-state .status-pill { padding:6px 10px; }
+.orders-page .order-list-total > strong { color:#15593a; font-size:14px; }
+.orders-page .order-card-arrow { display:grid; width:30px; height:30px; place-items:center; border-radius:50%; background:#eef6e9; transition:transform .2s ease,background .2s ease; }
+.orders-page .order-list-entry:hover .order-card-arrow { transform:translateX(3px); background:#e0f0d7; }
+.orders-page .order-items-panel {
+  margin:0 22px !important;
+  padding:14px 1px 10px !important;
+  border-top:1px solid #edf1e9 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+}
+.orders-page .order-items-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.orders-page .order-items-heading strong { color:#657568; font-size:10px; letter-spacing:.06em; text-transform:uppercase; }
+.orders-page .order-items-heading span { color:#7b897d; font-size:10px; }
+.orders-page .order-items-list { display:grid; }
+.orders-page .order-product-row {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 2px !important;
+  border-bottom:1px solid #f0f3ee;
+  border-radius:0 !important;
+  background:transparent !important;
+}
+.orders-page .order-product-row:last-child { border-bottom:0; }
+.orders-page .order-product-mark { width:28px; height:28px; border-radius:50%; background:#edf5e9; }
+.orders-page .order-product-info { display:grid; min-width:0; flex:1; gap:2px; }
+.orders-page .order-product-info strong { overflow:hidden; color:#263d2e; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.orders-page .order-product-info small { color:#7a897b; font-size:9px; }
+.orders-page .order-product-row > b { color:#28573b; font-size:10px; white-space:nowrap; }
+.orders-page .order-review-summary,.orders-page .order-review-invite {
+  display:flex !important;
+  flex-direction:column;
+  gap:10px !important;
+  margin:0 !important;
+  padding:15px 23px 18px !important;
+  border:0 !important;
+  border-top:1px solid #edf1e9 !important;
+  border-radius:0 !important;
+  background:linear-gradient(90deg,#f8fbf5 0%,#fff 70%) !important;
+  box-shadow:none !important;
+}
+.orders-page .order-review-summary { display:grid !important; }
+.orders-page .order-review-invite { flex-direction:row; align-items:center; justify-content:space-between; }
+.orders-page .order-review-invite > span { display:grid; gap:3px; }
+.orders-page .order-review-invite strong { color:#245239; font-size:12px; }
+.orders-page .order-review-invite small { color:#829080; font-size:10px; }
+.orders-page .order-review-heading { display:flex; align-items:center; gap:10px; }
+.orders-page .order-review-heading > span:nth-child(2) { display:grid; flex:1; gap:2px; }
+.orders-page .order-review-heading strong { color:#245239; font-size:12px; }
+.orders-page .order-review-heading small { color:#829080; font-size:10px; }
+.orders-page .order-review-heading .review-stars { padding:5px 8px; border-radius:999px; background:#fff5df; font-size:14px; }
+.orders-page .order-review-quote { margin:0 !important; padding:8px 0 0 13px !important; border-left:3px solid #a8d48f; color:#46574a !important; background:transparent !important; font-size:12px; line-height:1.55; }
+.orders-page .order-review-quote::before { margin-right:4px; color:#70a47a; content:"“"; font-size:18px; font-weight:800; }
+.orders-page .order-review-quote--empty { color:#778576 !important; font-style:italic; }
+@media (max-width:760px) {
+  .orders-page .order-list-card { grid-template-columns:40px minmax(0,1fr) auto !important; gap:10px !important; padding:20px 15px 14px !important; }
+  .orders-page .order-list-icon { width:40px; height:40px; }
+  .orders-page .order-list-state { grid-column:2; }
+  .orders-page .order-list-total { grid-column:3; grid-row:2; align-items:flex-end; }
+  .orders-page .order-card-arrow { display:none; }
+  .orders-page .order-items-panel { margin-inline:15px !important; }
+  .orders-page .order-review-summary,.orders-page .order-review-invite { padding-inline:15px !important; }
+}
+@media (max-width:460px) {
+  .orders-page .order-list-card { grid-template-columns:36px minmax(0,1fr) !important; }
+  .orders-page .order-list-icon { grid-row:span 2; width:36px; height:36px; }
+  .orders-page .order-list-state,.orders-page .order-list-total { grid-column:2; grid-row:auto; align-items:flex-start; }
+  .orders-page .order-review-invite { flex-direction:column; align-items:stretch; }
+  .orders-page .order-review-invite .review-open-button { width:100%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .orders-page .order-list-entry { animation:none; }
+  .orders-page .order-list-entry,.orders-page .order-card-arrow { transition:none; }
+}
