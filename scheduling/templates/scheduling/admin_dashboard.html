@@ -370,6 +370,10 @@
                       <div class="alert alert-success border text-center small mb-0 py-2">
                         <i class="bi bi-check-circle-fill me-1"></i> Status: <strong>Selesai</strong>
                       </div>
+                    {% elif pickup.status == 'CANCELLED' %}
+                      <div class="alert alert-danger small mb-0 py-2">
+                        <strong>{% if pickup.cancellation_reason == 'Dibatalkan oleh Mitra.' %}Dibatalkan oleh Mitra{% else %}Dibatalkan otomatis{% endif %}</strong><br>{{ pickup.cancellation_reason|default:'Slot penjemputan telah berakhir.' }}
+                      </div>
                     {% else %}
                       <p class="text-muted small mb-3">Penjemputan ini sedang dalam proses penanganan.</p>
                       {% if pickup.courier_assignment %}

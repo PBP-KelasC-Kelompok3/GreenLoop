@@ -39,7 +39,7 @@ class CheckoutForm(forms.Form):
         choices=(('courier', 'Dikirim Ekspedisi'), ('self_pickup', 'Ambil Sendiri')),
     )
     pickup_date = forms.DateField(required=False, input_formats=('%Y-%m-%d',))
-    voucher_code = forms.CharField(max_length=16, required=False)
+    voucher_code = forms.CharField(max_length=40, required=False)
     promotion_code = forms.CharField(max_length=40, required=False)
 
     def clean(self):

@@ -36,6 +36,7 @@ def _admin_pickup_payload(request, pickup):
         'latitude': mitra_profile.latitude if mitra_profile else None,
         'longitude': mitra_profile.longitude if mitra_profile else None,
         'waste_type': pickup.waste_type,
+        'waste_types': pickup.waste_types or [pickup.waste_type],
         'waste_type_label': pickup.get_waste_type_display(),
         'estimated_weight': pickup.estimated_weight,
         'pickup_date': pickup.pickup_date.isoformat(),
@@ -44,6 +45,7 @@ def _admin_pickup_payload(request, pickup):
         'notes': pickup.notes or '',
         'status': pickup.status,
         'status_label': pickup.get_status_display(),
+        'cancellation_reason': pickup.cancellation_reason,
         'photo_url': photo_url,
         'courier_name': courier_name,
         'created_at': pickup.created_at.isoformat(),
@@ -61,6 +63,9 @@ def admin_pickups(request):
     if not _is_admin(request):
         return JsonResponse({'detail': 'Fitur ini hanya tersedia untuk admin.'}, status=403)
 
+    from scheduling.pickup_expiry import expire_missed_pickups
+    expire_missed_pickups()
+
     rows = PickupSchedule.objects.select_related('mitra').prefetch_related(
         'courier_assignment__courier'
     ).order_by('-created_at')
@@ -75,6 +80,9 @@ def review_pickup(request, pickup_id):
         return JsonResponse({'detail': 'Silakan login sebagai admin.'}, status=401)
     if not _is_admin(request):
         return JsonResponse({'detail': 'Fitur ini hanya tersedia untuk admin.'}, status=403)
+
+    from scheduling.pickup_expiry import expire_missed_pickups
+    expire_missed_pickups()
 
     action = request.POST.get('action')
     if not action:

@@ -10,7 +10,7 @@ class RewardVoucherSerializer(serializers.ModelSerializer):
         model = RewardVoucher
         fields = (
             'id', 'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
-            'description', 'valid_days', 'can_redeem',
+            'minimum_subtotal', 'description', 'valid_days', 'can_redeem',
         )
 
     def get_can_redeem(self, obj):
@@ -45,5 +45,21 @@ class AdminRewardVoucherSerializer(serializers.ModelSerializer):
         model = RewardVoucher
         fields = (
             'id', 'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
-            'description', 'valid_days', 'is_active', 'sort_order',
+            'minimum_subtotal', 'description', 'valid_days', 'is_active', 'sort_order',
         )
+
+    def validate(self, attrs):
+        target = attrs.get('target', getattr(self.instance, 'target', RewardVoucher.Target.MITRA))
+        points_cost = attrs.get('points_cost', getattr(self.instance, 'points_cost', 0))
+        minimum_subtotal = attrs.get('minimum_subtotal', getattr(self.instance, 'minimum_subtotal', 0))
+        kind = attrs.get('kind', getattr(self.instance, 'kind', RewardVoucher.Kind.DISCOUNT))
+        if target == RewardVoucher.Target.CONSUMER:
+            if points_cost != 0:
+                raise serializers.ValidationError({'points_cost': 'Voucher Konsumen tidak memakai biaya poin.'})
+        elif points_cost <= 0:
+            raise serializers.ValidationError({'points_cost': 'Voucher Mitra harus memiliki biaya poin lebih dari 0.'})
+        if target in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL) and minimum_subtotal <= 0:
+            raise serializers.ValidationError({'minimum_subtotal': 'Minimal belanja wajib diisi untuk voucher Konsumen.'})
+        if target in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL) and kind != RewardVoucher.Kind.DISCOUNT:
+            raise serializers.ValidationError({'kind': 'Voucher Konsumen saat ini hanya mendukung jenis Diskon.'})
+        return attrs

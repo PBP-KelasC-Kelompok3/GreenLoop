@@ -2,10 +2,11 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.local_cors import LocalSessionAuthentication
 from accounts.permissions import IsGreenLoopAdmin, IsMitraUser, can_manage_greenloop
 from .api_serializers import (
     AdminRewardVoucherSerializer, RewardTransactionSerializer,
@@ -24,6 +25,7 @@ def _forbidden(detail):
 
 
 @api_view(['GET'])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsMitraUser])
 def reward_dashboard(request):
     balance = get_balance(request.user)
@@ -50,6 +52,7 @@ def reward_dashboard(request):
 
 
 @api_view(['POST'])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsMitraUser])
 def redeem_reward_voucher(request, voucher_id):
     voucher = get_object_or_404(RewardVoucher, pk=voucher_id, is_active=True)
@@ -85,6 +88,7 @@ def redeem_reward_voucher(request, voucher_id):
 
 
 @api_view(['POST'])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated])
 def preview_reward_voucher(request):
     try:
@@ -100,8 +104,10 @@ def preview_reward_voucher(request):
     except (VoucherUnavailable, ValueError) as error:
         return Response({'detail': str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
+    voucher_object = quote['voucher']
+    voucher_title = getattr(getattr(voucher_object, 'voucher', None), 'title', None) or voucher_object.title
     return Response({
-        'voucher_title': quote['voucher'].voucher.title,
+        'voucher_title': voucher_title,
         'goods_discount': int(quote['goods_discount']),
         'shipping_discount': int(quote['shipping_discount']),
         'subtotal': int(quote['subtotal']),
@@ -111,6 +117,7 @@ def preview_reward_voucher(request):
 
 
 @api_view(['GET', 'POST'])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsGreenLoopAdmin])
 def admin_reward_vouchers(request):
     if request.method == 'GET':
@@ -129,6 +136,7 @@ def admin_reward_vouchers(request):
 
 
 @api_view(['PATCH', 'DELETE'])
+@authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsGreenLoopAdmin])
 def admin_reward_voucher_detail(request, voucher_id):
     voucher = get_object_or_404(RewardVoucher, pk=voucher_id)
@@ -144,3 +152,35 @@ def admin_reward_voucher_detail(request, voucher_id):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     serializer.save()
     return Response(serializer.data)
+
+
+@api_view(['GET'])
+@authentication_classes([LocalSessionAuthentication])
+@permission_classes([IsAuthenticated])
+def consumer_checkout_vouchers(request):
+    try:
+        role = request.user.userprofile.role
+    except Exception:
+        role = None
+    if role != 'consumer':
+        return _forbidden('Daftar voucher checkout ini hanya untuk Konsumen.')
+    try:
+        subtotal = int(request.query_params.get('subtotal', 0) or 0)
+    except (TypeError, ValueError):
+        return Response({'detail': 'Subtotal harus berupa angka.'}, status=status.HTTP_400_BAD_REQUEST)
+    if subtotal < 0:
+        return Response({'detail': 'Subtotal tidak boleh negatif.'}, status=status.HTTP_400_BAD_REQUEST)
+    vouchers = RewardVoucher.objects.filter(
+        is_active=True,
+        target__in=(RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL),
+        kind=RewardVoucher.Kind.DISCOUNT,
+    )
+    return Response({'results': [{
+        'id': voucher.pk,
+        'code': voucher.code,
+        'title': voucher.title,
+        'description': voucher.description,
+        'value_label': voucher.value_label,
+        'minimum_subtotal': voucher.minimum_subtotal,
+        'is_eligible': subtotal >= voucher.minimum_subtotal,
+    } for voucher in vouchers]})

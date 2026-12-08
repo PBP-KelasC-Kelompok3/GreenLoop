@@ -22,10 +22,12 @@
           </td>
           <td>
             {% if pickup.status == 'COMPLETED' %}<span class="badge bg-success-subtle text-success rounded-pill">Selesai</span>
+            {% elif pickup.status == 'CANCELLED' %}<span class="badge bg-danger-subtle text-danger rounded-pill">Dibatalkan</span>
             {% elif pickup.status == 'PENDING' %}<span class="badge bg-warning-subtle text-warning rounded-pill">Menunggu Verifikasi</span>
             {% elif pickup.status == 'IN_PROGRESS' or pickup.status == 'SCHEDULED' %}<span class="badge bg-info-subtle text-info rounded-pill">Dalam Perjalanan</span>
             {% elif pickup.status == 'APPROVED' %}<span class="badge bg-primary-subtle text-primary rounded-pill">Disetujui</span>
             {% else %}<span class="badge bg-danger-subtle text-danger rounded-pill">Ditolak</span>{% endif %}
+            {% if pickup.status == 'CANCELLED' and pickup.cancellation_reason %}<div class="small text-danger mt-1">{{ pickup.cancellation_reason }}</div>{% endif %}
           </td>
           <td class="text-end fw-semibold text-success">{% if pickup.status == 'COMPLETED' %}+{{ pickup.points }}{% else %}&mdash;{% endif %}</td>
           <td>
@@ -39,6 +41,7 @@
                   <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Hapus PK-{{ pickup.pk }}"><i class="bi bi-trash"></i></button>
                 </form>
               </div>
+            {% elif pickup.status == 'CANCELLED' %}<a href="{% url 'create_pickup' %}" class="btn btn-sm btn-outline-success">Ajukan ulang</a>
             {% else %}<span class="text-muted">&mdash;</span>{% endif %}
           </td>
         </tr>

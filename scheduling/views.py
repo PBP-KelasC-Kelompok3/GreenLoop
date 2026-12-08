@@ -53,6 +53,8 @@ def _ajax_feedback(request, message, *, errors=None, level='success', status=200
 @mitra_required
 def mitra_dashboard(request):
     """Dashboard Mitra B2B dengan agregasi statistik, poin, dan grafik dinamis."""
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
     user_pickups = PickupSchedule.objects.filter(mitra=request.user).select_related(
         'courier_assignment__courier'
     ).order_by('-created_at')
@@ -81,6 +83,12 @@ def mitra_dashboard(request):
         user_pickups.filter(status__in=['PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS'])
         .order_by('pickup_date')
         .first()
+    )
+    latest_pickup = user_pickups.first()
+    cancelled_pickup_notice = (
+        latest_pickup
+        if latest_pickup and latest_pickup.status == 'CANCELLED' and latest_pickup.cancellation_reason
+        else None
     )
 
     # 6. Hitung Stepper Progress Penjemputan Berikutnya
@@ -149,6 +157,7 @@ def mitra_dashboard(request):
         'weekly_data': json.dumps(weekly_data),
         'title': 'Dashboard Mitra',
         'next_pickup': next_pickup,
+        'cancelled_pickup_notice': cancelled_pickup_notice,
         'stepper_progress': stepper_progress,
         'current_tier': current_tier,
         'next_tier': next_tier,
@@ -306,6 +315,9 @@ def admin_dashboard(request):
         )
         return redirect('home')
 
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups()
+
     # Ambil kata kunci pencarian dari URL (?q=nama)
     search_query = request.GET.get('q', '')
 
@@ -362,6 +374,9 @@ def update_pickup_status(request, pickup_id, new_status):
         messages.error(request, "Anda tidak memiliki hak akses untuk mengubah penjemputan.")
         return redirect('home')
 
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups()
+
     pickup = get_object_or_404(PickupSchedule, id=pickup_id)
     if pickup.status != 'PENDING':
         messages.info(request, "Pengajuan ini sudah diproses sebelumnya.")
@@ -398,7 +413,9 @@ def update_pickup_status(request, pickup_id, new_status):
 
 @mitra_required
 def pickup_history(request):
-    allowed_statuses = {'ALL', 'PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED'}
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
+    allowed_statuses = {'ALL', 'PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED'}
     status_filter = request.GET.get('status', 'ALL').upper()
     if status_filter not in allowed_statuses:
         status_filter = 'ALL'
@@ -413,6 +430,7 @@ def pickup_history(request):
         in_progress=Count('id', filter=Q(status__in=['IN_PROGRESS', 'SCHEDULED'])),
         completed=Count('id', filter=Q(status='COMPLETED')),
         rejected=Count('id', filter=Q(status='REJECTED')),
+        cancelled=Count('id', filter=Q(status='CANCELLED')),
     )
 
     rejected_pickups = user_pickups.filter(status='REJECTED').order_by('-created_at')[:5]
@@ -439,6 +457,7 @@ def pickup_history(request):
         'in_progress_count': counts['in_progress'],
         'completed_count': counts['completed'],
         'rejected_count': counts['rejected'],
+        'cancelled_count': counts['cancelled'],
         'rejected_pickups': rejected_pickups,
     }
     if request.headers.get('HX-Request') == 'true':

@@ -1,14 +1,17 @@
 from django.contrib import admin
 from django.db.models import Count
 
+from .forms import RewardVoucherForm
 from .models import RewardTransaction, RewardVoucher, UserVoucher
 
 
 @admin.register(RewardVoucher)
 class RewardVoucherAdmin(admin.ModelAdmin):
+    form = RewardVoucherForm
     actions = ('activate_vouchers', 'deactivate_vouchers')
     list_display = (
-        'title', 'kind', 'target', 'value_label', 'points_cost', 'valid_days',
+        'title', 'kind', 'target', 'value_label', 'points_cost',
+        'minimum_subtotal', 'valid_days',
         'redemption_count', 'is_active',
     )
     list_filter = ('kind', 'target', 'is_active')
