@@ -163,14 +163,6 @@ def create_snap_token(order):
         }
         for item in order.items.all()
     ]
-    discount_amount = order.goods_discount + order.shipping_discount + order.promotion_discount
-    if discount_amount:
-        items.append({
-            "id": "voucher",
-            "price": -discount_amount,
-            "quantity": 1,
-            "name": (f"Promo {order.promotion_code}" if order.promotion_code else "Voucher Waste Points"),
-        })
     if order.shipping_cost:
         items.append({
             "id": "shipping",
@@ -178,6 +170,32 @@ def create_snap_token(order):
             "quantity": 1,
             "name": f"Ongkir {order.courier_code.upper()} {order.courier_service}"[:50],
         })
+    # Build one adjustment from the final persisted amount. Consumer campaign
+    # discounts are mirrored in both promotion_discount and goods_discount,
+    # so summing those columns would count the same voucher twice.
+    item_details_total = sum(item["price"] * item["quantity"] for item in items)
+    adjustment = order.total_amount - item_details_total
+    if adjustment:
+        if adjustment < 0:
+            adjustment_name = (
+                f"Promo {order.promotion_code}"
+                if order.promotion_code
+                else "Voucher Waste Points"
+            )
+        else:
+            adjustment_name = "Penyesuaian pesanan"
+        items.append({
+            "id": "order-adjustment",
+            "price": adjustment,
+            "quantity": 1,
+            "name": adjustment_name[:50],
+        })
+    item_details_total = sum(item["price"] * item["quantity"] for item in items)
+    if item_details_total != order.total_amount:
+        raise ServiceError(
+            "Rincian pembayaran tidak sama dengan total pesanan. "
+            "Periksa kembali harga, ongkir, dan diskon."
+        )
     payload = {
         "transaction_details": {"order_id": str(order.order_id), "gross_amount": order.total_amount},
         "item_details": items,

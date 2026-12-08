@@ -95,12 +95,12 @@
           {{ form.estimated_weight }}
           <span>kg</span>
         </div>
-        <input type="range" id="weight-range" min="0" max="120" step="1" value="0" aria-label="Geser untuk estimasi berat">
+        <input type="range" id="weight-range" min="5" max="120" step="1" value="5" aria-label="Geser untuk estimasi berat">
       </div>
       {% if form.estimated_weight.errors %}
         <div class="pk-error">{{ form.estimated_weight.errors.0 }}</div>
       {% endif %}
-      <div class="pk-hint" id="armada-hint">Isi berat untuk melihat armada yang disarankan.</div>
+      <div class="pk-hint" id="armada-hint">Estimasi penjemputan minimal 5 kg dan maksimal 120 kg.</div>
 
       <div class="pk-armada" id="armada-list">
         <button type="button" class="pk-armada-card" data-value="Motor Box">
@@ -321,7 +321,7 @@
   function recommend() {
     var w = parseFloat(weightIn.value);
     armadaCards.forEach(function (c) { c.querySelector('.pk-reco').classList.add('d-none'); });
-    if (!w || w <= 0) { hint.textContent = 'Isi berat untuk melihat armada yang disarankan. Rekomendasi memakai batas aman 80% kapasitas.'; return; }
+    if (!w || w < 5) { hint.textContent = 'Minimal estimasi berat penjemputan 5 kg.'; return; }
     if (w > 120) {
       hint.textContent = 'Maksimal berat satu pengajuan adalah 120 kg. Pisahkan menjadi beberapa penjemputan.';
       return;
@@ -336,11 +336,11 @@
     c.addEventListener('click', function () { armadaSel.value = c.dataset.value; renderArmada(); });
   });
   weightIn.addEventListener('input', function () {
-    range.value = Math.min(parseFloat(weightIn.value) || 0, +range.max);
+    range.value = Math.max(+range.min, Math.min(parseFloat(weightIn.value) || +range.min, +range.max));
     recommend();
   });
   range.addEventListener('input', function () {
-    weightIn.value = range.value > 0 ? range.value : '';
+    weightIn.value = range.value;
     recommend();
   });
 

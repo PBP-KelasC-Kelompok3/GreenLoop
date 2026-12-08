@@ -18,6 +18,13 @@
 {% endblock %}
 
 {% block content %}
+{% if cancelled_pickup_notice %}
+<div class="alert alert-danger d-flex align-items-start gap-2 rounded-4 shadow-sm" role="status">
+  <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+  <div class="flex-grow-1"><strong>Penjemputan PK-{{ cancelled_pickup_notice.pk|stringformat:"04d" }} {% if cancelled_pickup_notice.cancellation_reason == 'Dibatalkan oleh Mitra.' %}dibatalkan{% else %}dibatalkan sistem{% endif %}.</strong><br>{{ cancelled_pickup_notice.cancellation_reason }}</div>
+  <a href="{% url 'create_pickup' %}" class="btn btn-sm btn-danger rounded-pill flex-shrink-0">Ajukan ulang</a>
+</div>
+{% endif %}
 <!-- 4 Kartu Ringkasan Statistik -->
 <div class="row g-3 mb-4">
   <!-- Total Limbah Disetor -->

@@ -17,6 +17,24 @@ class Product(models.Model):
         return self.name
 
 
+class CartItem(models.Model):
+    """A user's persistent shopping cart line, shared by the web and mobile APIs."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='catalog_cart_items')
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='cart_items')
+    quantity = models.PositiveSmallIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('product__name',)
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'product'), name='unique_user_cart_product'),
+        ]
+
+    def __str__(self):
+        return f'{self.user.username}: {self.product.name} ? {self.quantity}'
+
+
 class CheckoutPromotion(models.Model):
     class Target(models.TextChoices):
         CONSUMER = 'consumer', 'Konsumen'
@@ -119,6 +137,7 @@ class Order(models.Model):
     courier_service = models.CharField(max_length=80, blank=True)
     shipping_eta = models.CharField(max_length=80, blank=True)
     tracking_number = models.CharField(max_length=100, blank=True)
+    tracking_simulated = models.BooleanField(default=False)
     snap_token = models.CharField(max_length=255, blank=True)
     stock_reserved = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

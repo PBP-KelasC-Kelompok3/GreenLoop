@@ -40,9 +40,9 @@ class PickupScheduleForm(forms.ModelForm):
             'waste_type': forms.Select(attrs={'class': 'form-select'}),
             'estimated_weight': forms.NumberInput(attrs={
                 'class': 'form-control',
-                'placeholder': 'Masukkan berat dalam kg (maksimal 120 kg)',
+                'placeholder': 'Masukkan berat 5-120 kg',
                 'step': '0.1',
-                'min': '0.1',
+                'min': '5',
                 'max': '120',
             }),
             'pickup_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
@@ -76,6 +76,11 @@ class PickupScheduleForm(forms.ModelForm):
         cleaned_data = super().clean()
         weight = cleaned_data.get('estimated_weight')
         armada = cleaned_data.get('armada')
+        if weight is not None and weight < 5:
+            self.add_error(
+                'estimated_weight',
+                'Minimal estimasi berat penjemputan adalah 5 kg.',
+            )
         if weight is not None and armada == 'Motor Box' and weight > 20:
             self.add_error('armada', 'Motor Box maksimal 20 kg.')
         pickup_date = cleaned_data.get('pickup_date')

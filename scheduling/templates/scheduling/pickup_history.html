@@ -35,6 +35,7 @@
       <option value="IN_PROGRESS" {% if current_status == 'IN_PROGRESS' %}selected{% endif %}>Dalam perjalanan ({{ in_progress_count }})</option>
       <option value="COMPLETED" {% if current_status == 'COMPLETED' %}selected{% endif %}>Selesai ({{ completed_count }})</option>
       <option value="REJECTED" {% if current_status == 'REJECTED' %}selected{% endif %}>Ditolak ({{ rejected_count }})</option>
+      <option value="CANCELLED" {% if current_status == 'CANCELLED' %}selected{% endif %}>Dibatalkan ({{ cancelled_count }})</option>
     </select>
   </div>
   <div class="col-md-2 d-grid">
