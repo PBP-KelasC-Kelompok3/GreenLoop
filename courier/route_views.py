@@ -171,6 +171,7 @@ def build_route_payload(request):
                 "status": statuses[s.pk],
                 "statusLabel": UI_LABELS[statuses[s.pk]],
                 "photoNote": s.photo_note,
+                "photoUrl": request.build_absolute_uri(s.photo_url) if s.photo_url else "",
                 "actualKg": kg_text(s.actual_kg) if s.actual_kg is not None else None,
                 "points": points_for(s.actual_kg) if s.actual_kg is not None else None,
             }

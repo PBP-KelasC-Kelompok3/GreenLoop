@@ -38,7 +38,7 @@ RECAP_PAGE_SIZE = 8
 @role_required(['courier'])
 def show_dashboard(request):
     # Diimpor di sini agar views.py tidak bergantung pada route_views saat modul dimuat
-    from .dashboard import build_dashboard, build_map
+    from .dashboard import build_dashboard, build_map, fmt_kg
     from .maps import STATUS_DONE, STATUS_ON_THE_WAY
     from .route_views import today_stops
 
@@ -55,6 +55,9 @@ def show_dashboard(request):
         "profile": profile,
         "total_stops": len(stops),
         "done_stops": len(stops) - len(pending),
+        "today_tasks": len(stops),
+        "today_done": sum(stop.status == STATUS_DONE for stop in stops),
+        "today_estimated_kg": fmt_kg(sum(stop.est_kg for stop in stops)),
         "next_stop": next_stop,
         "next_stop_number": stops.index(next_stop) + 1 if next_stop else None,
         "map": build_map(stops),

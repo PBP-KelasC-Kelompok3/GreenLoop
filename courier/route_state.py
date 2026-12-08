@@ -24,6 +24,7 @@ class Stop:
     latitude: float
     longitude: float
     photo_note: str
+    photo_url: str = ""
     status: str = STATUS_APPROVED
     finished_at: datetime = None
     actual_kg: Decimal = None
@@ -117,7 +118,9 @@ def _today_stops(user, today, vehicle=None):
             profile.business_name or pickup.mitra.username, address,
             start, end, max(1, int(round(pickup.estimated_weight))),
             vehicle or pickup.armada, profile.latitude, profile.longitude,
-            pickup.notes or "", status=status,
+            pickup.notes or "",
+            photo_url=pickup.waste_photo.url if pickup.waste_photo else "",
+            status=status,
             finished_at=record.finished_at if record else None,
             actual_kg=pickup.actual_weight,
         ))
