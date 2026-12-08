@@ -589,6 +589,8 @@
     padding: 14px 6px 6px;
 }
 .product-category { margin: 0; color: var(--muted); font-size: 12px; }
+.product-popularity { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 8px; margin: 0; color: var(--muted); font-size: 11px; }
+.product-popularity span:first-child { color: #657568; }
 .product-title-link { color: var(--forest); text-decoration: none; }
 .product-title-link h2 {
     display: -webkit-box;

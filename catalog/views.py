@@ -5,7 +5,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, F
+from django.db.models import Avg, Count, F, FloatField, IntegerField, OuterRef, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,7 +19,7 @@ from waste_reward.models import UserVoucher
 from waste_reward.services import VoucherUnavailable, apply_voucher_at_checkout
 
 from .forms import CheckoutForm, ProductForm
-from .models import CheckoutPromotion, Order, OrderItem, Product, ProductFavorite
+from .models import CheckoutPromotion, Order, OrderItem, OrderReview, Product, ProductFavorite
 from .services import (
     ServiceError,
     calculate_shipping as get_shipping_options,
@@ -413,8 +414,41 @@ def order_tracking(request, order_id):
 def get_products(request):
     search = request.GET.get("search", "").strip()
     sort = request.GET.get("sort", "popular")
-    products = Product.objects.filter(name__icontains=search).annotate(favorite_count=Count("favorites"))
-    products = products.order_by("-favorite_count", "name") if sort == "favorites" else products.order_by("name")
+    paid_items = (
+        OrderItem.objects
+        .filter(product_id=OuterRef("pk"), order__payment_status=Order.PaymentStatus.PAID)
+        .exclude(order__status="CANCELLED")
+        .order_by()
+        .values("product_id")
+        .annotate(total=Sum("quantity"))
+        .values("total")[:1]
+    )
+    completed_reviews = (
+        OrderReview.objects
+        .filter(
+            order__items__product_id=OuterRef("pk"),
+            order__payment_status=Order.PaymentStatus.PAID,
+            order__status__in=("DELIVERED", "PICKED_UP"),
+        )
+        .order_by()
+        .values("order__items__product_id")
+    )
+    average_rating = completed_reviews.annotate(value=Avg("rating")).values("value")[:1]
+    rating_count = completed_reviews.annotate(value=Count("pk", distinct=True)).values("value")[:1]
+    products = Product.objects.filter(name__icontains=search).annotate(
+        favorite_count=Count("favorites", distinct=True),
+        sold_count=Coalesce(Subquery(paid_items, output_field=IntegerField()), Value(0)),
+        average_rating=Coalesce(Subquery(average_rating, output_field=FloatField()), Value(0.0)),
+        rating_count=Coalesce(Subquery(rating_count, output_field=IntegerField()), Value(0)),
+    )
+    if sort == "favorites":
+        products = products.order_by("-favorite_count", "name")
+    elif sort == "sold":
+        products = products.order_by("-sold_count", "name")
+    elif sort == "rating":
+        products = products.order_by("-average_rating", "-rating_count", "name")
+    else:
+        products = products.order_by("name")
     is_user_mitra = _user_is_mitra(request.user)
     favorite_ids = set()
     if request.user.is_authenticated:
@@ -433,6 +467,9 @@ def get_products(request):
             "detail_url": reverse("katalog:product_detail", args=[product.pk]),
             "favorite_count": product.favorite_count,
             "is_favorited": product.pk in favorite_ids,
+            "sold_count": product.sold_count,
+            "average_rating": product.average_rating,
+            "rating_count": product.rating_count,
         }
         if _is_catalog_admin(request.user):
             item["price_b2c"] = product.price_b2c

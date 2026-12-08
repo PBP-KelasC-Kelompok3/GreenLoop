@@ -19,7 +19,7 @@
         <button type="button" class="is-active" data-filter="all" onclick="setCatalogFilter('all', this)">Semua</button>
         <button type="button" data-filter="favorites" onclick="setCatalogFilter('favorites', this)">Favorite</button>
     </nav>
-    <div class="catalog-toolbar"><span class="catalog-results-label">Produk GreenLoop</span><div class="catalog-toolbar-tools"><label class="catalog-sort-label" for="catalogSort">Urutkan</label><select id="catalogSort" class="catalog-sort" onchange="loadProducts()"><option value="popular">Nama produk</option><option value="favorites">Paling difavoritkan</option></select><span id="catalogResultsCount" class="catalog-result-count"></span></div></div>
+    <div class="catalog-toolbar"><span class="catalog-results-label">Produk GreenLoop</span><div class="catalog-toolbar-tools"><label class="catalog-sort-label" for="catalogSort">Urutkan</label><select id="catalogSort" class="catalog-sort" onchange="loadProducts()"><option value="popular">Nama produk</option><option value="favorites">Paling difavoritkan</option><option value="sold">Terlaris</option><option value="rating">Rating tertinggi</option></select><span id="catalogResultsCount" class="catalog-result-count"></span></div></div>
     <div id="productContainer" class="product-grid" aria-live="polite"></div>
 </div>
 
@@ -82,6 +82,7 @@
                     <div class="product-card-body">
                         <p class="product-category">Sabun eco-enzyme</p>
                         <a class="product-title-link" href="${isPreview ? `/katalog/preview/produk/${Number(product.id)}/` : escapeHtml(product.detail_url)}"><h2>${escapeHtml(product.name)}</h2></a>
+                        <p class="product-popularity"><span>${Number(product.rating_count) ? `&#9733; ${Number(product.average_rating).toFixed(1)} (${Number(product.rating_count)} ulasan)` : 'Belum ada rating'}</span><span>${Number(product.sold_count)} terjual</span></p>
                         <p class="product-description">${escapeHtml(product.description)}</p>
                         <div class="product-card-meta"><strong>Rp ${Number(product.price).toLocaleString('id-ID')}</strong><span>♥ ${Number(product.favorite_count)} · ${product.stock > 0 ? `Stok ${product.stock}` : 'Stok habis'}</span></div>
                         <div class="product-card-actions">
