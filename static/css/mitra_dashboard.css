@@ -146,6 +146,7 @@ div.card.bg-pickup-dark .text-white-50 {
   grid-template-columns: minmax(0, 1fr);
   gap: .75rem;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .voucher-card__details {
@@ -177,6 +178,23 @@ div.card.bg-pickup-dark .text-white-50 {
 .voucher-card__balance {
   flex: 0 1 auto;
   white-space: nowrap;
+}
+
+@container (max-width: 300px) {
+  .voucher-card__footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .voucher-card__balance {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .voucher-card__action {
+    justify-self: end;
+  }
 }
 
 @media (max-width: 575.98px) {
