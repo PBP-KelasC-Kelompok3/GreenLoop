@@ -238,6 +238,36 @@ div.card.bg-pickup-dark .text-white-50 {
 
 /* ===== Utility ===== */
 .fs-7 { font-size: .8rem !important; }
+
+/* Keep voucher text readable inside the dark reward panel. */
+div.card.bg-pickup-dark .voucher-card.bg-accent-lime,
+div.card.bg-pickup-dark .voucher-card.bg-accent-lime * { color:#183d2b !important; }
+div.card.bg-pickup-dark .voucher-card.bg-accent-lime .btn-dark,
+div.card.bg-pickup-dark .voucher-card.bg-accent-lime .btn-dark * { color:#fff !important; }
+div.card.bg-pickup-dark .voucher-card.bg-accent-lime .btn-dark { border-color:#17452f !important; background:#17452f !important; }
+
+/* Warm, animated welcome moment for the Mitra dashboard. */
+.mitra-welcome-banner { position:relative; display:flex; min-height:156px; align-items:center; justify-content:space-between; gap:22px; overflow:hidden; margin-bottom:22px; padding:25px 30px; border:1px solid rgba(255,255,255,.13); border-radius:22px; color:#fff; background:radial-gradient(circle at 88% 48%,rgba(112,191,119,.22) 0 15%,transparent 15.4%),linear-gradient(115deg,#103f2b 0%,#155a3a 66%,#18744a 100%); box-shadow:0 12px 28px rgba(16,63,43,.13); }
+.mitra-welcome-banner::before { position:absolute; top:-90px; right:90px; width:230px; height:230px; border:1px solid rgba(211,239,177,.16); border-radius:50%; box-shadow:0 0 0 24px rgba(211,239,177,.045),0 0 0 50px rgba(211,239,177,.035); content:""; }
+.mitra-welcome-copy { position:relative; z-index:1; max-width:660px; }
+.mitra-welcome-kicker { color:#c2e987; font-size:10px; font-weight:800; letter-spacing:.13em; }
+.mitra-welcome-kicker span { display:inline-block; margin-left:4px; animation:mitra-sparkle 2.2s ease-in-out infinite; }
+.mitra-welcome-copy h2 { margin:7px 0 5px; color:#fff; font-size:clamp(21px,2.5vw,29px); font-weight:700; letter-spacing:-.035em; }
+.mitra-welcome-copy p { max-width:580px; margin:0; color:rgba(255,255,255,.76); font-size:12px; line-height:1.65; }
+.mitra-wave-emoji { display:inline-block; transform-origin:75% 75%; }
+.mitra-welcome-banner:hover .mitra-wave-emoji { animation:mitra-wave .65s ease-in-out; }
+.mitra-welcome-art { position:relative; display:grid; width:145px; height:110px; flex:0 0 145px; place-items:center; }
+.mitra-art-orbit { position:absolute; width:76px; height:76px; border:1px solid rgba(213,239,178,.4); border-radius:50%; background:rgba(200,235,164,.1); box-shadow:0 0 0 12px rgba(200,235,164,.06); animation:mitra-orbit-pulse 3.2s ease-in-out infinite; }
+.mitra-float-emoji { position:absolute; z-index:1; display:grid; width:43px; height:43px; place-items:center; border:1px solid rgba(255,255,255,.3); border-radius:15px; background:rgba(255,255,255,.13); box-shadow:0 8px 17px rgba(0,0,0,.12); font-size:22px; backdrop-filter:blur(6px); }
+.mitra-float-emoji--leaf { top:8px; left:10px; animation:mitra-float 3.4s ease-in-out infinite; }
+.mitra-float-emoji--sparkle { top:4px; right:4px; width:34px; height:34px; border-radius:12px; font-size:17px; animation:mitra-float 2.8s .35s ease-in-out infinite; }
+.mitra-float-emoji--recycle { right:13px; bottom:4px; animation:mitra-float 3.1s .7s ease-in-out infinite; }
+@keyframes mitra-float { 0%,100% { transform:translateY(0) rotate(-4deg); } 50% { transform:translateY(-8px) rotate(5deg); } }
+@keyframes mitra-sparkle { 0%,100% { transform:scale(.9) rotate(-8deg); opacity:.8; } 50% { transform:scale(1.15) rotate(8deg); opacity:1; } }
+@keyframes mitra-wave { 0%,100% { transform:rotate(0); } 25% { transform:rotate(18deg); } 55% { transform:rotate(-9deg); } 80% { transform:rotate(12deg); } }
+@keyframes mitra-orbit-pulse { 0%,100% { transform:scale(.96); opacity:.75; } 50% { transform:scale(1.06); opacity:1; } }
+@media (max-width:575.98px) { .mitra-welcome-banner { min-height:138px; gap:8px; padding:20px 18px; border-radius:18px; } .mitra-welcome-copy p { max-width:300px; font-size:11px; } .mitra-welcome-art { width:84px; height:90px; flex-basis:84px; transform:scale(.78); transform-origin:center right; } }
+@media (prefers-reduced-motion:reduce) { .mitra-welcome-banner *, .mitra-welcome-banner::before { animation:none !important; transition:none !important; } }
 .letter-spacing-1 { letter-spacing: 1px; }
 .text-dark-50 { color: rgba(0, 0, 0, .6) !important; }
 
@@ -248,3 +278,21 @@ div.card.bg-pickup-dark .text-white-50 {
   background-color: var(--gl-primary, #198754) !important;
   color: #ffffff !important;
 }
+
+
+/* Mitra dashboard: clearer hierarchy and warm accent colors. */
+.mitra-dashboard-page { --mitra-forest:#123f2b; --mitra-leaf:#23643e; --mitra-lime:#b9df76; --mitra-surface:#fff; }
+.mitra-dashboard-page .card { border:1px solid #e2eadf !important; box-shadow:0 8px 24px rgba(22,58,36,.055) !important; transition:transform .2s ease, box-shadow .2s ease; }
+.mitra-dashboard-page .card:hover { box-shadow:0 12px 28px rgba(22,58,36,.09) !important; }
+.mitra-dashboard-page .bg-waste-points,
+.mitra-dashboard-page .bg-pickup-dark { background:linear-gradient(140deg,#103d29 0%,#174e32 70%,#22613d 100%) !important; }
+.mitra-dashboard-page .bg-accent-lime { background:linear-gradient(135deg,#e7f3d3,#cbe99a) !important; }
+.mitra-dashboard-page .next-pickup-date-box { background:linear-gradient(155deg,#1d6944,#123f2b) !important; }
+.mitra-dashboard-page .stepper-circle.bg-success { background:#28754b !important; }
+.mitra-dashboard-page .chart-container-box { padding:8px 4px 0; }
+.mitra-dashboard-page .alert-danger { border:1px solid #f3c3bd; background:#fff1ef; color:#8c3028; }
+@media (max-width: 767.98px) {
+  .mitra-dashboard-page .card.rounded-4 { border-radius:18px !important; }
+  .mitra-dashboard-page .chart-container-box { height:210px; }
+}
+@media (prefers-reduced-motion: reduce) { .mitra-dashboard-page .card { transition:none; } }

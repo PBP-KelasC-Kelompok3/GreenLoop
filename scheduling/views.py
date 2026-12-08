@@ -15,9 +15,9 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
-from waste_reward.services import get_balance
+from waste_reward.services import get_balance, get_lifetime_points
 from waste_reward.models import RewardTransaction
-from waste_reward.points import POINTS_PER_KILOGRAM, membership_tier
+from waste_reward.points import POINTS_PER_KILOGRAM, membership_progress, membership_tier
 from greenloop.impact import estimate_co2e_avoided
 from accounts.permissions import can_manage_greenloop
 from .schedule_rules import PICKUP_TIME_SLOTS, validate_pickup_window
@@ -53,6 +53,8 @@ def _ajax_feedback(request, message, *, errors=None, level='success', status=200
 @mitra_required
 def mitra_dashboard(request):
     """Dashboard Mitra B2B dengan agregasi statistik, poin, dan grafik dinamis."""
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
     user_pickups = PickupSchedule.objects.filter(mitra=request.user).select_related(
         'courier_assignment__courier'
     ).order_by('-created_at')
@@ -73,14 +75,21 @@ def mitra_dashboard(request):
     # 3. Estimasi CO2e memakai faktor bersama lintas halaman.
     co2_saved = estimate_co2e_avoided(total_waste)
 
-    # Reward ledger is the single source of truth for member points.
+    # Available balance can decrease after redemption; membership progress cannot.
     calculated_points = get_balance(request.user)
+    lifetime_points = get_lifetime_points(request.user)
 
     # 5. Penjemputan Terdekat
     next_pickup = (
         user_pickups.filter(status__in=['PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS'])
         .order_by('pickup_date')
         .first()
+    )
+    latest_pickup = user_pickups.first()
+    cancelled_pickup_notice = (
+        latest_pickup
+        if latest_pickup and latest_pickup.status == 'CANCELLED' and latest_pickup.cancellation_reason
+        else None
     )
 
     # 6. Hitung Stepper Progress Penjemputan Berikutnya
@@ -97,28 +106,13 @@ def mitra_dashboard(request):
             stepper_progress = 75
 
     # 7. Logika Tier/Level Membership Dinamis
-    current_tier = membership_tier(calculated_points)
-    if current_tier == 'Bronze':
-        next_tier = 'Silver'
-        target_points = 1000
-    elif current_tier == 'Silver':
-        next_tier = 'Gold'
-        target_points = 3000
-    elif current_tier == 'Gold':
-        next_tier = 'Platinum'
-        target_points = 5000
-    else:
-        current_tier = 'Platinum'
-        next_tier = 'Max Level'
-        target_points = calculated_points
-
-    points_needed = max(0, target_points - calculated_points)
+    membership = membership_progress(lifetime_points)
+    current_tier = membership['tier']
+    next_tier = membership['next_tier'] if not membership['is_max_level'] else 'Max Level'
+    target_points = membership['next_threshold']
+    points_needed = membership['points_to_next']
     kg_needed = round(points_needed / POINTS_PER_KILOGRAM, 1)
-    level_progress_pct = (
-        min(100, int((calculated_points / target_points) * 100))
-        if target_points > 0
-        else 100
-    )
+    level_progress_pct = membership['progress']
 
     # 8. Agregasi Grafik 8 Minggu Terakhir
     weekly_labels = []
@@ -144,16 +138,18 @@ def mitra_dashboard(request):
         'co2_saved': co2_saved,
         'user_points': calculated_points,
         'user_points_display': f'{calculated_points:,}'.replace(',', '.'),
+        'membership_points_display': f'{lifetime_points:,}'.replace(',', '.'),
         'points_per_kg': POINTS_PER_KILOGRAM,
         'weekly_labels': json.dumps(weekly_labels),
         'weekly_data': json.dumps(weekly_data),
         'title': 'Dashboard Mitra',
         'next_pickup': next_pickup,
+        'cancelled_pickup_notice': cancelled_pickup_notice,
         'stepper_progress': stepper_progress,
         'current_tier': current_tier,
         'next_tier': next_tier,
         'target_points': target_points,
-        'target_points_di~splay': f'{target_points:,}'.replace(',', '.'),
+        'target_points_display': f'{target_points:,}'.replace(',', '.'),
         'kg_needed': kg_needed,
         'level_progress_pct': level_progress_pct,
     }
@@ -185,7 +181,22 @@ def create_pickup(request):
                     'Atur titik lokasi usaha di Kota Depok pada Profil sebelum mengajukan penjemputan.',
                 )
                 return redirect('mitra_profile')
+            raw_waste_types = request.POST.get('waste_types')
+            try:
+                waste_types = json.loads(raw_waste_types) if raw_waste_types else [form.cleaned_data['waste_type']]
+            except (TypeError, ValueError):
+                waste_types = None
+            allowed_waste_types = {value for value, _label in PickupSchedule.WASTE_TYPE_CHOICES}
+            if not isinstance(waste_types, list) or not waste_types or any(value not in allowed_waste_types for value in waste_types):
+                message = 'Pilih setidaknya satu jenis limbah yang valid.'
+                if request.headers.get('HX-Request') == 'true':
+                    return _ajax_feedback(request, message, level='error', status=422)
+                messages.error(request, message)
+                return redirect('create_pickup')
+            waste_types = list(dict.fromkeys(waste_types))
             pickup = form.save(commit=False)
+            pickup.waste_types = waste_types
+            pickup.waste_type = waste_types[0]
             pickup.mitra = request.user
             pickup.status = 'PENDING'
             pickup.save()
@@ -306,6 +317,9 @@ def admin_dashboard(request):
         )
         return redirect('home')
 
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups()
+
     # Ambil kata kunci pencarian dari URL (?q=nama)
     search_query = request.GET.get('q', '')
 
@@ -362,6 +376,9 @@ def update_pickup_status(request, pickup_id, new_status):
         messages.error(request, "Anda tidak memiliki hak akses untuk mengubah penjemputan.")
         return redirect('home')
 
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups()
+
     pickup = get_object_or_404(PickupSchedule, id=pickup_id)
     if pickup.status != 'PENDING':
         messages.info(request, "Pengajuan ini sudah diproses sebelumnya.")
@@ -398,7 +415,9 @@ def update_pickup_status(request, pickup_id, new_status):
 
 @mitra_required
 def pickup_history(request):
-    allowed_statuses = {'ALL', 'PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED'}
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
+    allowed_statuses = {'ALL', 'PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED'}
     status_filter = request.GET.get('status', 'ALL').upper()
     if status_filter not in allowed_statuses:
         status_filter = 'ALL'
@@ -413,6 +432,7 @@ def pickup_history(request):
         in_progress=Count('id', filter=Q(status__in=['IN_PROGRESS', 'SCHEDULED'])),
         completed=Count('id', filter=Q(status='COMPLETED')),
         rejected=Count('id', filter=Q(status='REJECTED')),
+        cancelled=Count('id', filter=Q(status='CANCELLED')),
     )
 
     rejected_pickups = user_pickups.filter(status='REJECTED').order_by('-created_at')[:5]
@@ -439,6 +459,7 @@ def pickup_history(request):
         'in_progress_count': counts['in_progress'],
         'completed_count': counts['completed'],
         'rejected_count': counts['rejected'],
+        'cancelled_count': counts['cancelled'],
         'rejected_pickups': rejected_pickups,
     }
     if request.headers.get('HX-Request') == 'true':
@@ -522,7 +543,7 @@ def mitra_profile(request):
             kind=RewardTransaction.Kind.PICKUP,
         ).aggregate(Sum('points_delta'))['points_delta__sum'] or 0
     )
-    current_tier = membership_tier(get_balance(request.user))
+    current_tier = membership_tier(get_lifetime_points(request.user))
     from courier.maps import DEPOK_BOUNDS, DEPOK_BOUNDARY, in_depok
     has_depok_location = (
         profile.latitude is not None

@@ -31,8 +31,9 @@ from .points import membership_progress, membership_tier, points_for_weight
 
 User = get_user_model()
 # Batas query API reward (lihat RewardApiQueryTests). Naikkan hanya dengan alasan.
-DASHBOARD_QUERIES = 8
-REDEEM_QUERIES = 11
+# +1 query: total poin kumulatif (lifetime_points) untuk level Mitra.
+DASHBOARD_QUERIES = 9
+REDEEM_QUERIES = 12
 
 
 class WasteRewardTestCase(TestCase):
@@ -369,10 +370,14 @@ class CheckoutVoucherTests(WasteRewardTestCase):
             with self.subTest(code=code), self.assertRaises(VoucherUnavailable):
                 apply_voucher_at_checkout(user, code, order_ref, subtotal='10000')
 
-        with self.assertRaises(PermissionDenied):
+        # Konsumen hanya bisa memakai voucher kampanye Konsumen, bukan kode
+        # voucher milik Mitra.
+        with self.assertRaises(VoucherUnavailable):
             apply_voucher_at_checkout(
                 consumer, available.code, 'ORDER-CONSUMER', subtotal='10000'
             )
+        available.refresh_from_db()
+        self.assertIsNone(available.used_at)
 
     def test_invalid_checkout_amount_or_reference_is_rejected_without_consumption(self):
         mitra = self.make_user('mitra-invalid-checkout')
@@ -841,8 +846,10 @@ class RewardAdminSecurityTests(WasteRewardTestCase):
             'code': 'ajax-demo-voucher',
             'title': 'Voucher AJAX',
             'kind': RewardVoucher.Kind.DISCOUNT,
+            'target': RewardVoucher.Target.MITRA,
             'value_label': 'Rp 15.000',
             'points_cost': 300,
+            'minimum_subtotal': 0,
             'description': 'Voucher contoh',
             'valid_days': 14,
             'is_active': 'on',
@@ -967,8 +974,11 @@ class RewardApiTests(WasteRewardTestCase):
         self.assertEqual(response.status_code, 201)
         data = response.json()
         self.assertEqual(data['balance'], 900)
-        self.assertEqual(data['membership']['tier'], 'Bronze')
-        self.assertEqual(data['membership']['points_to_next'], 100)
+        # Level dari total poin yang pernah didapat (1100), jadi tetap Silver
+        # walaupun saldo turun ke 900 setelah penukaran.
+        self.assertEqual(data['lifetime_points'], 1100)
+        self.assertEqual(data['membership']['tier'], 'Silver')
+        self.assertEqual(data['membership']['points_to_next'], 1900)
         owned = UserVoucher.objects.get(user=self.mitra)
         self.assertEqual(data['voucher']['code'], owned.code)
         self.assertTrue(data['voucher']['available'])

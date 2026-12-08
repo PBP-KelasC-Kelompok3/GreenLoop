@@ -63,3 +63,161 @@
   height: 80px;
   object-fit: cover;
 }
+
+
+/* Mitra pickup history polish; keeps HTMX filters and actions untouched. */
+.mitra-history-page #history-filter { padding:16px; border:1px solid #e2eadf; border-radius:18px; background:linear-gradient(120deg,#fff,#f7faf5); box-shadow:0 8px 24px rgba(22,58,36,.045); }
+.mitra-history-page .form-control, .mitra-history-page .form-select { min-height:44px; border-color:#dce7d9; border-radius:11px; }
+.mitra-history-page .form-control:focus, .mitra-history-page .form-select:focus { border-color:#328052; box-shadow:0 0 0 3px rgba(50,128,82,.12); }
+.mitra-history-page .history-card { overflow:hidden; border:1px solid #e2eadf !important; box-shadow:0 10px 30px rgba(22,58,36,.06) !important; }
+.mitra-history-page .table-history { min-width:900px; }
+.mitra-history-page .table-history thead th { padding:13px 12px; color:#718273; background:#f3f7f1; border-bottom:1px solid #e2eadf; font-size:.68rem; letter-spacing:.045em; white-space:nowrap; }
+.mitra-history-page .table-history tbody td { padding:13px 12px; border-color:#edf1eb; }
+.mitra-history-page .table-history tbody tr { transition:background .16s ease; }
+.mitra-history-page .table-history tbody tr:hover { background:#f8fbf6; }
+.mitra-history-page .table-history td .badge { padding:.48em .8em; font-weight:650; }
+.mitra-history-page .table-history .bg-success-subtle { color:#237342 !important; background:#e7f5e9 !important; }
+.mitra-history-page .table-history .bg-warning-subtle { color:#986310 !important; background:#fff3dc !important; }
+.mitra-history-page .table-history .bg-info-subtle { color:#276b88 !important; background:#e4f4fa !important; }
+.mitra-history-page .table-history .bg-primary-subtle { color:#4f5fa4 !important; background:#eceeff !important; }
+.mitra-history-page .table-history .bg-danger-subtle { color:#a43d3d !important; background:#ffebea !important; }
+.mitra-history-page .rejection-alert-card { border-radius:18px; border-color:#f2d6d2; background:linear-gradient(110deg,#fff5f3,#fff); }
+.mitra-history-page .rejection-thumb-img { border-radius:12px !important; }
+@media (max-width: 767.98px) { .mitra-history-page #history-filter { padding:12px; } .mitra-history-page .history-card { padding:12px !important; } }
+
+/* Pickup history: compact status tabs and table, matching the activity list design. */
+.mitra-history-page { --history-forest:#123f2b; --history-green:#28804f; --history-line:#e8eee7; --history-muted:#78847a; }
+.mitra-history-page .history-status-tabs { display:flex; align-items:center; gap:7px; overflow-x:auto; padding:0 0 10px; margin-bottom:2px; scrollbar-width:thin; }
+.mitra-history-page .history-status-tab { flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:6px 12px; border:1px solid #e6ece4; border-radius:999px; color:#425246; background:#fff; font-size:11px; font-weight:650; white-space:nowrap; }
+.mitra-history-page .history-status-tab span { display:inline-grid; min-width:19px; height:19px; place-items:center; padding:0 5px; border-radius:999px; color:#58675b; background:#edf2eb; font-size:10px; }
+.mitra-history-page .history-status-tab.is-active { border-color:var(--history-forest); color:#fff; background:var(--history-forest); }
+.mitra-history-page .history-status-tab.is-active span { color:#173d27; background:#b9df76; }
+.mitra-history-page #history-filter { padding:0; margin-bottom:12px !important; border:0; border-radius:0; background:transparent; box-shadow:none; }
+.mitra-history-page #history-filter .form-label { margin-bottom:5px; color:#435246; font-size:11px; }
+.mitra-history-page #history-filter .form-control { min-height:38px; padding:7px 11px; font-size:12px; }
+.mitra-history-page #history-filter .history-status-select-wrap { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+.mitra-history-page #history-filter .btn { min-height:38px; border-radius:9px; font-size:12px; }
+.mitra-history-page .history-card { overflow:hidden; padding:8px !important; border:1px solid #e8eee7 !important; border-radius:15px; background:#fff; box-shadow:0 5px 18px rgba(23,55,34,.035) !important; }
+.mitra-history-page .table-history { width:100%; min-width:800px; margin:0; }
+.mitra-history-page .table-history thead th { padding:10px 9px; color:#7a867c; background:#f6f8f5; border-bottom:1px solid #e5ebe3; font-size:9px; font-weight:700; letter-spacing:.035em; white-space:nowrap; }
+.mitra-history-page .table-history tbody td { padding:9px; color:#344338; border-color:#edf1eb; font-size:10px; line-height:1.45; vertical-align:middle; }
+.mitra-history-page .table-history tbody tr:hover { background:#fbfcfa; }
+.mitra-history-page .table-history tbody td:first-child { color:#244b31; font-weight:750; white-space:nowrap; }
+.mitra-history-page .history-thumb-img { display:block; width:30px; height:30px; border:0 !important; border-radius:7px; background:#55452e; object-fit:cover; }
+.mitra-history-page .table-history td .badge { padding:5px 9px; font-size:9px; font-weight:700; white-space:nowrap; }
+.mitra-history-page .table-history .bg-success-subtle { color:#26743d !important; background:#e7f4df !important; }
+.mitra-history-page .table-history .bg-warning-subtle { color:#a06a18 !important; background:#fff2df !important; }
+.mitra-history-page .table-history .bg-info-subtle { color:#146029 !important; background:#e5f3e7 !important; }
+.mitra-history-page .table-history .bg-primary-subtle { color:#3567b0 !important; background:#e9f0ff !important; }
+.mitra-history-page .table-history .bg-danger-subtle { color:#c24949 !important; background:#ffebeb !important; }
+.mitra-history-page .table-history .text-end { white-space:nowrap; }
+.mitra-history-page .history-card nav { padding:7px 5px 1px; }
+.mitra-history-page .history-card nav .btn { min-width:29px; border-color:#e6ece4; border-radius:7px !important; color:#34523c; font-size:10px; }
+.mitra-history-page .rejection-alert-card { padding:12px 14px !important; border:1px solid #f4d6d4; border-radius:12px; background:#fff0ef; }
+.mitra-history-page .rejection-thumb-img { width:68px; height:58px; border:0 !important; border-radius:9px !important; object-fit:cover; }
+.mitra-history-page .rejection-alert-card h6 { font-size:11px; }
+.mitra-history-page .rejection-alert-card p { font-size:10px; line-height:1.5; }
+.mitra-history-page .rejection-alert-card .btn { border-radius:8px; font-size:10px; }
+.mitra-history-page .mobile-history-cell { display:none; }
+@media (max-width:767.98px) {
+  .mitra-history-page .rejection-alert-card { display:none !important; }
+  .mitra-history-page .history-status-tabs { margin-right:-4px; }
+  .mitra-history-page #history-filter { display:block; }
+  .mitra-history-page #history-filter > div:first-child { width:100%; margin-bottom:8px; }
+  .mitra-history-page #history-filter > div:last-child { width:100%; }
+  .mitra-history-page .history-card { padding:6px !important; }
+  .mitra-history-page .rejection-alert-card .row { row-gap:9px; }
+  .mitra-history-page .rejection-alert-card .col-md-3 { text-align:left !important; }
+  .mitra-history-page .history-card .table-responsive { overflow:visible; }
+  .mitra-history-page .table-history { display:block; min-width:0; }
+  .mitra-history-page .table-history thead { display:none; }
+  .mitra-history-page .table-history tbody { display:grid; gap:10px; }
+  .mitra-history-page .table-history tbody tr { display:block; overflow:hidden; border:1px solid #e5ece3; border-radius:16px; background:#fff; box-shadow:0 2px 8px rgba(28,67,41,.035); }
+  .mitra-history-page .table-history tbody td.desktop-history-cell { display:none !important; }
+  .mitra-history-page .table-history tbody td.mobile-history-cell { display:block; padding:0; border:0; white-space:normal; }
+  .mitra-history-page .mobile-pickup-card { padding:13px 12px 12px; color:#253b2b; }
+  .mitra-history-page .mobile-pickup-top { display:flex; align-items:center; gap:9px; }
+  .mitra-history-page .mobile-pickup-icon { flex:0 0 36px; width:36px; height:36px; display:grid; place-items:center; border-radius:11px; color:#3384c4; background:#e8f1fa; font-size:16px; }
+  .mitra-history-page .status-card--completed .mobile-pickup-icon { color:#40945c; background:#e8f3eb; }
+  .mitra-history-page .status-card--cancelled .mobile-pickup-icon,
+  .mitra-history-page .status-card--rejected .mobile-pickup-icon { color:#e35e5e; background:#fceaea; }
+  .mitra-history-page .mobile-pickup-main { flex:1; min-width:0; display:grid; gap:2px; }
+  .mitra-history-page .mobile-pickup-main strong { font-size:13px; }
+  .mitra-history-page .mobile-pickup-main small { color:#829083; font-size:9px; }
+  .mitra-history-page .mobile-pickup-status { flex:0 0 auto; padding:4px 8px; border-radius:20px; color:#3279b8; background:#e9f1fb; font-size:9px; font-weight:700; }
+  .mitra-history-page .status-card--completed .mobile-pickup-status { color:#37834e; background:#e8f4e8; }
+  .mitra-history-page .status-card--cancelled .mobile-pickup-status,
+  .mitra-history-page .status-card--rejected .mobile-pickup-status { color:#d24b4b; background:#ffebeb; }
+  .mitra-history-page .status-card--pending .mobile-pickup-status { color:#a66b1e; background:#fff3df; }
+  .mitra-history-page .mobile-pickup-points { display:grid; color:#398c51; font-size:11px; font-weight:800; text-align:right; }
+  .mitra-history-page .mobile-pickup-points small { color:#8b968c; font-size:8px; font-weight:500; }
+  .mitra-history-page .mobile-pickup-description { margin:6px 0 0 45px; font-size:11px; font-weight:650; }
+  .mitra-history-page .mobile-pickup-armada { display:flex; justify-content:space-between; gap:6px; margin:2px 0 11px 45px; color:#859084; font-size:9px; }
+  .mitra-history-page .mobile-pickup-progress { display:flex; align-items:flex-start; margin:0 2px; }
+  .mitra-history-page .mobile-progress-step { flex:0 0 54px; display:flex; flex-direction:column; align-items:center; gap:4px; color:#a4afa5; text-align:center; }
+  .mitra-history-page .mobile-progress-step i { z-index:1; width:21px; height:21px; display:grid; place-items:center; border-radius:50%; background:#eef1ed; font-size:10px; font-style:normal; }
+  .mitra-history-page .mobile-progress-step.is-done i { color:#fff; background:#216438; }
+  .mitra-history-page .mobile-progress-step.is-current i { color:#23663a; background:#dcebdd; box-shadow:inset 0 0 0 2px #4b8b58; }
+  .mitra-history-page .mobile-progress-step small { font-size:7px; line-height:1.2; white-space:nowrap; }
+  .mitra-history-page .mobile-progress-line { flex:1; height:2px; margin-top:9px; background:#e8ede7; }
+  .mitra-history-page .mobile-progress-line.is-done { background:#286b3e; }
+  .mitra-history-page .status-card--cancelled .mobile-progress-step.is-current i,
+  .mitra-history-page .status-card--rejected .mobile-progress-step.is-current i { color:#e36161; background:#fde7e7; box-shadow:none; }
+  .mitra-history-page .mobile-pickup-alert { margin-top:11px; padding:10px; border-radius:11px; color:#c84f4f; background:#fff0ef; font-size:10px; line-height:1.45; }
+  .mitra-history-page .mobile-pickup-retry { display:flex; align-items:center; justify-content:center; gap:7px; margin-top:7px; padding:9px 12px; border-radius:22px; color:#fff; background:#216438; font-size:10px; font-weight:700; text-decoration:none; }
+  .mitra-history-page .table-history tbody tr:has(.text-center) { padding:14px; border:1px solid #e5ece3; border-radius:12px; color:#748076; font-size:11px; }
+}
+
+/* The reference design is a card feed on both desktop and mobile. */
+.mitra-history-page .history-status-tabs { display:flex !important; flex-wrap:nowrap; }
+.mitra-history-page .history-status-tab { border:1px solid #e4ebe1 !important; cursor:pointer; font-family:inherit; }
+.mitra-history-page #history-filter { display:grid !important; grid-template-columns:minmax(220px,1fr) 120px; gap:8px 10px !important; align-items:end !important; }
+.mitra-history-page #history-filter > div:first-child { grid-column:1; width:auto; }
+.mitra-history-page #history-filter > div:last-child { grid-column:2; width:auto; }
+.mitra-history-page #history-filter .history-status-select-wrap { display:none !important; }
+.mitra-history-page #history-filter .form-control { background:#fff; }
+.mitra-history-page #history-filter .btn { border:1px solid #8ca994; color:#174b2e; background:#f8fbf7; }
+.mitra-history-page #history-filter .btn:hover { color:#fff; background:#174b2e; }
+.mitra-history-page .history-card { padding:0 !important; border:0 !important; border-radius:0; background:transparent !important; box-shadow:none !important; }
+.mitra-history-page .history-card .table-responsive { overflow:visible !important; }
+.mitra-history-page .table-history { display:block !important; min-width:0 !important; width:100%; }
+.mitra-history-page .table-history thead { display:none !important; }
+.mitra-history-page .table-history tbody { display:grid !important; gap:14px; }
+.mitra-history-page .table-history tbody tr { display:block !important; overflow:hidden; border:1px solid #dfe9dc; border-radius:16px; background:#fff; box-shadow:0 4px 14px rgba(28,67,41,.065); }
+.mitra-history-page .table-history tbody td.desktop-history-cell { display:none !important; }
+.mitra-history-page .table-history tbody td.mobile-history-cell { display:block !important; width:100%; padding:0 !important; border:0 !important; white-space:normal !important; }
+.mitra-history-page .mobile-pickup-card { padding:14px; color:#253b2b; }
+.mitra-history-page .mobile-pickup-top { display:flex; align-items:center; gap:10px; }
+.mitra-history-page .mobile-pickup-icon { flex:0 0 38px; width:38px; height:38px; display:grid; place-items:center; border-radius:11px; color:#3384c4; background:#e8f1fa; font-size:17px; }
+.mitra-history-page .status-card--completed .mobile-pickup-icon { color:#40945c; background:#e8f3eb; }
+.mitra-history-page .status-card--cancelled .mobile-pickup-icon,.mitra-history-page .status-card--rejected .mobile-pickup-icon { color:#e35e5e; background:#fceaea; }
+.mitra-history-page .mobile-pickup-main { flex:1; min-width:0; display:grid; gap:3px; }
+.mitra-history-page .mobile-pickup-main strong { color:#273c2d; font-size:14px; }
+.mitra-history-page .mobile-pickup-main small { color:#829083; font-size:11px; }
+.mitra-history-page .mobile-pickup-status { flex:0 0 auto; padding:5px 9px; border-radius:20px; color:#3279b8; background:#e9f1fb; font-size:10px; font-weight:700; }
+.mitra-history-page .status-card--completed .mobile-pickup-status { color:#37834e; background:#e8f4e8; }
+.mitra-history-page .status-card--cancelled .mobile-pickup-status,.mitra-history-page .status-card--rejected .mobile-pickup-status { color:#d24b4b; background:#ffebeb; }
+.mitra-history-page .status-card--pending .mobile-pickup-status { color:#a66b1e; background:#fff3df; }
+.mitra-history-page .mobile-pickup-points { display:grid; color:#398c51; font-size:12px; font-weight:800; text-align:right; }
+.mitra-history-page .mobile-pickup-points small { color:#8b968c; font-size:9px; font-weight:500; }
+.mitra-history-page .mobile-pickup-description { margin:8px 0 0 48px; color:#34483a; font-size:12px; font-weight:650; }
+.mitra-history-page .mobile-pickup-armada { display:flex; justify-content:space-between; gap:8px; margin:3px 0 13px 48px; color:#859084; font-size:10px; }
+.mitra-history-page .mobile-pickup-progress { display:flex; align-items:flex-start; margin:0 3px; }
+.mitra-history-page .mobile-progress-step { flex:0 0 68px; display:flex; flex-direction:column; align-items:center; gap:5px; color:#9aa69b; text-align:center; }
+.mitra-history-page .mobile-progress-step i { z-index:1; width:23px; height:23px; display:grid; place-items:center; border-radius:50%; color:#9aa69b; background:#eef1ed; font-size:11px; font-style:normal; }
+.mitra-history-page .mobile-progress-step.is-done i { color:#fff; background:#216438; }
+.mitra-history-page .mobile-progress-step.is-current i { color:#23663a; background:#dcebdd; box-shadow:inset 0 0 0 2px #4b8b58; }
+.mitra-history-page .mobile-progress-step small { font-size:9px; line-height:1.2; white-space:nowrap; }
+.mitra-history-page .mobile-progress-line { flex:1; height:2px; margin-top:10px; background:#e8ede7; }
+.mitra-history-page .mobile-progress-line.is-done { background:#286b3e; }
+.mitra-history-page .status-card--cancelled .mobile-progress-step.is-current i,.mitra-history-page .status-card--rejected .mobile-progress-step.is-current i { color:#e36161; background:#fde7e7; box-shadow:none; }
+.mitra-history-page .mobile-pickup-alert { margin-top:12px; padding:11px 12px; border-radius:12px; color:#c84f4f; background:#fff0ef; font-size:11px; line-height:1.5; }
+.mitra-history-page .mobile-pickup-retry { display:flex; align-items:center; justify-content:center; gap:7px; margin-top:8px; padding:10px 12px; border-radius:22px; color:#fff; background:#216438; font-size:11px; font-weight:700; text-decoration:none; }
+.mitra-history-page .table-history tbody tr:has(.text-center) { padding:14px; border:1px solid #e5ece3; border-radius:12px; color:#748076; font-size:12px; }
+@media (max-width:600px) {
+  .mitra-history-page #history-filter { grid-template-columns:1fr; }
+  .mitra-history-page #history-filter > div:first-child,.mitra-history-page #history-filter > div:last-child { grid-column:1; width:100%; }
+  .mitra-history-page .mobile-pickup-card { padding:12px 10px; }
+  .mitra-history-page .mobile-progress-step { flex-basis:59px; }
+  .mitra-history-page .mobile-progress-step small { font-size:8px; }
+}

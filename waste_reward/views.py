@@ -21,6 +21,7 @@ from .services import (
     InsufficientPoints,
     VoucherUnavailable,
     get_balance,
+    get_lifetime_points,
     redeem_voucher,
 )
 
@@ -92,6 +93,8 @@ def _voucher_json(voucher):
         'title': voucher.title,
         'kind': voucher.kind,
         'kind_display': voucher.get_kind_display(),
+        'target': voucher.target,
+        'target_display': voucher.get_target_display(),
         'value_label': voucher.value_label,
         'points_cost': voucher.points_cost,
         'description': voucher.description,
@@ -156,16 +159,20 @@ def archive_voucher(request, voucher_id):
 @mitra_required
 def dashboard(request):
     balance = get_balance(request.user)
+    lifetime_points = get_lifetime_points(request.user)
     query = request.GET.get('q', '').strip()[:100]
 
-    membership = membership_progress(balance)
+    membership = membership_progress(lifetime_points)
     level = membership['tier']
     next_level = membership['next_tier']
     next_threshold = membership['next_threshold']
     progress = membership['progress']
 
     transactions_query = RewardTransaction.objects.filter(user=request.user)
-    vouchers_query = RewardVoucher.objects.filter(is_active=True)
+    vouchers_query = RewardVoucher.objects.filter(
+        is_active=True,
+        target__in=(RewardVoucher.Target.MITRA, RewardVoucher.Target.ALL),
+    )
     if query:
         transactions_query = transactions_query.filter(description__icontains=query)
         vouchers_query = vouchers_query.filter(
@@ -216,12 +223,13 @@ def dashboard(request):
     context = {
         'balance_value': balance,
         'balance': _format_points(balance),
+        'membership_points': _format_points(lifetime_points),
         'points_per_kg': POINTS_PER_KILOGRAM,
         'level': level,
         'next_level': next_level,
         'next_threshold': _format_points(next_threshold),
         'progress': progress,
-        'points_to_next': _format_points(max(0, next_threshold - balance)),
+        'points_to_next': _format_points(membership['points_to_next']),
         'vouchers': vouchers,
         'transactions': transactions,
         'transaction_page': transaction_page,
@@ -257,11 +265,13 @@ def redeem(request, voucher_id):
     else:
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             balance = get_balance(request.user)
-            membership = membership_progress(balance)
+            membership_points = get_lifetime_points(request.user)
+            membership = membership_progress(membership_points)
             return JsonResponse({
                 'status': 'redeemed',
                 'balance': balance,
                 'balance_display': _format_points(balance),
+                'membership_points_display': _format_points(membership_points),
                 'level': membership['tier'],
                 'next_level': membership['next_tier'],
                 'next_threshold': _format_points(membership['next_threshold']),

@@ -2,9 +2,6 @@
 from dataclasses import dataclass
 from datetime import datetime, time
 from decimal import Decimal
-from django.db.models import Q
-
-
 from .maps import STATUS_APPROVED, STATUS_DONE, STATUS_ON_THE_WAY, in_depok
 from .utils import MONTHS_ID
 
@@ -24,6 +21,7 @@ class Stop:
     latitude: float
     longitude: float
     photo_note: str
+    photo_url: str = ""
     status: str = STATUS_APPROVED
     finished_at: datetime = None
     actual_kg: Decimal = None
@@ -55,16 +53,14 @@ def estimate_for(base_kg, vehicle):
 def _today_stops(user, today, vehicle=None):
     """Pickup hari ini yang memang ditugaskan kepada kurir ini."""
     from .models import CourierAssignment, PickupRecord
+    from scheduling.pickup_expiry import expire_missed_pickups
+
+    expire_missed_pickups()
 
     assignments = list(CourierAssignment.objects.filter(
         courier=user,
+        pickup_schedule__pickup_date=today,
         pickup_schedule__status__in=("SCHEDULED", "IN_PROGRESS", "COMPLETED"),
-    ).filter(
-        Q(pickup_schedule__pickup_date=today)
-        | Q(
-            pickup_schedule__pickup_date__lt=today,
-            pickup_schedule__status__in=("SCHEDULED", "IN_PROGRESS"),
-        )
     ).select_related("pickup_schedule__mitra")
       .order_by("pickup_schedule__pickup_date", "pickup_schedule__pickup_time_slot", "pickup_schedule_id"))
     pickups = [assignment.pickup_schedule for assignment in assignments]
@@ -117,7 +113,9 @@ def _today_stops(user, today, vehicle=None):
             profile.business_name or pickup.mitra.username, address,
             start, end, max(1, int(round(pickup.estimated_weight))),
             vehicle or pickup.armada, profile.latitude, profile.longitude,
-            pickup.notes or "", status=status,
+            pickup.notes or "",
+            photo_url=pickup.waste_photo.url if pickup.waste_photo else "",
+            status=status,
             finished_at=record.finished_at if record else None,
             actual_kg=pickup.actual_weight,
         ))

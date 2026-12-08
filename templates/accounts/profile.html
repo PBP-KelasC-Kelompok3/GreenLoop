@@ -4,12 +4,26 @@
 
 {% block content %}
 
-<section class="profile-page">
+<section class="profile-page{% if profile and profile.role == 'consumer' %} consumer-profile-page{% endif %}">
     <div class="profile-card">
 
-        <h1>Profile</h1>
+        {% if profile and profile.role == 'consumer' %}
+        <header class="consumer-profile-hero">
+            <span class="consumer-profile-glow" aria-hidden="true"></span>
+            <span class="consumer-profile-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+            <div class="consumer-profile-identity"><span class="consumer-profile-eyebrow">GREENLOOP MEMBER</span><h1>Profil Konsumen</h1><p>{{ user.get_full_name|default:user.username }} <span>&middot;</span> {{ user.email|default:"Email belum ditambahkan" }}</p></div>
+            <span class="consumer-profile-status"><i></i> Akun aktif</span>
+        </header>
+        {% else %}<h1>Profile</h1>{% endif %}
 
-        <div class="profile-info">
+        {% if messages %}
+            {% for message in messages %}
+                <p class="auth-alert" role="status">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        {% if profile and profile.role == 'consumer' %}<div class="consumer-profile-section-heading"><span class="consumer-profile-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span><strong>Ringkasan akun</strong><small>Informasi yang terhubung ke akunmu</small></span><span class="consumer-profile-section-chip">DATA AKUN</span></div>{% endif %}
+        <div class="profile-info{% if profile and profile.role == 'consumer' %} consumer-profile-info{% endif %}">
             <p>
                 <strong>Username</strong>
                 <span>{{ user.username }}</span>
@@ -17,7 +31,12 @@
 
             <p>
                 <strong>Email</strong>
-                <span>{{ user.email }}</span>
+                <span>{{ user.email|default:"-" }}</span>
+            </p>
+
+            <p>
+                <strong>Nama</strong>
+                <span>{{ user.get_full_name|default:"-" }}</span>
             </p>
 
             {% if profile %}
@@ -27,6 +46,55 @@
                 </p>
             {% endif %}
         </div>
+
+        <hr class="consumer-profile-divider" style="margin: 24px 0; border: none; border-top: 1px solid #eee;">
+
+        {% if profile and profile.role == 'consumer' %}<div class="consumer-profile-section-heading consumer-profile-edit-heading"><span class="consumer-profile-section-icon consumer-profile-edit-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></span><span><strong>Edit informasi akun</strong><small>Perbarui nama dan detail untuk menghubungimu</small></span></div><section class="consumer-profile-edit-card">{% endif %}
+        <form method="post" class="auth-form{% if profile and profile.role == 'consumer' %} consumer-profile-form{% endif %}" novalidate>
+            {% csrf_token %}
+            {% if not profile or profile.role != 'consumer' %}<h2 style="font-size: 1.1rem; margin-bottom: 16px;">Edit Informasi Akun</h2>{% endif %}
+
+            {% if profile and profile.role == 'consumer' %}<div class="consumer-profile-form-grid">{% endif %}
+            <div class="field">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                <input type="text" name="username" id="{{ form.username.id_for_label }}" value="{{ form.username.value|default:'' }}" required>
+                {% if form.username.errors %}<p class="field-error">{{ form.username.errors.0 }}</p>{% endif %}
+            </div>
+
+            <div class="field">
+                <label for="{{ form.email.id_for_label }}">Email</label>
+                <input type="email" name="email" id="{{ form.email.id_for_label }}" value="{{ form.email.value|default:'' }}" required>
+                {% if form.email.errors %}<p class="field-error">{{ form.email.errors.0 }}</p>{% endif %}
+            </div>
+
+            <div class="{% if profile and profile.role == 'consumer' %}consumer-profile-name-grid{% else %}grid-2{% endif %}">
+                <div class="field">
+                    <label for="{{ form.first_name.id_for_label }}">Nama Depan</label>
+                    <input type="text" name="first_name" id="{{ form.first_name.id_for_label }}" value="{{ form.first_name.value|default:'' }}">
+                    {% if form.first_name.errors %}<p class="field-error">{{ form.first_name.errors.0 }}</p>{% endif %}
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.last_name.id_for_label }}">Nama Belakang</label>
+                    <input type="text" name="last_name" id="{{ form.last_name.id_for_label }}" value="{{ form.last_name.value|default:'' }}">
+                    {% if form.last_name.errors %}<p class="field-error">{{ form.last_name.errors.0 }}</p>{% endif %}
+                </div>
+            </div>
+            {% if profile and profile.role == 'consumer' %}</div>{% endif %}
+
+            <button type="submit" class="btn btn-primary btn-block">Simpan Perubahan</button>
+        </form>
+        {% if profile and profile.role == 'consumer' %}</section>{% endif %}
+
+        {% if profile and profile.role == 'mitra' %}
+            <p class="auth-switch" style="margin-top: 16px;">
+                Kelola profil usaha &amp; lokasi di <a href="{% url 'mitra_profile' %}">Profil Mitra</a>
+            </p>
+        {% elif profile and profile.role == 'courier' %}
+            <p class="auth-switch" style="margin-top: 16px;">
+                Kelola armada &amp; sandi di <a href="{% url 'courier:show_profile' %}">Profil Kurir</a>
+            </p>
+        {% endif %}
 
     </div>
 </section>

@@ -27,6 +27,7 @@ from .maps import (
 from .models import CourierAssignment, POINTS_PER_KG, CourierProfile, PickupRecord, WeightLog, points_for
 from .dispatch import dispatch_pending_pickups
 from scheduling.models import PickupSchedule
+from scheduling.pickup_expiry import expire_missed_pickups, pickup_window_error
 from .route_plan import build_live_plan
 from .route_state import (
     format_day_date,
@@ -171,6 +172,7 @@ def build_route_payload(request):
                 "status": statuses[s.pk],
                 "statusLabel": UI_LABELS[statuses[s.pk]],
                 "photoNote": s.photo_note,
+                "photoUrl": request.build_absolute_uri(s.photo_url) if s.photo_url else "",
                 "actualKg": kg_text(s.actual_kg) if s.actual_kg is not None else None,
                 "points": points_for(s.actual_kg) if s.actual_kg is not None else None,
             }
@@ -185,10 +187,10 @@ def build_route_payload(request):
         "notice": plan["notice"],
         "weather": current_weather(),
         "pointsPerKg": POINTS_PER_KG,
-        "dataUrl": reverse("courier:route_data"),
-        "startUrl": reverse("courier:start_pickup", args=[0]).replace("/0/", "/{id}/"),
-        "finishUrl": reverse("courier:finish_pickup", args=[0]).replace("/0/", "/{id}/"),
-        "dutyUrl": reverse("courier:toggle_duty"),
+        "dataUrl": reverse("courier_api:route_data"),
+        "startUrl": reverse("courier_api:start_pickup", args=[0]).replace("/0/", "/{id}/"),
+        "finishUrl": reverse("courier_api:finish_pickup", args=[0]).replace("/0/", "/{id}/"),
+        "dutyUrl": reverse("courier_api:toggle_duty"),
     }
 
 
@@ -227,12 +229,12 @@ def route_data(request):
 
 
 def _record_pickup(request, stop, today, status, **extra):
-    """Simpan atau perbarui catatan di Riwayat Pikap untuk titik ini (satu catatan per titik per hari)."""
+    """Simpan satu baris riwayat untuk setiap jadwal pickup."""
     PickupRecord.objects.update_or_create(
-        courier=request.user,
-        date=today,
         pickup_schedule_id=stop.pk,
         defaults=dict(
+            courier=request.user,
+            date=today,
             code=stop.code,
             slot=stop.slot_text,
             partner_name=stop.name,
@@ -249,17 +251,27 @@ def _record_pickup(request, stop, today, status, **extra):
 @require_POST
 def start_pickup(request, pk):
     """Mulai perjalanan ke satu titik. Hanya satu titik yang boleh berstatus menuju."""
+    expire_missed_pickups()
+    pickup = PickupSchedule.objects.filter(
+        pk=pk, courier_assignment__courier=request.user,
+    ).first()
+    if pickup is None:
+        return _error("Pickup ini bukan tugas Anda.", status=404)
+    if pickup.status == "CANCELLED":
+        return _error(pickup.cancellation_reason or "Pickup ini sudah dibatalkan. Minta Mitra mengajukan ulang.", status=409)
+    if pickup.status not in ("SCHEDULED", "IN_PROGRESS"):
+        return _error("Pickup ini tidak berstatus aktif.", status=409)
+    if pickup.pickup_date != timezone.localdate():
+        return _error("Pickup hanya bisa dimulai pada tanggal yang sudah dipilih Mitra.", status=409)
+    window_error = pickup_window_error(pickup, action="dimulai")
+    if window_error:
+        return _error(window_error, status=409)
+
     stop = _find_stop(request, pk)
     if stop.status == STATUS_DONE:
         return _error("Titik ini sudah selesai.")
 
     today = timezone.localdate()
-    pickup = PickupSchedule.objects.filter(
-        pk=pk, courier_assignment__courier=request.user, pickup_date__lte=today,
-        status__in=("SCHEDULED", "IN_PROGRESS"),
-    ).first()
-    if pickup is None:
-        return _error("Pickup ini bukan tugas aktif Anda.", status=404)
     with transaction.atomic():
         for other in today_stops(request):
             if other.pk != stop.pk and other.status == STATUS_ON_THE_WAY:
@@ -286,6 +298,22 @@ def start_pickup(request, pk):
 @require_POST
 def finish_pickup(request, pk):
     """Selesaikan pikap: simpan berat sebagai catatan timbangan (WeightLog)."""
+    expire_missed_pickups()
+    pickup = PickupSchedule.objects.filter(
+        pk=pk, courier_assignment__courier=request.user,
+    ).first()
+    if pickup is None:
+        return _error("Pickup ini bukan tugas Anda.", status=404)
+    if pickup.status == "CANCELLED":
+        return _error(pickup.cancellation_reason or "Pickup ini sudah dibatalkan. Minta Mitra mengajukan ulang.", status=409)
+    if pickup.status not in ("SCHEDULED", "IN_PROGRESS"):
+        return _error("Pickup ini tidak berstatus aktif.", status=409)
+    if pickup.pickup_date != timezone.localdate():
+        return _error("Pickup hanya bisa diselesaikan pada tanggal yang sudah dipilih Mitra.", status=409)
+    window_error = pickup_window_error(pickup, action="diselesaikan")
+    if window_error:
+        return _error(window_error, status=409)
+
     stop = _find_stop(request, pk)
     if stop.status == STATUS_DONE:
         return _error("Titik ini sudah selesai.")
@@ -309,12 +337,6 @@ def finish_pickup(request, pk):
         return _error("Berat harus antara 0,1 dan 5.000 kg.", "weight_kg")
 
     today = timezone.localdate()
-    pickup = PickupSchedule.objects.filter(
-        pk=pk, courier_assignment__courier=request.user, pickup_date__lte=today,
-        status__in=("SCHEDULED", "IN_PROGRESS"),
-    ).first()
-    if pickup is None:
-        return _error("Pickup ini bukan tugas aktif Anda.", status=404)
     with transaction.atomic():
         from waste_reward.services import award_verified_pickup
         reward_transaction = award_verified_pickup(

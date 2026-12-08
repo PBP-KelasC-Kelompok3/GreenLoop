@@ -38,16 +38,20 @@ class PickupSchedule(models.Model):
         choices=WASTE_TYPE_CHOICES,
         default='MIXED_ORGANIC'
     )
+    waste_types = models.JSONField(default=list, blank=True)
 
     estimated_weight = models.FloatField(
         validators=[
-            MinValueValidator(0.01),
+            MinValueValidator(
+                5,
+                message='Minimal berat satu pengajuan adalah 5 kg.',
+            ),
             MaxValueValidator(
                 120,
                 message='Maksimal berat satu pengajuan adalah 120 kg. Pisahkan menjadi beberapa penjemputan.',
             ),
         ],
-        help_text="Berat limbah dalam kg (maksimal 120 kg per pengajuan)"
+        help_text="Berat limbah 5-120 kg per pengajuan"
     )
 
     pickup_date = models.DateField()
@@ -76,6 +80,7 @@ class PickupSchedule(models.Model):
         choices=STATUS_CHOICES,
         default='PENDING'
     )
+    cancellation_reason = models.CharField(max_length=240, blank=True, default='')
 
     created_at = models.DateTimeField(auto_now_add=True)
     
@@ -100,6 +105,16 @@ class PickupSchedule(models.Model):
 
     class Meta:
         ordering = ['-pickup_date', '-created_at']
+
+    def get_waste_type_display(self):
+        labels = dict(self.WASTE_TYPE_CHOICES)
+        selected = self.waste_types or [self.waste_type]
+        return ', '.join(labels.get(code, code) for code in selected)
+
+    def save(self, *args, **kwargs):
+        if not self.waste_types:
+            self.waste_types = [self.waste_type]
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.mitra.username} - {self.pickup_date} ({self.get_status_display()})"

@@ -6,6 +6,11 @@ from django.db.models import Q
 
 
 class RewardVoucher(models.Model):
+    class Target(models.TextChoices):
+        MITRA = 'mitra', 'Khusus Mitra'
+        CONSUMER = 'consumer', 'Khusus Konsumen'
+        ALL = 'all', 'Mitra dan Konsumen'
+
     class Kind(models.TextChoices):
         DISCOUNT = 'discount', 'Diskon'
         SHIPPING = 'shipping', 'Gratis ongkir'
@@ -14,8 +19,14 @@ class RewardVoucher(models.Model):
     code = models.SlugField(max_length=40, unique=True)
     title = models.CharField(max_length=100)
     kind = models.CharField(max_length=16, choices=Kind.choices)
+    target = models.CharField(
+        max_length=8,
+        choices=Target.choices,
+        default=Target.MITRA,
+    )
     value_label = models.CharField(max_length=40)
-    points_cost = models.PositiveIntegerField()
+    points_cost = models.PositiveIntegerField(default=0)
+    minimum_subtotal = models.PositiveIntegerField(default=0)
     description = models.CharField(max_length=160, blank=True)
     valid_days = models.PositiveSmallIntegerField(default=30)
     is_active = models.BooleanField(default=True)
@@ -25,8 +36,11 @@ class RewardVoucher(models.Model):
         ordering = ('sort_order', 'points_cost')
         constraints = [
             models.CheckConstraint(
-                condition=Q(points_cost__gt=0),
-                name='wr_voucher_cost_positive',
+                condition=(
+                    Q(target='consumer', points_cost=0)
+                    | Q(target__in=('mitra', 'all'), points_cost__gt=0)
+                ),
+                name='wr_voucher_cost_matches_audience',
             ),
             models.CheckConstraint(
                 condition=Q(valid_days__gt=0),
@@ -35,6 +49,8 @@ class RewardVoucher(models.Model):
         ]
 
     def __str__(self):
+        if self.target == self.Target.CONSUMER:
+            return f'{self.title} (min. Rp{self.minimum_subtotal:,})'
         return f'{self.title} ({self.points_cost} poin)'
 
 

@@ -1,10 +1,11 @@
 import json
+import re
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Avg, Count, F
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -17,15 +18,17 @@ from waste_reward.models import UserVoucher
 from waste_reward.services import VoucherUnavailable, apply_voucher_at_checkout
 
 from .forms import CheckoutForm, ProductForm
-from .models import Order, OrderItem, Product
+from .models import CartItem, CheckoutPromotion, Order, OrderItem, OrderReview, Product
 from .services import (
     ServiceError,
     calculate_shipping as get_shipping_options,
     create_snap_token,
     fetch_transaction_status,
+    geocode_address,
     search_destinations,
     snap_redirect_url,
     snap_js_url,
+    track_waybill,
     valid_notification_signature,
 )
 
@@ -52,22 +55,53 @@ def _unit_price(user, product):
     return product.price_b2b if _user_is_mitra(user) else product.price_b2c
 
 
-def _cart(request):
+def _merge_session_cart(request):
+    """Move any legacy browser-session cart into the signed-in user's database cart."""
     raw_cart = request.session.get("catalog_cart", {})
-    products = Product.objects.filter(pk__in=[key for key in raw_cart if str(key).isdigit()])
+    if not isinstance(raw_cart, dict):
+        request.session["catalog_cart"] = {}
+        return
+    if raw_cart:
+        with transaction.atomic():
+            for raw_product_id, raw_quantity in raw_cart.items():
+                try:
+                    product_id = int(raw_product_id)
+                    quantity = int(raw_quantity)
+                except (TypeError, ValueError):
+                    continue
+                if quantity <= 0:
+                    continue
+                product = Product.objects.filter(pk=product_id).first()
+                if product is None or product.stock <= 0:
+                    continue
+                item, created = CartItem.objects.get_or_create(
+                    user=request.user,
+                    product=product,
+                    defaults={"quantity": min(quantity, product.stock, 99)},
+                )
+                if not created:
+                    item.quantity = min(item.quantity + quantity, product.stock, 99)
+                    item.save(update_fields=["quantity", "updated_at"])
+    request.session["catalog_cart"] = {}
+
+
+def _cart(request):
+    if not request.user.is_authenticated or not _can_shop(request.user):
+        return {"items": [], "subtotal": 0, "weight_grams": 0, "count": 0}
+    _merge_session_cart(request)
+    cart_items = CartItem.objects.filter(user=request.user).select_related("product")
     lines = []
-    clean_cart = {}
     subtotal = 0
     weight_grams = 0
-    for product in products:
-        try:
-            quantity = int(raw_cart.get(str(product.pk), raw_cart.get(product.pk, 0)))
-        except (TypeError, ValueError):
+    for item in cart_items:
+        product = item.product
+        if product.stock <= 0:
+            item.delete()
             continue
-        if quantity <= 0 or product.stock <= 0:
-            continue
-        quantity = min(quantity, product.stock, 99)
-        clean_cart[str(product.pk)] = quantity
+        quantity = min(item.quantity, product.stock, 99)
+        if quantity != item.quantity:
+            item.quantity = quantity
+            item.save(update_fields=["quantity", "updated_at"])
         unit_price = _unit_price(request.user, product)
         line_total = unit_price * quantity
         lines.append({
@@ -78,8 +112,6 @@ def _cart(request):
         })
         subtotal += line_total
         weight_grams += product.weight_grams * quantity
-    if clean_cart != raw_cart:
-        request.session["catalog_cart"] = clean_cart
     return {
         "items": lines,
         "subtotal": subtotal,
@@ -204,12 +236,24 @@ def product_detail(request, product_id):
     if _is_catalog_admin(request.user):
         return redirect("katalog:admin_products")
     product = get_object_or_404(Product, pk=product_id)
+    reviews = (
+        OrderReview.objects
+        .filter(order__items__product_id=product.pk, order__user__userprofile__role="consumer")
+        .select_related("order__user")
+        .order_by("-created_at")
+        .distinct()[:20]
+    )
+    review_rows = list(reviews)
+    average_rating = round(sum(row.rating for row in review_rows) / len(review_rows), 1) if review_rows else None
     return render(request, "catalog/product_detail.html", _page_context(
         request,
         product=product,
         price=_unit_price(request.user, product),
         form=ProductForm(),
         is_admin=_is_catalog_admin(request.user),
+        reviews=review_rows,
+        average_rating=average_rating,
+        review_count=len(review_rows),
     ))
 
 
@@ -245,7 +289,7 @@ def checkout_page(request):
 def admin_orders_page(request):
     if not _is_catalog_admin(request.user):
         return HttpResponseForbidden("Halaman ini hanya untuk Admin.")
-    orders = Order.objects.select_related("user").prefetch_related("items").order_by("-created_at")
+    orders = Order.objects.select_related("user").prefetch_related("items__product").order_by("-created_at")
     for order in orders:
         if order.status == "PAID":
             order.next_admin_status = "PROCESSING"
@@ -253,16 +297,17 @@ def admin_orders_page(request):
             order.next_admin_status = "PACKED"
         elif order.status == "PACKED":
             order.next_admin_status = "READY_FOR_PICKUP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "COURIER_BOOKED"
-        elif order.status == "COURIER_BOOKED":
-            order.next_admin_status = "SHIPPED"
-        elif order.status == "SHIPPED":
-            order.next_admin_status = "DELIVERED"
+        elif order.status in {"COURIER_BOOKED", "SHIPPED"}:
+            # Carrier acceptance and delivery come from tracking scans.
+            order.next_admin_status = ""
         elif order.status == "READY_FOR_PICKUP":
             order.next_admin_status = "PICKED_UP"
         else:
             order.next_admin_status = ""
         order.next_admin_label = dict(Order.STATUS_CHOICES).get(order.next_admin_status, "")
-    return render(request, "catalog/admin_orders.html", _page_context(request, orders=orders))
+    return render(request, "catalog/admin_orders.html", _page_context(
+        request, orders=orders, allow_delivery_simulation=settings.DEBUG,
+    ))
 
 
 @login_required
@@ -282,10 +327,45 @@ def admin_orders_api(request):
         "courier_name": order.courier_name,
         "courier_service": order.courier_service,
         "tracking_number": order.tracking_number,
+        "tracking_simulated": order.tracking_simulated,
+        "shipping_address": order.shipping_address,
+        "destination_label": order.destination_label,
+        "delivery_latitude": str(order.delivery_latitude) if order.delivery_latitude is not None else None,
+        "delivery_longitude": str(order.delivery_longitude) if order.delivery_longitude is not None else None,
         "pickup_date": order.pickup_date.isoformat() if order.pickup_date else None,
         "created_at": order.created_at.isoformat(),
         "items": [{"name": item.product_name, "quantity": item.quantity} for item in order.items.all()],
     } for order in orders]})
+
+
+@login_required
+@require_POST
+def simulate_admin_order_delivery_api(request, order_id):
+    """Mark a courier order delivered for the local coursework simulation."""
+    if not _is_catalog_admin(request.user):
+        return HttpResponseForbidden("Hanya Admin yang dapat menjalankan simulasi pengiriman.")
+    if not settings.DEBUG:
+        return JsonResponse({"detail": "Simulasi pengiriman hanya aktif di lingkungan proyek."}, status=403)
+
+    order = get_object_or_404(Order, order_id=order_id)
+    if order.payment_status != Order.PaymentStatus.PAID:
+        return JsonResponse({"detail": "Pesanan harus sudah dibayar sebelum status pengiriman disimulasikan."}, status=409)
+    if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
+        return JsonResponse({"detail": "Pesanan ambil sendiri tidak memiliki status ekspedisi."}, status=409)
+    if not order.tracking_number:
+        return JsonResponse({"detail": "Masukkan nomor resi simulasi terlebih dahulu."}, status=409)
+    if order.status not in {"COURIER_BOOKED", "SHIPPED", "DELIVERED"}:
+        return JsonResponse({"detail": "Pesanan belum siap diserahkan ke ekspedisi."}, status=409)
+
+    if order.status != "DELIVERED" or not order.tracking_simulated:
+        order.status = "DELIVERED"
+        order.tracking_simulated = True
+        order.save(update_fields=["status", "tracking_simulated"])
+    return JsonResponse({
+        "detail": "Simulasi selesai: pesanan ditandai terkirim dan diterima.",
+        "status": order.status,
+        "simulated": True,
+    })
 
 
 @login_required
@@ -301,14 +381,18 @@ def update_admin_order_api(request, order_id):
         "PAID": "PROCESSING",
         "PROCESSING": "PACKED",
         "PACKED": "READY_FOR_PICKUP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "COURIER_BOOKED",
-        "COURIER_BOOKED": "SHIPPED",
-        "SHIPPED": "DELIVERED",
         "READY_FOR_PICKUP": "PICKED_UP",
     }
+    if order.status == "COURIER_BOOKED" and new_status == "SHIPPED":
+        if not tracking_number:
+            return JsonResponse({"detail": "Masukkan nomor resi JNE/J&T sebelum memulai pelacakan."}, status=400)
+        new_status = "COURIER_BOOKED"
+    if new_status in {"SHIPPED", "DELIVERED"} and new_status != order.status:
+        return JsonResponse({"detail": "Status pengiriman diperbarui dari scan resmi ekspedisi, bukan secara manual."}, status=400)
     if new_status != order.status and allowed_next.get(order.status) != new_status:
         return JsonResponse({"detail": "Status pesanan hanya dapat maju sesuai urutan proses."}, status=400)
-    if new_status == "SHIPPED" and order.fulfillment_method != Order.FulfillmentMethod.SELF_PICKUP and not tracking_number:
-        return JsonResponse({"detail": "Masukkan nomor resi JNE/J&T sebelum menandai pesanan sebagai dikirim."}, status=400)
+    if order.status == "COURIER_BOOKED" and not tracking_number:
+        return JsonResponse({"detail": "Simpan nomor resi dari JNE/J&T untuk mulai pelacakan."}, status=400)
     order.status = new_status
     order.tracking_number = tracking_number
     order.save(update_fields=["status", "tracking_number"])
@@ -327,35 +411,64 @@ def update_admin_order(request, order_id):
         "PAID": "PROCESSING",
         "PROCESSING": "PACKED",
         "PACKED": "READY_FOR_PICKUP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "COURIER_BOOKED",
-        "COURIER_BOOKED": "SHIPPED",
-        "SHIPPED": "DELIVERED",
         "READY_FOR_PICKUP": "PICKED_UP",
     }
+    if order.status == "COURIER_BOOKED" and new_status == "SHIPPED":
+        if not tracking_number:
+            messages.error(request, "Masukkan nomor resi JNE/J&T untuk mulai pelacakan.")
+            return redirect("katalog:admin_orders")
+        new_status = "COURIER_BOOKED"
+    if new_status in {"SHIPPED", "DELIVERED"} and new_status != order.status:
+        messages.error(request, "Status pengiriman diambil dari scan resmi ekspedisi; status ini tidak dapat diubah manual.")
+        return redirect("katalog:admin_orders")
     if new_status != order.status and allowed_next.get(order.status) != new_status:
         messages.error(request, "Status pesanan hanya dapat maju sesuai urutan proses.")
         return redirect("katalog:admin_orders")
     if new_status not in (order.status, *allowed_next.values()):
         messages.error(request, "Status pembayaran atau pesanan ini tidak dapat diubah dari halaman ini.")
         return redirect("katalog:admin_orders")
-    if (
-        new_status == "SHIPPED"
-        and order.fulfillment_method != Order.FulfillmentMethod.SELF_PICKUP
-        and not tracking_number
-    ):
-        messages.error(request, "Masukkan nomor resi JNE/J&T sebelum menandai pesanan sebagai dikirim.")
-        return redirect("katalog:admin_orders")
     order.status = new_status
     order.tracking_number = tracking_number
     order.save(update_fields=["status", "tracking_number"])
-    messages.success(request, f"Pesanan {order.order_id[:12]} berhasil diperbarui.")
+    message = (
+        "Nomor resi tersimpan. Status akan bergerak mengikuti scan resmi ekspedisi."
+        if order.status == "COURIER_BOOKED" and order.tracking_number
+        else f"Pesanan {order.order_id[:12]} berhasil diperbarui."
+    )
+    messages.success(request, message)
     return redirect("katalog:admin_orders")
+
+
+@login_required
+@require_POST
+def submit_order_review(request, order_id):
+    if not _can_shop(request.user) or _user_is_mitra(request.user):
+        return HttpResponseForbidden("Ulasan hanya tersedia untuk akun Konsumen.")
+    order = get_object_or_404(Order, order_id=order_id, user=request.user)
+    if order.payment_status != Order.PaymentStatus.PAID or order.status not in {"DELIVERED", "PICKED_UP"}:
+        messages.error(request, "Ulasan bisa diberikan setelah pesanan diterima.")
+        return redirect("katalog:orders")
+    if hasattr(order, "review"):
+        messages.info(request, "Pesanan ini sudah memiliki ulasan.")
+        return redirect("katalog:orders")
+    try:
+        rating = int(request.POST.get("rating", ""))
+    except (TypeError, ValueError):
+        rating = 0
+    comment = request.POST.get("comment", "").strip()
+    if rating not in range(1, 6) or len(comment) > 500:
+        messages.error(request, "Pilih rating 1 sampai 5 bintang dan pastikan ulasan maksimal 500 karakter.")
+        return redirect("katalog:orders")
+    OrderReview.objects.create(order=order, rating=rating, comment=comment)
+    messages.success(request, "Terima kasih! Ulasanmu sekarang tampil di detail produk terkait.")
+    return redirect("katalog:orders")
 
 
 @login_required
 def orders_page(request):
     if not _can_shop(request.user):
         return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
-    orders = Order.objects.filter(user=request.user).prefetch_related("items").order_by("-created_at")
+    orders = Order.objects.filter(user=request.user).prefetch_related("items").select_related("review").order_by("-created_at")
     return render(request, "catalog/orders.html", _page_context(request, orders=orders))
 
 
@@ -368,23 +481,35 @@ def order_tracking(request, order_id):
         order_id=order_id,
         user=request.user,
     )
+    is_pickup = order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP
+    packed = order.status in ("PACKED", "COURIER_BOOKED", "SHIPPED", "DELIVERED", "READY_FOR_PICKUP", "PICKED_UP")
+    if is_pickup:
+        steps = [
+            ("Pesanan dibuat", True, "bi-bag-check"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
+            ("Pesanan dikemas", packed, "bi-box-seam"),
+            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "bi-shop-window"),
+            ("Sudah diambil", order.status == "PICKED_UP", "bi-check2-all"),
+        ]
+    else:
+        steps = [
+            ("Pesanan dibuat", True, "bi-bag-check"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
+            ("Pesanan dikemas", packed, "bi-box-seam"),
+            ("Pengiriman diatur", order.status in ("COURIER_BOOKED", "SHIPPED", "DELIVERED"), "bi-truck"),
+            ("Dipindai dan dijemput ekspedisi", order.status in ("SHIPPED", "DELIVERED"), "bi-upc-scan"),
+            ("Pesanan diterima", order.status == "DELIVERED", "bi-house-check"),
+        ]
+    current_index = next((index for index, (_, complete, _) in enumerate(steps) if not complete), len(steps) - 1)
     steps = [
-        ("Pesanan dibuat", True),
-        ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID),
-        ("Pesanan dikemas", order.status in ("PACKED", "COURIER_BOOKED", "SHIPPED", "DELIVERED", "READY_FOR_PICKUP", "PICKED_UP")),
-        (
-            "Siap diambil Mitra" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "Diserahkan ke ekspedisi",
-            order.status in ("READY_FOR_PICKUP", "PICKED_UP") if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else order.status in ("SHIPPED", "DELIVERED"),
-        ),
-        (
-            "Sudah diambil" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else "Pesanan diterima",
-            order.status == "PICKED_UP" if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP else order.status == "DELIVERED",
-        ),
+        (label, complete, icon, index == current_index and order.status != "CANCELLED")
+        for index, (label, complete, icon) in enumerate(steps)
     ]
     return render(request, "catalog/order_tracking.html", _page_context(
         request,
         order=order,
         steps=steps,
+        show_payment_celebration=(request.GET.get("celebration") == "1" and order.payment_status == Order.PaymentStatus.PAID),
     ))
 
 
@@ -393,8 +518,20 @@ def get_products(request):
     search = request.GET.get("search", "").strip()
     products = Product.objects.filter(name__icontains=search).order_by("name")
     is_user_mitra = _user_is_mitra(request.user)
+    review_stats = {
+        row['order__items__product_id']: row
+        for row in OrderReview.objects.filter(
+            order__payment_status=Order.PaymentStatus.PAID,
+            order__status__in=['DELIVERED', 'PICKED_UP'],
+            order__user__userprofile__role='consumer',
+            order__items__product__in=products,
+        ).values('order__items__product_id').annotate(
+            average_rating=Avg('rating'), review_count=Count('pk', distinct=True),
+        )
+    }
     data = []
     for product in products:
+        stats = review_stats.get(product.pk, {})
         item = {
             "id": product.pk,
             "name": product.name,
@@ -404,6 +541,8 @@ def get_products(request):
             "price": _unit_price(request.user, product),
             "stock": product.stock,
             "weight_grams": product.weight_grams,
+            "average_rating": round(stats['average_rating'], 1) if stats.get('average_rating') is not None else None,
+            "review_count": stats.get('review_count', 0),
             "detail_url": reverse("katalog:product_detail", args=[product.pk]),
         }
         if _is_catalog_admin(request.user):
@@ -494,13 +633,22 @@ def add_to_cart(request):
         return JsonResponse({"error": "Jumlah produk tidak valid."}, status=400)
     if quantity < 1 or quantity > 99:
         return JsonResponse({"error": "Jumlah harus antara 1 dan 99."}, status=400)
-    cart = request.session.get("catalog_cart", {})
-    current = int(cart.get(str(product.pk), 0))
-    if product.stock < current + quantity:
-        return JsonResponse({"error": "Jumlah melebihi stok yang tersedia."}, status=400)
-    cart[str(product.pk)] = current + quantity
-    request.session["catalog_cart"] = cart
-    return JsonResponse({"count": sum(cart.values()), "cart_url": reverse("katalog:cart")})
+    _merge_session_cart(request)
+    with transaction.atomic():
+        item, created = CartItem.objects.select_for_update().get_or_create(
+            user=request.user,
+            product=product,
+            defaults={"quantity": quantity},
+        )
+        new_quantity = quantity if created else item.quantity + quantity
+        if product.stock < new_quantity or new_quantity > 99:
+            if created:
+                item.delete()
+            return JsonResponse({"error": "Jumlah melebihi stok yang tersedia."}, status=400)
+        if not created:
+            item.quantity = new_quantity
+            item.save(update_fields=["quantity", "updated_at"])
+    return JsonResponse({"count": _cart(request)["count"], "cart_url": reverse("katalog:cart")})
 
 
 @login_required
@@ -511,10 +659,9 @@ def update_cart_item(request, product_id):
     body = _json_body(request)
     if body is None:
         return JsonResponse({"error": "Data permintaan tidak valid."}, status=400)
-    cart = request.session.get("catalog_cart", {})
-    key = str(product_id)
+    _merge_session_cart(request)
     if body.get("remove"):
-        cart.pop(key, None)
+        CartItem.objects.filter(user=request.user, product_id=product_id).delete()
     else:
         product = get_object_or_404(Product, pk=product_id)
         try:
@@ -522,13 +669,16 @@ def update_cart_item(request, product_id):
         except (TypeError, ValueError):
             return JsonResponse({"error": "Jumlah produk tidak valid."}, status=400)
         if quantity <= 0:
-            cart.pop(key, None)
+            CartItem.objects.filter(user=request.user, product=product).delete()
         elif quantity > min(product.stock, 99):
             return JsonResponse({"error": "Jumlah melebihi stok yang tersedia."}, status=400)
         else:
-            cart[key] = quantity
-    request.session["catalog_cart"] = cart
-    return JsonResponse({"count": sum(cart.values()), "cart_url": reverse("katalog:cart")})
+            CartItem.objects.update_or_create(
+                user=request.user,
+                product=product,
+                defaults={"quantity": quantity},
+            )
+    return JsonResponse({"count": _cart(request)["count"], "cart_url": reverse("katalog:cart")})
 
 
 @login_required
@@ -541,6 +691,21 @@ def search_destinations_api(request):
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=502)
     return JsonResponse({"destinations": destinations})
+
+
+@login_required
+@require_GET
+def geocode_address_api(request):
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Pencarian peta hanya tersedia saat checkout.")
+    query = request.GET.get("q", "").strip()
+    if len(query) < 3:
+        return JsonResponse({"results": []})
+    try:
+        results = geocode_address(query)
+    except ServiceError as error:
+        return JsonResponse({"error": str(error)}, status=502)
+    return JsonResponse({"results": results})
 
 
 @login_required
@@ -581,6 +746,8 @@ def create_order(request):
     if fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
         if not data.get("pickup_date") or data["pickup_date"] < timezone.localdate():
             return JsonResponse({"error": "Pilih tanggal pengambilan hari ini atau setelahnya."}, status=400)
+        if data["pickup_date"].weekday() == 6:
+            return JsonResponse({"error": "Pengambilan di pabrik tidak tersedia hari Minggu."}, status=400)
         selected = {
             "cost": 0,
             "courier_code": "",
@@ -591,9 +758,9 @@ def create_order(request):
     else:
         if not all((data.get("destination_id"), data.get("destination_label"), data.get("shipping_address", "").strip(), data.get("courier_code"), data.get("courier_service"))):
             return JsonResponse({"error": "Lengkapi alamat dan pilih layanan ekspedisi."}, status=400)
+        if data.get("delivery_latitude") is None or data.get("delivery_longitude") is None:
+            return JsonResponse({"error": "Pilih dan simpan titik koordinat alamat pengiriman pada peta."}, status=400)
         destination_label = data.get("destination_label", "").strip()
-        if _user_is_mitra(request.user) and "depok" not in destination_label.casefold():
-            return JsonResponse({"error": "Pengiriman untuk Mitra hanya tersedia ke alamat di Kota Depok."}, status=400)
         if _user_is_mitra(request.user) and data.get("courier_code", "").casefold() not in {"jne", "jnt"}:
             return JsonResponse({"error": "Pengiriman produk Mitra hanya mendukung JNE atau J&T."}, status=400)
         try:
@@ -624,6 +791,8 @@ def create_order(request):
                 recipient_name=data["recipient_name"],
                 phone=data["phone"],
                 shipping_address=data.get("shipping_address", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "",
+                delivery_latitude=data.get("delivery_latitude") if fulfillment_method == Order.FulfillmentMethod.COURIER else None,
+                delivery_longitude=data.get("delivery_longitude") if fulfillment_method == Order.FulfillmentMethod.COURIER else None,
                 destination_id=data.get("destination_id", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "",
                 destination_label=data.get("destination_label", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425",
                 courier_code=selected["courier_code"],
@@ -635,9 +804,27 @@ def create_order(request):
                 stock_reserved=True,
             )
             voucher_code = data.get("voucher_code", "").strip()
+            promotion_code = data.get("promotion_code", "").strip()
+            if voucher_code and promotion_code:
+                raise VoucherUnavailable("Pilih satu saja: Promo Belanja atau Voucher Reward Mitra.")
+            if promotion_code:
+                role = 'mitra' if _user_is_mitra(request.user) else 'consumer'
+                promotion = CheckoutPromotion.objects.select_for_update().filter(
+                    code__iexact=promotion_code, is_active=True,
+                ).first()
+                if promotion is None:
+                    raise VoucherUnavailable("Promo tidak ditemukan atau sudah tidak aktif.")
+                if promotion.target not in (CheckoutPromotion.Target.ALL, role):
+                    raise VoucherUnavailable("Promo ini tidak berlaku untuk jenis akunmu.")
+                if cart["subtotal"] < promotion.minimum_subtotal:
+                    raise VoucherUnavailable("Subtotal belum memenuhi minimal belanja promo.")
+                promotion_discount = promotion.discount_for(cart["subtotal"])
+                order.checkout_promotion = promotion
+                order.promotion_code = promotion.code
+                order.promotion_discount = promotion_discount
+                order.total_amount = max(0, cart["subtotal"] + selected["cost"] - promotion_discount)
+                order.save(update_fields=["checkout_promotion", "promotion_code", "promotion_discount", "total_amount"])
             if voucher_code:
-                if not _user_is_mitra(request.user):
-                    raise VoucherUnavailable("Voucher Waste Points hanya tersedia untuk Mitra B2B.")
                 voucher_result = apply_voucher_at_checkout(
                     request.user,
                     voucher_code,
@@ -646,11 +833,16 @@ def create_order(request):
                     selected["cost"],
                     wholesale_order=cart["count"] >= 24,
                 )
-                order.user_voucher = voucher_result["user_voucher"]
+                order.user_voucher = voucher_result.get("user_voucher")
                 order.goods_discount = int(voucher_result["goods_discount"])
                 order.shipping_discount = int(voucher_result["shipping_discount"])
                 order.total_amount = int(voucher_result["total_due"])
-                order.save(update_fields=["user_voucher", "goods_discount", "shipping_discount", "total_amount"])
+                update_fields = ["user_voucher", "goods_discount", "shipping_discount", "total_amount"]
+                if voucher_result.get("campaign_voucher"):
+                    order.promotion_code = voucher_code
+                    order.promotion_discount = int(voucher_result["goods_discount"])
+                    update_fields.extend(["promotion_code", "promotion_discount"])
+                order.save(update_fields=update_fields)
             order_items = []
             for line in cart["items"]:
                 product = locked_products[line["product"].pk]
@@ -671,9 +863,25 @@ def create_order(request):
     except (VoucherUnavailable, ValueError) as error:
         return JsonResponse({"error": str(error)}, status=400)
 
+    # Remove only quantities that went into this order; keep items added concurrently
+    # from another device/session while checkout was in progress.
+    with transaction.atomic():
+        for line in cart["items"]:
+            item = CartItem.objects.select_for_update().filter(
+                user=request.user, product_id=line["product"].pk,
+            ).first()
+            if item is None:
+                continue
+            remaining = item.quantity - line["quantity"]
+            if remaining > 0:
+                item.quantity = remaining
+                item.save(update_fields=["quantity", "updated_at"])
+            else:
+                item.delete()
     request.session["catalog_cart"] = {}
     return JsonResponse({
         "order_url": reverse("katalog:order_tracking", args=[order.order_id]),
+        "refresh_payment_url": reverse("katalog:refresh_order_payment", args=[order.order_id]),
         "snap_token": order.snap_token,
         "snap_url": snap_redirect_url(order.snap_token),
         "total_amount": order.total_amount,
@@ -705,6 +913,125 @@ def _apply_payment_status(order, payload):
     elif status in ("refund", "partial_refund"):
         order.payment_status = Order.PaymentStatus.REFUNDED
     order.save(update_fields=["payment_status", "status", "stock_reserved"])
+
+
+
+def _promotion_json(promotion, subtotal, role):
+    target_ok = promotion.target in (CheckoutPromotion.Target.ALL, role)
+    meets_minimum = subtotal >= promotion.minimum_subtotal
+    return {
+        'id': promotion.pk,
+        'code': promotion.code,
+        'title': promotion.title,
+        'description': promotion.description,
+        'target': promotion.target,
+        'discount_type': promotion.discount_type,
+        'discount_value': promotion.discount_value,
+        'maximum_discount': promotion.maximum_discount,
+        'minimum_subtotal': promotion.minimum_subtotal,
+        'discount_amount': promotion.discount_for(subtotal),
+        'is_eligible': target_ok and meets_minimum,
+        'ineligibility_reason': (
+            ('Minimal belanja Rp' + format(promotion.minimum_subtotal, ',').replace(',', '.'))
+            if target_ok and not meets_minimum else
+            '' if target_ok else 'Promo ini tidak berlaku untuk jenis akunmu.'
+        ),
+    }
+
+
+def promotions_api(request):
+    if not _can_shop(request.user):
+        return HttpResponseForbidden('Promo belanja hanya tersedia untuk Konsumen dan Mitra.')
+    cart = _cart(request)
+    role = 'mitra' if _user_is_mitra(request.user) else 'consumer'
+    promotions = CheckoutPromotion.objects.filter(is_active=True, target__in=(CheckoutPromotion.Target.ALL, role))
+    return JsonResponse({
+        'subtotal': cart['subtotal'],
+        'promotions': [_promotion_json(p, cart['subtotal'], role) for p in promotions],
+    })
+
+
+def _admin_promotion_payload(request, promotion=None):
+    body = _json_body(request) or {}
+    code = str(body.get('code', promotion.code if promotion else '')).strip().lower()
+    title = str(body.get('title', promotion.title if promotion else '')).strip()
+    description = str(body.get('description', promotion.description if promotion else '')).strip()
+    target = str(body.get('target', promotion.target if promotion else 'all')).strip()
+    discount_type = str(body.get('discount_type', promotion.discount_type if promotion else '')).strip()
+    try:
+        value = int(body.get('discount_value', promotion.discount_value if promotion else 0))
+        maximum = int(body.get('maximum_discount', promotion.maximum_discount if promotion else 0))
+        minimum = int(body.get('minimum_subtotal', promotion.minimum_subtotal if promotion else 0))
+    except (TypeError, ValueError):
+        return None, 'Nilai diskon dan minimal belanja harus berupa angka.'
+    if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', code) or len(code) > 40:
+        return None, 'Kode promo hanya boleh berisi huruf kecil, angka, dan tanda hubung.'
+    if not title or len(title) > 100 or len(description) > 180:
+        return None, 'Periksa judul dan deskripsi promo.'
+    if target not in CheckoutPromotion.Target.values:
+        return None, 'Pilih sasaran Konsumen, Mitra, atau Semua.'
+    if discount_type not in CheckoutPromotion.DiscountType.values or value <= 0:
+        return None, 'Pilih tipe diskon dan isi nilainya lebih dari nol.'
+    if discount_type == CheckoutPromotion.DiscountType.PERCENTAGE and value > 100:
+        return None, 'Diskon persentase maksimal 100%.'
+    if maximum < 0 or minimum < 0:
+        return None, 'Minimal belanja dan batas diskon tidak boleh negatif.'
+    if discount_type == CheckoutPromotion.DiscountType.FIXED and maximum:
+        return None, 'Batas maksimal hanya berlaku untuk diskon persentase.'
+    active = body.get('is_active', promotion.is_active if promotion else True)
+    if not isinstance(active, bool):
+        return None, 'Status aktif promo tidak valid.'
+    return {
+        'code': code, 'title': title, 'description': description,
+        'target': target, 'discount_type': discount_type,
+        'discount_value': value, 'maximum_discount': maximum,
+        'minimum_subtotal': minimum, 'is_active': active,
+    }, None
+
+
+def _admin_promotion_json(promotion):
+    return {
+        'id': promotion.pk, 'code': promotion.code, 'title': promotion.title,
+        'description': promotion.description, 'target': promotion.target,
+        'discount_type': promotion.discount_type,
+        'discount_value': promotion.discount_value,
+        'maximum_discount': promotion.maximum_discount,
+        'minimum_subtotal': promotion.minimum_subtotal,
+        'is_active': promotion.is_active,
+    }
+
+
+def admin_promotions_api(request):
+    if not _is_catalog_admin(request.user):
+        return HttpResponseForbidden('Hanya Admin GreenLoop yang dapat mengelola promo.')
+    if request.method == 'GET':
+        return JsonResponse({'results': [_admin_promotion_json(p) for p in CheckoutPromotion.objects.all()]})
+    payload, error = _admin_promotion_payload(request)
+    if error:
+        return JsonResponse({'detail': error}, status=400)
+    if CheckoutPromotion.objects.filter(code=payload['code']).exists():
+        return JsonResponse({'detail': 'Kode promo sudah digunakan.'}, status=400)
+    promotion = CheckoutPromotion.objects.create(**payload)
+    return JsonResponse(_admin_promotion_json(promotion), status=201)
+
+
+def admin_promotion_detail_api(request, promotion_id):
+    if not _is_catalog_admin(request.user):
+        return HttpResponseForbidden('Hanya Admin GreenLoop yang dapat mengelola promo.')
+    promotion = get_object_or_404(CheckoutPromotion, pk=promotion_id)
+    if request.method == 'DELETE':
+        promotion.is_active = False
+        promotion.save(update_fields=('is_active',))
+        return JsonResponse({'detail': 'Promo dinonaktifkan.'})
+    payload, error = _admin_promotion_payload(request, promotion)
+    if error:
+        return JsonResponse({'detail': error}, status=400)
+    if CheckoutPromotion.objects.exclude(pk=promotion.pk).filter(code=payload['code']).exists():
+        return JsonResponse({'detail': 'Kode promo sudah digunakan.'}, status=400)
+    for field, value in payload.items():
+        setattr(promotion, field, value)
+    promotion.save()
+    return JsonResponse(_admin_promotion_json(promotion))
 
 
 @csrf_exempt
@@ -740,6 +1067,59 @@ def refresh_order_payment(request, order_id):
 
 @login_required
 @require_GET
+def track_order_api(request, order_id):
+    is_admin = _is_catalog_admin(request.user)
+    if not is_admin and not _can_shop(request.user):
+        return HttpResponseForbidden("Pelacakan pesanan hanya untuk pemilik pesanan dan Admin.")
+    order_query = Order.objects.filter(order_id=order_id)
+    if not is_admin:
+        order_query = order_query.filter(user=request.user)
+    order = get_object_or_404(order_query)
+    if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
+        return JsonResponse({"error": "Pesanan ini diambil sendiri, tidak memiliki pelacakan ekspedisi."}, status=400)
+    if not order.tracking_number:
+        return JsonResponse({"error": "Admin belum memasukkan nomor resi dari ekspedisi."}, status=409)
+    if order.tracking_simulated:
+        return JsonResponse({
+            "awb": order.tracking_number,
+            "courier": order.courier_name or order.courier_code.upper(),
+            "status": "Terkirim (simulasi proyek)",
+            "delivered": True,
+            "events": [],
+            "order_status": order.status,
+            "order_status_label": order.get_status_display(),
+            "simulated": True,
+        })
+    try:
+        tracking = track_waybill(order.tracking_number, order.courier_code, order.phone)
+    except ServiceError as error:
+        return JsonResponse({"error": str(error)}, status=502)
+
+    if order.status not in {"CANCELLED", "DELIVERED"}:
+        carrier_text = " ".join(
+            [tracking.get("status", "")]
+            + [event.get("description", "") for event in tracking.get("events", [])]
+        ).casefold()
+        delivered = tracking.get("delivered") is True or any(
+            marker in carrier_text for marker in ("delivered", "terkirim", "diterima penerima")
+        )
+        pickup_markers = (
+            "picked up", "pick up by", "picked by", "received by courier",
+            "shipment received", "received at origin", "out for delivery",
+            "with delivery courier", "dijemput kurir", "diambil kurir",
+            "diterima oleh jne", "diterima j&t", "sedang diantar",
+        )
+        carrier_has_package = any(marker in carrier_text for marker in pickup_markers)
+        next_status = "DELIVERED" if delivered else "SHIPPED" if carrier_has_package else None
+        if next_status and next_status != order.status:
+            order.status = next_status
+            order.save(update_fields=["status"])
+    tracking["order_status"] = order.status
+    tracking["order_status_label"] = order.get_status_display()
+    return JsonResponse(tracking)
+
+@login_required
+@require_GET
 def get_orders(request):
     if not _can_shop(request.user):
         return HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
@@ -754,15 +1134,23 @@ def get_orders(request):
         "fulfillment_method": order.fulfillment_method,
         "subtotal": order.subtotal,
         "shipping_cost": order.shipping_cost,
+        "promotion_code": order.promotion_code,
+        "promotion_discount": order.promotion_discount,
         "destination_label": order.destination_label,
         "shipping_address": order.shipping_address,
+        "delivery_latitude": str(order.delivery_latitude) if order.delivery_latitude is not None else None,
+        "delivery_longitude": str(order.delivery_longitude) if order.delivery_longitude is not None else None,
         "courier_name": order.courier_name,
         "courier_service": order.courier_service,
         "tracking_number": order.tracking_number,
+        "tracking_simulated": order.tracking_simulated,
         "pickup_date": order.pickup_date.isoformat() if order.pickup_date else None,
         "created_at": order.created_at.isoformat(),
         "snap_url": snap_redirect_url(order.snap_token) if order.payment_status == Order.PaymentStatus.PENDING and order.snap_token else "",
         "tracking_url": reverse("katalog:order_tracking", args=[order.order_id]),
         "products": [{"name": item.product_name, "quantity": item.quantity, "unit_price": item.unit_price} for item in order.items.all()],
+        "review_rating": order.review.rating if hasattr(order, "review") else None,
+        "review_comment": order.review.comment if hasattr(order, "review") else "",
+        "reviewed_at": order.review.created_at.isoformat() if hasattr(order, "review") else None,
     } for order in orders]
     return JsonResponse(data, safe=False)

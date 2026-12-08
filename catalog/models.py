@@ -17,6 +17,61 @@ class Product(models.Model):
         return self.name
 
 
+class CartItem(models.Model):
+    """A user's persistent shopping cart line, shared by the web and mobile APIs."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='catalog_cart_items')
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='cart_items')
+    quantity = models.PositiveSmallIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('product__name',)
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'product'), name='unique_user_cart_product'),
+        ]
+
+    def __str__(self):
+        return f'{self.user.username}: {self.product.name} ? {self.quantity}'
+
+
+class CheckoutPromotion(models.Model):
+    class Target(models.TextChoices):
+        CONSUMER = 'consumer', 'Konsumen'
+        MITRA = 'mitra', 'Mitra'
+        ALL = 'all', 'Semua'
+
+    class DiscountType(models.TextChoices):
+        FIXED = 'fixed', 'Potongan nominal'
+        PERCENTAGE = 'percentage', 'Potongan persentase'
+
+    code = models.SlugField(max_length=40, unique=True)
+    title = models.CharField(max_length=100)
+    description = models.CharField(max_length=180, blank=True)
+    target = models.CharField(max_length=12, choices=Target.choices, default=Target.ALL)
+    discount_type = models.CharField(max_length=12, choices=DiscountType.choices)
+    discount_value = models.PositiveIntegerField()
+    maximum_discount = models.PositiveIntegerField(default=0)
+    minimum_subtotal = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-is_active', 'title')
+
+    def discount_for(self, subtotal):
+        if self.discount_type == self.DiscountType.PERCENTAGE:
+            amount = subtotal * self.discount_value // 100
+            if self.maximum_discount:
+                amount = min(amount, self.maximum_discount)
+        else:
+            amount = self.discount_value
+        return min(max(amount, 0), subtotal)
+
+    def __str__(self):
+        return f'{self.title} ({self.code})'
+
+
 class Order(models.Model):
     STATUS_CHOICES = (
         ('PENDING', 'Menunggu Pembayaran'),
@@ -48,6 +103,12 @@ class Order(models.Model):
     shipping_cost = models.PositiveIntegerField(default=0)
     goods_discount = models.PositiveIntegerField(default=0)
     shipping_discount = models.PositiveIntegerField(default=0)
+    promotion_discount = models.PositiveIntegerField(default=0)
+    promotion_code = models.CharField(max_length=40, blank=True)
+    checkout_promotion = models.ForeignKey(
+        CheckoutPromotion, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='orders',
+    )
     user_voucher = models.ForeignKey(
         'waste_reward.UserVoucher',
         on_delete=models.SET_NULL,
@@ -67,6 +128,8 @@ class Order(models.Model):
     recipient_name = models.CharField(max_length=150, blank=True)
     phone = models.CharField(max_length=25, blank=True)
     shipping_address = models.TextField(blank=True)
+    delivery_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    delivery_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     destination_id = models.CharField(max_length=30, blank=True)
     destination_label = models.CharField(max_length=200, blank=True)
     courier_code = models.CharField(max_length=30, blank=True)
@@ -74,6 +137,7 @@ class Order(models.Model):
     courier_service = models.CharField(max_length=80, blank=True)
     shipping_eta = models.CharField(max_length=80, blank=True)
     tracking_number = models.CharField(max_length=100, blank=True)
+    tracking_simulated = models.BooleanField(default=False)
     snap_token = models.CharField(max_length=255, blank=True)
     stock_reserved = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -95,3 +159,19 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.product_name} × {self.quantity}"
+
+
+class OrderReview(models.Model):
+    """One consumer review per paid order that has been received."""
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.CASCADE,
+        related_name='review',
+    )
+    rating = models.PositiveSmallIntegerField()
+    comment = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.order.order_id} - {self.rating}/5"

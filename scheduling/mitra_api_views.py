@@ -3,8 +3,8 @@ from django.db.models import Sum
 from django.views.decorators.http import require_GET
 
 from greenloop.impact import estimate_co2e_avoided
-from waste_reward.points import membership_tier
-from waste_reward.services import get_balance
+from waste_reward.points import membership_progress
+from waste_reward.services import get_balance, get_lifetime_points
 from scheduling.models import PickupSchedule
 
 
@@ -29,6 +29,8 @@ def _pickup_payload(pickup):
         courier_name = courier.get_full_name() or courier.username
     return {
         'id': pickup.pk,
+        'waste_type': pickup.waste_type,
+        'waste_types': pickup.waste_types or [pickup.waste_type],
         'waste_type_label': pickup.get_waste_type_display(),
         'estimated_weight': pickup.estimated_weight,
         'pickup_date': pickup.pickup_date.isoformat(),
@@ -36,6 +38,7 @@ def _pickup_payload(pickup):
         'armada': pickup.armada,
         'status': pickup.status,
         'status_label': pickup.get_status_display(),
+        'cancellation_reason': pickup.cancellation_reason,
         'courier_name': courier_name,
     }
 
@@ -47,20 +50,15 @@ def mitra_dashboard(request):
     if not _mitra_role(request.user):
         return JsonResponse({'detail': 'Dashboard ini hanya tersedia untuk akun Mitra.'}, status=403)
 
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
+
     pickups = PickupSchedule.objects.filter(mitra=request.user)
     completed = pickups.filter(status='COMPLETED')
     total_waste = completed.aggregate(total=Sum('actual_weight'))['total'] or 0
     points = int(get_balance(request.user))
-    current_tier = membership_tier(points)
-    if current_tier == 'Bronze':
-        next_tier, target_points = 'Silver', 1000
-    elif current_tier == 'Silver':
-        next_tier, target_points = 'Gold', 3000
-    elif current_tier == 'Gold':
-        next_tier, target_points = 'Platinum', 5000
-    else:
-        next_tier, target_points = 'Max Level', points
-    progress = min(100, int(points / target_points * 100)) if target_points else 100
+    lifetime_points = int(get_lifetime_points(request.user))
+    membership = membership_progress(lifetime_points)
 
     next_pickup = pickups.filter(
         status__in=ACTIVE_PICKUP_STATUSES,
@@ -68,10 +66,11 @@ def mitra_dashboard(request):
 
     return JsonResponse({
         'points': points,
-        'current_tier': current_tier,
-        'next_tier': next_tier,
-        'target_points': target_points,
-        'level_progress_pct': progress,
+        'lifetime_points': lifetime_points,
+        'current_tier': membership['tier'],
+        'next_tier': membership['next_tier'],
+        'target_points': membership['next_threshold'],
+        'level_progress_pct': membership['progress'],
         'total_waste_kg': float(total_waste),
         'co2_saved_kg': float(estimate_co2e_avoided(total_waste)),
         'completed_pickups': completed.count(),

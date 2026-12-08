@@ -1,6 +1,9 @@
 from django.conf import settings
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+
+from accounts.decorator import _is_json_request
 
 from .models import CourierProfile
 
@@ -31,6 +34,11 @@ class CourierApprovalMiddleware:
                 user_id=user.pk,
             ).only("is_approved").first()
             if not courier_profile or not courier_profile.is_approved:
+                if _is_json_request(request):
+                    return JsonResponse(
+                        {'detail': 'Akun kurir belum disetujui admin.'},
+                        status=403,
+                    )
                 return redirect("courier:pending_verification")
 
         return self.get_response(request)

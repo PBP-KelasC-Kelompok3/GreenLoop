@@ -8,27 +8,49 @@
     <div>
         <!-- Tulisan kecil di atas judul dan judul besar -->
         <p class="dash-eyebrow role-dashboard-kicker role-dashboard-kicker--courier">Dashboard Kurir</p>
-        <h1 class="dash-heading">Kinerja nyata, diperbarui setiap pikap</h1>
+        <h1 class="dash-heading">Kinerja nyata, diperbarui setiap pikap <span class="courier-wave-emoji" aria-label="Semangat">&#128075;</span></h1>
 
-        <!-- Lencana kecil: waktu pembaruan, status bertugas, armada, dan cuaca -->
+        <!-- Badge live, status tugas, dan armada -->
         <div class="dash-badges">
-            <span class="dash-badge is-live"><span class="dash-dot"></span>Live · diperbarui {{ updated_display }}</span>
+            <span class="dash-badge is-live"><span class="dash-dot"></span>Live &middot; {{ updated_display }}</span>
             <span class="dash-badge {% if profile.is_on_duty %}is-on{% endif %}">{% if profile.is_on_duty %}Sedang Bertugas{% else %}Tidak Bertugas{% endif %}</span>
-            <span class="dash-badge">{{ profile.get_vehicle_type_display }}{% if profile.plate_number %} · {{ profile.plate_number }}{% endif %}</span>
-            <!-- Cuaca hanya tampil bila layanan cuaca berhasil dihubungi -->
-            {% if weather %}
-            <span class="dash-badge {% if weather.rain %}is-warn{% endif %}" title="{% if weather.rain %}Sedang hujan, berkendara hati-hati{% else %}Cuaca Depok{% endif %}">{{ weather.temperature }}° {{ weather.text }}</span>
-            {% endif %}
+            <span class="dash-badge">{{ profile.get_vehicle_type_display }}{% if profile.plate_number %} &middot; {{ profile.plate_number }}{% endif %}</span>
         </div>
     </div>
 
-    <!-- Pilihan periode; tiap tombol memuat ulang halaman dengan ?periode=... -->
-    <nav class="dash-tabs" aria-label="Periode">
-        {% for key, label in ranges %}
-        <a href="?periode={{ key }}" class="{% if key == range_key %}is-active{% endif %}" {% if key == range_key %}aria-current="true"{% endif %}>{{ label }}</a>
-        {% endfor %}
-    </nav>
 </div>
+
+{% if weather %}
+<!-- Kartu cuaca mengikuti tampilan ringkas di dashboard mobile -->
+<section class="courier-weather-card" title="{% if weather.rain %}Sedang hujan, berkendara hati-hati{% else %}Cuaca Depok{% endif %}">
+    <span class="courier-weather-icon" aria-hidden="true">
+        {% if weather.rain %}
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M7.5 16.5h9a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.5 1.2 3.5 3.5 0 0 0 1.1 6.8Z"/><path d="m9 18-1 2m5-2-1 2m5-2-1 2"/></svg>
+        {% else %}
+        <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        {% endif %}
+    </span>
+    <span class="courier-weather-copy">
+        <strong>Depok &middot; {{ weather.temperature }}&#176; {{ weather.text }}</strong>
+        <small>{% if weather.rain %}Cuaca hujan{% else %}Cuaca terkini{% endif %} &middot; via Open-Meteo</small>
+    </span>
+    <span class="courier-weather-status {% if weather.rain %}is-warn{% endif %}">{% if weather.rain %}Waspada{% else %}Aman{% endif %}</span>
+</section>
+{% endif %}
+
+{# ---- Ringkasan tugas untuk hari ini ---- #}
+<section class="dash-today-stats" aria-label="Tugas hari ini">
+    <article><strong>{{ today_tasks }}</strong><span>Tugas hari ini</span></article>
+    <article><strong>{{ today_done }}</strong><span>Selesai</span></article>
+    <article><strong>{{ today_estimated_kg }}</strong><span>Estimasi tugas</span></article>
+</section>
+
+<!-- Pilihan periode diletakkan sebelum KPI, mengikuti urutan dashboard mobile -->
+<nav class="dash-tabs" aria-label="Periode">
+    {% for key, label in ranges %}
+    <a href="?periode={{ key }}" class="{% if key == range_key %}is-active{% endif %}" {% if key == range_key %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+</nav>
 
 {# ---- Empat angka utama ---- #}
 <div class="dash-kpis">

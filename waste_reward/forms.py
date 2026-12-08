@@ -9,8 +9,8 @@ class RewardVoucherForm(forms.ModelForm):
     class Meta:
         model = RewardVoucher
         fields = (
-            'code', 'title', 'kind', 'value_label', 'points_cost',
-            'description', 'valid_days', 'is_active', 'sort_order',
+            'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
+            'minimum_subtotal', 'description', 'valid_days', 'is_active', 'sort_order',
         )
         widgets = {
             'description': forms.Textarea(attrs={'rows': 3}),
@@ -31,11 +31,21 @@ class RewardVoucherForm(forms.ModelForm):
             raise forms.ValidationError('Nilai voucher wajib diisi.')
         return value
 
-    def clean_points_cost(self):
-        value = self.cleaned_data['points_cost']
-        if value < 1:
-            raise forms.ValidationError('Biaya poin harus lebih dari 0.')
-        return value
+    def clean(self):
+        cleaned = super().clean()
+        target = cleaned.get('target')
+        points = cleaned.get('points_cost') or 0
+        minimum = cleaned.get('minimum_subtotal') or 0
+        kind = cleaned.get('kind')
+        if target == RewardVoucher.Target.CONSUMER and points != 0:
+            self.add_error('points_cost', 'Voucher Konsumen tidak memakai biaya poin.')
+        elif target != RewardVoucher.Target.CONSUMER and points <= 0:
+            self.add_error('points_cost', 'Voucher Mitra harus memiliki biaya poin lebih dari 0.')
+        if target in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL) and minimum <= 0:
+            self.add_error('minimum_subtotal', 'Minimal belanja wajib diisi untuk voucher Konsumen.')
+        if target in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL) and kind != RewardVoucher.Kind.DISCOUNT:
+            self.add_error('kind', 'Voucher Konsumen saat ini hanya mendukung jenis Diskon.')
+        return cleaned
 
     def clean_valid_days(self):
         value = self.cleaned_data['valid_days']

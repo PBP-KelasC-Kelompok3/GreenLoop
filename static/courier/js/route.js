@@ -163,13 +163,31 @@
             fact("Estimasi", s.estKg + " kg"),
             fact("Armada", s.vehicle)
         ]));
+        var photoThumb;
+        if (s.photoUrl) {
+            photoThumb = el("a", {
+                class: "route-photo-thumb",
+                href: s.photoUrl,
+                target: "_blank",
+                rel: "noopener",
+                "aria-label": "Buka foto limbah mitra"
+            }, [el("img", { src: s.photoUrl, alt: "Foto limbah dari mitra" })]);
+        } else {
+            photoThumb = el("span", "route-photo-thumb route-photo-thumb--empty", [icon("image")]);
+        }
         els.detail.appendChild(el("div", "route-photo", [
-            el("span", "route-photo-thumb"),
+            photoThumb,
             el("span", "", [
-                el("strong", { text: "Foto terverifikasi admin" }),
-                el("small", { text: s.photoNote })
+                el("strong", { text: s.photoUrl ? "Foto limbah mitra" : "Foto tidak tersedia" }),
+                el("small", { text: s.photoUrl ? "Foto pengajuan yang diverifikasi admin" : "Mitra belum mengunggah foto untuk pickup ini." })
             ])
         ]));
+        if (s.photoNote) {
+            els.detail.appendChild(el("p", "route-photo-note", [
+                el("strong", { text: "Catatan mitra: " }),
+                document.createTextNode(s.photoNote)
+            ]));
+        }
 
         if (s.status === "done") {
             els.detail.appendChild(el("p", "route-done-note", [

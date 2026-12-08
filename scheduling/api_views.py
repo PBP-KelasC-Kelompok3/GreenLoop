@@ -14,6 +14,7 @@ def _pickup_payload(pickup, request=None):
     return {
         'id': pickup.pk,
         'waste_type': pickup.waste_type,
+        'waste_types': pickup.waste_types or [pickup.waste_type],
         'waste_type_label': pickup.get_waste_type_display(),
         'estimated_weight': pickup.estimated_weight,
         'actual_weight': float(pickup.actual_weight) if pickup.actual_weight is not None else None,
@@ -23,6 +24,7 @@ def _pickup_payload(pickup, request=None):
         'notes': pickup.notes or '',
         'status': pickup.status,
         'status_label': pickup.get_status_display(),
+        'cancellation_reason': pickup.cancellation_reason,
         'courier_name': (
             (assignment.courier.get_full_name() or assignment.courier.username)
             if (assignment := getattr(pickup, 'courier_assignment', None))
@@ -36,6 +38,22 @@ def _pickup_payload(pickup, request=None):
         ),
         'created_at': pickup.created_at.isoformat(),
     }
+
+
+def _requested_waste_types(request, fallback):
+    raw = request.POST.get('waste_types')
+    if raw is None:
+        return [fallback] if fallback else []
+    try:
+        values = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    allowed = {code for code, _label in PickupSchedule.WASTE_TYPE_CHOICES}
+    if not isinstance(values, list) or not values:
+        return None
+    if any(not isinstance(value, str) or value not in allowed for value in values):
+        return None
+    return list(dict.fromkeys(values))
 
 
 def _mitra_user(request):
@@ -54,6 +72,8 @@ def pickups(request):
         return JsonResponse({'detail': 'Fitur ini hanya tersedia untuk akun Mitra.'}, status=403)
 
     if request.method == 'GET':
+        from .pickup_expiry import expire_missed_pickups
+        expire_missed_pickups(mitra=request.user)
         rows = PickupSchedule.objects.filter(mitra=request.user).order_by('-pickup_date', '-created_at')
         return JsonResponse({'results': [_pickup_payload(item, request) for item in rows]})
 
@@ -80,7 +100,13 @@ def pickups(request):
             status=400,
         )
 
+    waste_types = _requested_waste_types(request, form.cleaned_data['waste_type'])
+    if waste_types is None or not waste_types:
+        return JsonResponse({'detail': 'Pilih setidaknya satu jenis limbah yang valid.'}, status=400)
+
     pickup = form.save(commit=False)
+    pickup.waste_types = waste_types
+    pickup.waste_type = waste_types[0]
     pickup.mitra = request.user
     pickup.status = 'PENDING'
     pickup.save()
@@ -99,6 +125,8 @@ def reschedule_pickup(request, pickup_id):
     if not _mitra_user(request):
         return JsonResponse({'detail': 'Fitur ini hanya tersedia untuk akun Mitra.'}, status=403)
 
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
     pickup = get_object_or_404(PickupSchedule, pk=pickup_id, mitra=request.user)
     assignment = getattr(pickup, 'courier_assignment', None)
     if pickup.status not in ('PENDING', 'APPROVED') or assignment is not None:
@@ -127,7 +155,19 @@ def reschedule_pickup(request, pickup_id):
     except ValidationError as error:
         return JsonResponse({'detail': error.messages[0]}, status=400)
 
-    pickup = form.save()
+    if 'waste_types' in request.POST:
+        waste_types = _requested_waste_types(request, form.cleaned_data['waste_type'])
+        if waste_types is None or not waste_types:
+            return JsonResponse({'detail': 'Pilih setidaknya satu jenis limbah yang valid.'}, status=400)
+    elif 'waste_type' in request.POST:
+        waste_types = [form.cleaned_data['waste_type']]
+    else:
+        waste_types = pickup.waste_types or [pickup.waste_type]
+
+    pickup = form.save(commit=False)
+    pickup.waste_types = waste_types
+    pickup.waste_type = waste_types[0]
+    pickup.save()
     return JsonResponse({
         'detail': 'Detail penjemputan berhasil diperbarui.',
         'pickup': _pickup_payload(pickup, request),
@@ -171,6 +211,8 @@ def cancel_pickup(request, pickup_id):
     if not _mitra_user(request):
         return JsonResponse({'detail': 'Fitur ini hanya tersedia untuk akun Mitra.'}, status=403)
 
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
     pickup = get_object_or_404(PickupSchedule, pk=pickup_id, mitra=request.user)
     assignment = getattr(pickup, 'courier_assignment', None)
     if pickup.status not in ('PENDING', 'APPROVED') or assignment is not None:
@@ -180,7 +222,8 @@ def cancel_pickup(request, pickup_id):
         )
 
     pickup.status = 'CANCELLED'
-    pickup.save(update_fields=['status'])
+    pickup.cancellation_reason = 'Dibatalkan oleh Mitra.'
+    pickup.save(update_fields=['status', 'cancellation_reason'])
     return JsonResponse({
         'detail': 'Pengajuan penjemputan berhasil dibatalkan.',
         'pickup': _pickup_payload(pickup, request),
