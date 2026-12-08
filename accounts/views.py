@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import can_manage_greenloop
 from waste_reward.points import POINTS_PER_KILOGRAM
 
-from .forms import RegisterForm
+from .forms import RegisterForm, UserAccountEditForm
 
 
 def redirect_after_login(user):
@@ -85,6 +85,21 @@ def profile(request):
     user_profile = getattr(request.user, 'userprofile', None)
     is_admin = can_manage_greenloop(request.user)
     role_display = "Admin" if is_admin else (user_profile.get_role_display() if user_profile else "Pengguna")
-    context = {"profile": user_profile, "role_display": role_display}
+
+    if request.method == 'POST':
+        form = UserAccountEditForm(request.POST, instance=request.user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Profil akun berhasil diperbarui.')
+            return redirect('profile')
+        messages.error(request, 'Periksa kembali data profil yang Anda masukkan.')
+    else:
+        form = UserAccountEditForm(instance=request.user)
+
+    context = {
+        "profile": user_profile,
+        "role_display": role_display,
+        "form": form,
+    }
     template = "accounts/admin_profile.html" if is_admin else "accounts/profile.html"
     return render(request, template, context)

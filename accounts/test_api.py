@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import UserProfile
+from courier.models import CourierProfile
 
 
 class ReadProfileAPITests(APITestCase):
@@ -128,3 +129,41 @@ class ReadProfileAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()['user']['username'], 'pending_courier')
         self.assertEqual(response.json()['role'], 'courier')
+
+    def test_courier_profile_exposes_approval_and_duty_flags(self):
+        courier = get_user_model().objects.create_user(
+            username='flagged_courier',
+            email='flagged@example.com',
+            password='Courier-safe-password-123!',
+        )
+        courier.userprofile.role = 'courier'
+        courier.userprofile.save(update_fields=('role',))
+        cp = CourierProfile.objects.create(
+            user=courier,
+            plate_number='B 9999 GL',
+            vehicle_type=CourierProfile.VehicleType.MOTOR_BOX,
+            is_approved=False,
+            is_on_duty=False,
+        )
+        self.client.login(username='flagged_courier', password='Courier-safe-password-123!')
+
+        pending_res = self.client.get(self.url, HTTP_ACCEPT='application/json')
+        self.assertEqual(pending_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            pending_res.json()['courier_profile'],
+            {
+                'plate_number': 'B 9999 GL',
+                'vehicle_type': CourierProfile.VehicleType.MOTOR_BOX,
+                'is_approved': False,
+                'is_on_duty': False,
+            },
+        )
+
+        cp.is_approved = True
+        cp.is_on_duty = True
+        cp.save(update_fields=('is_approved', 'is_on_duty'))
+
+        approved_res = self.client.get(self.url, HTTP_ACCEPT='application/json')
+        self.assertEqual(approved_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(approved_res.json()['courier_profile']['is_approved'])
+        self.assertTrue(approved_res.json()['courier_profile']['is_on_duty'])

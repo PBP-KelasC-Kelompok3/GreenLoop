@@ -2,7 +2,7 @@ import json
 from datetime import date
 
 from django.contrib.auth.models import Group, User
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from accounts.models import UserProfile
@@ -380,3 +380,91 @@ class RoleTamperingPreventionTests(RBACTestCaseBase):
 
         # Pastikan user tidak terbuat
         self.assertFalse(User.objects.filter(username='attacker_admin').exists())
+
+
+@override_settings(
+    STORAGES={
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+)
+class CourierApprovalMiddlewareTests(RBACTestCaseBase):
+    def setUp(self):
+        super().setUp()
+        self.pending_courier = User.objects.create_user(
+            username='pending_courier_rbac',
+            email='pending_courier@greenloop.test',
+            password='Password123!',
+        )
+        self.pending_courier.userprofile.role = 'courier'
+        self.pending_courier.userprofile.save(update_fields=['role'])
+        CourierProfile.objects.create(
+            user=self.pending_courier,
+            plate_number='B 7777 PND',
+            vehicle_type='motor_box',
+            is_approved=False,
+            is_on_duty=False,
+        )
+
+    def test_pending_courier_gets_json_403_on_api_endpoints(self):
+        self.client.force_login(self.pending_courier)
+
+        api_calls = [
+            ('get', '/api/courier/dashboard/'),
+            ('get', '/api/courier/history/'),
+            ('get', '/api/courier/recap/'),
+            ('get', '/api/courier/profile/'),
+            ('get', '/courier/route/data/'),
+            ('post', '/courier/duty/'),
+            ('post', '/courier/route/1/start/'),
+        ]
+        for method, url in api_calls:
+            with self.subTest(method=method, url=url):
+                res = getattr(self.client, method)(url, HTTP_ACCEPT='application/json')
+                self.assertEqual(res.status_code, 403)
+                self.assertTrue(res['Content-Type'].startswith('application/json'))
+                self.assertEqual(res.json(), {'detail': 'Akun kurir belum disetujui admin.'})
+
+    def test_pending_courier_redirects_to_verification_on_web_routes(self):
+        self.client.force_login(self.pending_courier)
+
+        for url in ('/courier/', '/courier/route/', '/courier/profile/'):
+            with self.subTest(url=url):
+                res = self.client.get(url)
+                self.assertEqual(res.status_code, 302)
+                self.assertIn('/courier/pending-verification/', res.url)
+
+    def test_pending_courier_can_use_allowed_auth_and_pending_endpoints(self):
+        self.client.force_login(self.pending_courier)
+
+        self.assertEqual(self.client.get('/courier/pending-verification/').status_code, 200)
+        csrf_res = self.client.get('/api/auth/csrf/', HTTP_ACCEPT='application/json')
+        self.assertEqual(csrf_res.status_code, 200)
+        csrf_token = csrf_res.json()['csrf_token']
+
+        profile_res = self.client.get('/api/auth/profile/', HTTP_ACCEPT='application/json')
+        self.assertEqual(profile_res.status_code, 200)
+        self.assertFalse(profile_res.json()['courier_profile']['is_approved'])
+
+        patch_res = self.client.patch(
+            '/api/auth/profile/',
+            data=json.dumps({'first_name': 'Pending'}),
+            content_type='application/json',
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertEqual(patch_res.status_code, 200)
+
+        logout_res = self.client.post(
+            '/api/auth/logout/',
+            data=json.dumps({}),
+            content_type='application/json',
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertEqual(logout_res.status_code, 200)
+
+    def test_approved_courier_is_not_blocked_by_middleware(self):
+        self.client.force_login(self.courier_a)
+
+        self.assertEqual(self.client.get('/api/courier/dashboard/', HTTP_ACCEPT='application/json').status_code, 200)
+        self.assertEqual(self.client.get('/courier/route/data/', HTTP_ACCEPT='application/json').status_code, 200)
+        self.assertEqual(self.client.get('/courier/').status_code, 200)

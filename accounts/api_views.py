@@ -1,4 +1,5 @@
-from django.contrib.auth import authenticate, login as django_login, logout as django_logout
+from django.contrib.auth import authenticate, get_user_model, login as django_login, logout as django_logout
+from django.db.models import Q
 from django.db import transaction
 from django.middleware.csrf import get_token
 
@@ -9,9 +10,14 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .api_serializers import UserProfileReadSerializer, UserProfileUpdateSerializer
+from .api_serializers import (
+    AccountDeactivationSerializer,
+    UserProfileReadSerializer,
+    UserProfileUpdateSerializer,
+)
 from .forms import RegisterForm
 from .models import UserProfile
+from courier.models import CourierAssignment
 
 
 class SessionCSRFAPIView(APIView):
@@ -172,3 +178,66 @@ class ReadProfileAPIView(APIView):
             updated_profile = serializer.save()
 
         return Response(UserProfileReadSerializer(updated_profile).data)
+
+    def delete(self, request):
+        serializer = AccountDeactivationSerializer(
+            data=request.data,
+            context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        role = getattr(getattr(user, 'userprofile', None), 'role', None)
+
+        if role == 'courier' and CourierAssignment.objects.filter(
+            courier=user,
+            pickup_schedule__status__in=('PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS'),
+        ).exists():
+            return Response(
+                {'detail': 'Akun tidak dapat dinonaktifkan karena masih memiliki penjemputan aktif.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        with transaction.atomic():
+            if _is_greenloop_admin(user):
+                # Serialize concurrent admin deactivations so two admins cannot
+                # both pass the last-admin check at the same time.
+                User = get_user_model()
+                list(User.objects.select_for_update().filter(is_active=True).order_by('pk'))
+                other_admin_exists = (
+                    User.objects.filter(is_active=True)
+                    .filter(
+                        Q(is_staff=True)
+                        | Q(is_superuser=True)
+                        | Q(userprofile__role='admin')
+                        | Q(groups__name='Petugas GreenLoop')
+                    )
+                    .exclude(pk=user.pk)
+                    .exists()
+                )
+                if not other_admin_exists:
+                    return Response(
+                        {'detail': 'Akun admin terakhir tidak dapat dinonaktifkan.'},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
+            user.is_active = False
+            user.save(update_fields=('is_active',))
+            # Flush the current session; other sessions will fail Django's
+            # is_active check when their user is reloaded from the session.
+            django_logout(request._request)
+
+        return Response(
+            {'detail': 'Akun berhasil dinonaktifkan.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+def _is_greenloop_admin(user):
+    profile = getattr(user, 'userprofile', None)
+    return bool(
+        user.is_staff
+        or user.is_superuser
+        or user.groups.filter(name='Petugas GreenLoop').exists()
+        or (profile and profile.role == 'admin')
+    )

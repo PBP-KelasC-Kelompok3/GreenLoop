@@ -3,10 +3,11 @@ from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
 
-from .views import home, coming_soon, admin_dashboard
+from .views import home, coming_soon, admin_dashboard, live_impact_api
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/impact/', live_impact_api, name='api_live_impact'),
     path('api/auth/', include('accounts.api_urls')),
     path('api/pickups/', include('scheduling.api_urls')),
     path('api/admin/', include('scheduling.admin_api_urls')) ,
