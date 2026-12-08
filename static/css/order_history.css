@@ -110,6 +110,19 @@
   .orders-page .order-review-invite { flex-direction:column; align-items:stretch; }
   .orders-page .order-review-invite .review-open-button { width:100%; }
 }
+@media (max-width:600px) {
+  .orders-page .order-list-card { grid-template-areas:"icon identity" "icon state" "icon total" !important; grid-template-columns:40px minmax(0,1fr) !important; grid-auto-flow:row !important; gap:10px 12px !important; padding:18px 14px 15px !important; }
+  .orders-page .order-list-icon { grid-area:icon !important; grid-row:1 / span 3 !important; align-self:start; }
+  .orders-page .order-list-identity { grid-area:identity !important; grid-column:2 !important; grid-row:1 !important; }
+  .orders-page .order-list-state { grid-area:state !important; grid-column:2 !important; grid-row:2 !important; }
+  .orders-page .order-list-total { grid-area:total !important; grid-column:2 !important; grid-row:3 !important; }
+  .orders-page .order-list-identity,
+  .orders-page .order-list-state,
+  .orders-page .order-list-total { align-items:flex-start !important; min-width:0; }
+  .orders-page .order-list-identity strong { max-width:none; overflow:visible; overflow-wrap:anywhere; text-overflow:clip; white-space:normal; }
+  .orders-page .order-list-identity .order-id-label { line-height:1.45; }
+  .orders-page .order-list-state .status-pill { max-width:100%; white-space:normal; }
+}
 @media (prefers-reduced-motion:reduce) {
   .orders-page .order-list-entry { animation:none; }
   .orders-page .order-list-entry,.orders-page .order-card-arrow { transition:none; }

@@ -1,7 +1,7 @@
 {% extends 'catalog/base_catalog.html' %}
 {% load static %}
 {% block title %}Pesanan Saya | GreenLoop{% endblock title %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/order_history.css' %}?v=1">{% if not is_mitra %}<link rel="stylesheet" href="{% static 'css/order_reviews.css' %}?v=1"><script src="{% static 'js/order_reviews.js' %}?v=2" defer></script>{% endif %}{% endblock extra_head %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/order_history.css' %}?v=4">{% if not is_mitra %}<link rel="stylesheet" href="{% static 'css/order_reviews.css' %}?v=1"><script src="{% static 'js/order_reviews.js' %}?v=2" defer></script>{% endif %}{% endblock extra_head %}
 {% block content %}
 <div class="commerce-page orders-page page-wrap">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{% if is_mitra %}{% url 'mitra_dashboard' %}{% else %}{% url 'home' %}{% endif %}">{% if is_mitra %}Dashboard Mitra{% else %}Beranda{% endif %}</a><span>&rsaquo;</span><span aria-current="page">Pesanan Saya</span></nav>

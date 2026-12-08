@@ -4,13 +4,13 @@
 {% block extra_head %}
 {{ block.super }}
 {% if not is_mitra %}
-<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=10-tracking-icons">
+<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=11-mobile-controls">
 {% endif %}
 <script src="{{ snap_js_url }}" data-client-key="{{ midtrans_client_key }}"></script>
 {% endblock extra_head %}
 
 {% block extra_css %}
-{% if is_mitra %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=10-tracking-icons">{% endif %}
+{% if is_mitra %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=11-mobile-controls">{% endif %}
 {% endblock extra_css %}
 
 {% block header_title %}
