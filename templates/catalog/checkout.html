@@ -40,7 +40,7 @@
                 </div>
             </section>
             <section class="checkout-card pin-picker-card">
-                <div class="checkout-card-heading"><span class="checkout-icon">&#128205;</span><div><h2>Titik alamat pengiriman</h2><p>Geser peta dan pilih titik rumah atau penerima yang tepat.</p></div></div>
+                <div class="checkout-card-heading"><span class="checkout-icon">&#128205;</span><div><h2>Titik alamat pengiriman</h2><p>Hasil pencarian hanya perkiraan. Geser pin ke posisi rumah atau penerima yang tepat, lalu simpan.</p></div></div>
                 <div class="pin-search-row"><input class="form-input" id="pinSearch" type="search" placeholder="Cari nama jalan, gedung, atau alamat di Indonesia"><button class="btn btn-outline" id="pinSearchButton" type="button">Cari titik</button></div>
                 <div id="deliveryMap" class="delivery-address-map" role="application" aria-label="Peta titik alamat penerima"></div>
                 <p id="pinAddressPreview" class="pin-address-preview">Pilih kecamatan/kota tujuan terlebih dahulu, lalu sesuaikan titik pada peta.</p>
@@ -307,21 +307,28 @@ function clearDeliveryPin() {
     pinSaved = false; candidatePin = null;
     document.getElementById('deliveryLatitude').value = '';
     document.getElementById('deliveryLongitude').value = '';
+    if (deliveryMarker && deliveryMap) deliveryMap.removeLayer(deliveryMarker);
+    deliveryMarker = null;
     document.getElementById('pinCoordinates').textContent = 'Titik belum dipilih.';
     document.getElementById('confirmDeliveryPin').textContent = 'Gunakan titik ini';
     document.getElementById('confirmDeliveryPin').disabled = true;
 }
 function updatePin(latlng, label) {
-    candidatePin = latlng;
+    candidatePin = L.latLng(latlng.lat, latlng.lng);
     pinSaved = false;
     document.getElementById('deliveryLatitude').value = '';
     document.getElementById('deliveryLongitude').value = '';
-    if (deliveryMarker) deliveryMarker.setLatLng(latlng); else deliveryMarker = L.marker(latlng).addTo(deliveryMap);
+    if (deliveryMarker) {
+        deliveryMarker.setLatLng(candidatePin);
+    } else {
+        deliveryMarker = L.marker(candidatePin, {draggable:true}).addTo(deliveryMap);
+        deliveryMarker.on('dragend', () => updatePin(deliveryMarker.getLatLng()));
+    }
     setMapLocked(false);
-    document.getElementById('pinCoordinates').textContent = `Koordinat pilihan: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)} (belum disimpan)`;
+    document.getElementById('pinCoordinates').textContent = `Koordinat pilihan: ${candidatePin.lat.toFixed(6)}, ${candidatePin.lng.toFixed(6)} (belum disimpan)`;
     document.getElementById('pinAddressPreview').textContent = label || 'Mencari nama jalan dari titik peta...';
     document.getElementById('confirmDeliveryPin').disabled = false;
-    reverseGeocode(latlng);
+    reverseGeocode(candidatePin);
 }
 async function reverseGeocode(point) {
     try {
@@ -357,7 +364,7 @@ async function geocodeAddress(query) {
         if (result) break;
     }
     if (!result) throw new Error('Lokasi tidak ditemukan. Coba nama jalan, kecamatan, atau kota.');
-    deliveryMap.setView(result.point, 17);
+    deliveryMap.setView(result.point, 18);
     updatePin(result.point, result.label);
 }
 async function centerMapOnDestination(label) {
@@ -382,6 +389,7 @@ function setMapLocked(locked) {
     if (!deliveryMap) return;
     const methods = ['dragging','touchZoom','scrollWheelZoom','doubleClickZoom','boxZoom','keyboard'];
     methods.forEach(name => { const handler = deliveryMap[name]; if (handler) locked ? handler.disable() : handler.enable(); });
+    if (deliveryMarker && deliveryMarker.dragging) locked ? deliveryMarker.dragging.disable() : deliveryMarker.dragging.enable();
     deliveryMap.getContainer().style.cursor = locked ? 'default' : 'crosshair';
 }
 document.getElementById('confirmDeliveryPin').addEventListener('click', event => {
