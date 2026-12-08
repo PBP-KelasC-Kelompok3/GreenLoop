@@ -7,6 +7,7 @@
 
 <!-- ================= HERO ================= -->
 <div class="page-wrap">
+{% if not is_consumer %}
 <section class="hero">
     <div class="hero-text">
         <span class="hero-badge"><i></i> Pilot Project &middot; Kota Depok</span>
@@ -26,10 +27,14 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>
                     Dashboard Mitra
                 </a>
+            {% elif user.is_authenticated and user.userprofile.role == 'courier' %}
+                <a class="btn btn-ghost" href="{% url 'courier:show_dashboard' %}">Buka Rute Kurir</a>
+            {% elif user.is_authenticated and user.userprofile.role == 'admin' %}
+                <a class="btn btn-ghost" href="{% url 'admin_dashboard' %}">Buka Dashboard Admin</a>
             {% elif user.is_authenticated %}
-                <a class="btn btn-ghost" href="{% url 'coming_soon' 'pickup' %}">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                    Jadwalkan Penjemputan
+                <a class="btn btn-ghost" href="{% url 'katalog:orders' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v17H4zM8 2v4m8-4v4M8 11h8m-8 4h8"/></svg>
+                    Pesanan Saya
                 </a>
             {% else %}
                 <a class="btn btn-ghost" href="{% url 'register' %}?role=mitra">
@@ -91,8 +96,53 @@
         </div>
     </div>
 </section>
+{% endif %}
+
+{% if is_consumer %}
+<section class="consumer-home-panel" aria-labelledby="consumer-home-title">
+    <div class="consumer-welcome"><h2>Halo, {{ user.first_name|default:"konsumen" }}! <span class="consumer-wave" aria-label="Hai">&#128075;</span></h2><p>Senang kamu kembali. Yuk, pilih produk ramah lingkungan hari ini.</p></div>
+    <section class="consumer-promo-card" aria-label="Pilihan ramah lingkungan"><div><span>Pilihan ramah lingkungan</span><h2>Kebutuhan bersih, dampak lebih baik.</h2><a href="{% url 'katalog:katalog_page' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8zM9 8a3 3 0 0 1 6 0"/></svg>Jelajahi katalog</a></div><span class="consumer-promo-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 4C11 4 5 7 5 14a6 6 0 0 0 6 6c7 0 9-8 9-16ZM4 21c2-4 5-7 10-10"/></svg></span></section>
+    <div class="consumer-summary-grid">
+        <a class="consumer-summary-card" href="{% url 'katalog:orders' %}"><span class="consumer-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg></span><span><strong>{{ running_order_count }}</strong><small>Pesanan berjalan</small></span></a>
+        <a class="consumer-summary-card" href="{% url 'katalog:orders' %}"><span class="consumer-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16l10-10 3 3-10 10-4 1zM14 8l3 3"/></svg></span><span><strong>{{ waiting_review_count }}</strong><small>Menunggu ulasan</small></span></a>
+    </div>
+    <section class="consumer-home-section" aria-labelledby="recent-orders-title">
+        <div class="consumer-section-heading"><h2 id="recent-orders-title"><span class="consumer-heading-emoji" aria-hidden="true">&#128230;</span>Pesanan terbaru</h2><a href="{% url 'katalog:orders' %}">Semua pesanan</a></div>
+        <div class="consumer-recent-orders">
+            {% for order in consumer_orders %}
+                {% with first_item=order.items.all|first %}
+                <a class="consumer-recent-order" href="{% url 'katalog:order_tracking' order.order_id %}"><span class="consumer-order-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 4v4h8V4M8 13h8M8 17h5"/></svg></span><span class="consumer-recent-order-info"><strong>#{{ order.order_id|upper }}</strong><small>{% if first_item %}{{ first_item.product_name }}{% if order.items.count > 1 %} &middot; {{ order.items.count }} produk{% endif %}{% else %}Detail pesanan{% endif %}</small><b>Rp {{ order.total_amount|floatformat:0 }}</b></span><span class="consumer-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span></a>
+                {% endwith %}
+            {% empty %}
+                <div class="consumer-home-empty">Belum ada pesanan. Yuk, temukan produk ramah lingkungan favoritmu.</div>
+            {% endfor %}
+        </div>
+    </section>
+    <section class="consumer-home-section consumer-home-reviews" aria-labelledby="consumer-reviews-title">
+        <div class="consumer-section-heading"><h2 id="consumer-reviews-title"><span class="consumer-heading-emoji consumer-heading-emoji--warm" aria-hidden="true">&#11088;</span>Cerita dari konsumen</h2><span class="consumer-reviews-label">Ulasan terbaru</span></div>
+        {% if consumer_reviews %}
+        <div class="consumer-review-list">
+            {% for review in consumer_reviews %}
+            <article class="consumer-review-card">
+                <div class="consumer-review-person">
+                    <span class="consumer-review-avatar" aria-hidden="true">{{ review.order.user.username|slice:":1"|upper|default:"K" }}</span>
+                    <span><strong>{% if review.order.user.username %}Konsumen {{ review.order.user.username|slice:":1"|upper }}***{% else %}Konsumen GreenLoop{% endif %}</strong><small>{% for item in review.order.items.all %}{% if not forloop.first %} &middot; {% endif %}{{ item.product_name }}{% endfor %}</small></span>
+                    <time datetime="{{ review.created_at|date:'Y-m-d' }}">{{ review.created_at|date:"d M Y" }}</time>
+                </div>
+                <div class="consumer-review-stars" role="img" aria-label="Rating {{ review.rating }} dari 5 bintang">{% for _ in "12345" %}{% if forloop.counter <= review.rating %}&#9733;{% else %}&#9734;{% endif %}{% endfor %}</div>
+                {% if review.comment %}<p class="consumer-review-quote">{{ review.comment }}</p>{% else %}<p class="consumer-review-quote consumer-review-quote--empty">Pembeli memberi rating untuk produk ini.</p>{% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="consumer-home-empty">Belum ada ulasan konsumen. Setelah ada pesanan yang diterima dan diulas, ceritanya akan tampil di sini.</div>
+        {% endif %}
+    </section>
+</section>
+{% endif %}
 
 <!-- Tiga peran pengguna -->
+{% if not is_consumer %}
 <section class="role-cards" aria-label="Peran pengguna GreenLoop">
     <article class="role-card">
         <header>
@@ -118,8 +168,10 @@
         <p>Belanja sabun eco-enzyme premium dan lihat dampak lingkungannya secara transparan.</p>
     </article>
 </section>
+{% endif %}
 </div>
 
+{% if not is_consumer %}
 <!-- ================= LIVE IMPACT =================
      Data berasal dari context `impact` di greenloop/views.py (masih dummy,
      kecuali partner_count). -->
@@ -224,5 +276,6 @@
         <a class="btn btn-lime" href="{% url 'register' %}">Daftar Sekarang</a>
     {% endif %}
 </section>
+{% endif %}
 
 {% endblock content %}

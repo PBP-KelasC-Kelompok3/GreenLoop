@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
 
 
-  <link rel="stylesheet" href="{% static 'css/admin.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'css/admin.css' %}?v=11-admin-greeting">
   <link rel="stylesheet" href="{% static 'css/page_transitions.css' %}">
   <link rel="stylesheet" href="{% static 'css/sidebar_shared.css' %}">
   <link rel="stylesheet" href="{% static 'css/dashboard_roles.css' %}">
@@ -23,15 +23,12 @@
 
 
   <aside class="sidebar-b2b gl-sidebar d-none d-lg-flex">
-    <a class="brand" href="{% url 'home' %}" data-transition-target="home" aria-label="Kembali ke beranda">
+    <a class="brand" href="{% url 'admin_dashboard' %}" aria-label="Verifikasi Foto GreenLoop">
       <img src="{% static 'img/Logo_Lockup.png' %}" alt="GreenLoop" onerror="this.style.display='none';">
     </a>
     <span class="role-pill">Admin</span>
     <p class="menu-label">Menu</p>
     <nav class="menu">
-      <a href="{% url 'home' %}" class="menu-item" data-transition-target="home">
-        <i class="bi bi-house"></i><span>Beranda Utama</span>
-      </a>
       <a href="{% url 'admin_dashboard' %}" class="menu-item active">
         <i class="bi bi-shield-check"></i><span>Verifikasi Foto</span>
       </a>
@@ -68,7 +65,7 @@
   <!-- OFFCANVAS SIDEBAR (Muncul saat Klik Hamburger Menu di HP/Mobile) -->
   <div class="offcanvas offcanvas-start offcanvas-admin" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
     <div class="offcanvas-header border-bottom">
-      <a href="{% url 'home' %}" data-transition-target="home" aria-label="Kembali ke beranda">
+      <a href="{% url 'admin_dashboard' %}" aria-label="Verifikasi Foto GreenLoop">
         <img src="{% static 'img/Logo_Lockup.png' %}" alt="GreenLoop" class="sidebar-logo" onerror="this.style.display='none';">
       </a>
       <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -77,9 +74,6 @@
       <span class="role-pill">Admin</span>
       <p class="menu-label">Menu</p>
       <nav class="menu">
-        <a href="{% url 'home' %}" class="menu-item" data-transition-target="home">
-          <i class="bi bi-house"></i><span>Beranda Utama</span>
-        </a>
         <a href="{% url 'admin_dashboard' %}" class="menu-item active">
           <i class="bi bi-shield-check"></i><span>Verifikasi Foto</span>
         </a>
@@ -119,6 +113,10 @@
       <button class="btn admin-mobile-menu-button d-flex d-lg-none align-items-center justify-content-center" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar" aria-label="Buka menu">
         <i class="bi bi-list fs-4"></i>
       </button>
+      <div class="admin-topbar-greeting">
+        <span class="admin-greeting-art" aria-hidden="true"><span>&#127793;</span><i>&#10024;</i></span>
+        <span class="admin-greeting-copy"><strong>Halo, Admin!</strong><small>Terima kasih menjaga GreenLoop tetap hijau.</small></span>
+      </div>
       <div class="admin-topbar-user d-flex align-items-center gap-2 ms-auto">
         <div class="admin-avatar-circle">{{ request.user.username|slice:":2"|upper|default:"AD" }}</div>
         <div class="small lh-sm d-none d-sm-block">

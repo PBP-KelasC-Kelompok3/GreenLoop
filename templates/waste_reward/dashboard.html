@@ -5,23 +5,23 @@
 {% block header_title %}Waste &amp; Reward{% endblock header_title %}
 {% block header_subtitle %}Pantau poin dari setoran terverifikasi dan tukarkan dengan voucher GreenLoop.{% endblock header_subtitle %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/waste_reward.css' %}">
+<link rel="stylesheet" href="{% static 'css/waste_reward.css' %}?v=3">
 {% endblock extra_css %}
-{% block topbar_action %}
+{% block topbar_search %}
 <form class="reward-search" method="get" role="search">
     <label class="visually-hidden" for="reward-search-input">Cari riwayat atau voucher</label>
     <img src="{% static 'img/waste_reward/icon_search.svg' %}" alt="">
     <input id="reward-search-input" type="search" name="q" value="{{ request.GET.q }}" placeholder="Cari riwayat atau voucher...">
 </form>
-{% endblock topbar_action %}
+{% endblock topbar_search %}
 
 {% block content %}
 <div class="reward-app">
     <div class="reward-content">
-        <section class="balance-rules-grid" aria-label="Saldo poin dan aturan konversi">
+        <section class="balance-rules-grid" aria-label="Saldo poin dan penukaran voucher">
             <article class="balance-card">
                 <img class="balance-decoration" src="{% static 'img/waste_reward/dot_rewards.svg' %}" alt="">
-                <span class="balance-label">Saldo Waste Points</span>
+                <span class="balance-label">Saldo tersedia</span>
                 <span id="reward-level-badge" class="level-badge">Level {{ level }}</span>
                 <div class="balance-total"><strong id="reward-balance" data-value="{{ balance_value }}">{{ balance }}</strong><span>poin</span></div>
                 {% if level == 'Platinum' %}
@@ -29,29 +29,29 @@
                 {% else %}
                     <div id="reward-level-copy" class="level-progress-copy">
                         <span>Menuju {{ next_level }}</span>
-                        <span>{{ balance }} / {{ next_threshold }}</span>
+                        <span>{{ membership_points }} / {{ next_threshold }}</span>
                     </div>
                 {% endif %}
                 <progress id="reward-level-progress" class="progress-meter" value="{{ progress }}" max="100" aria-label="Progres menuju {{ next_level }}">{{ progress }}%</progress>
                 {% if level != 'Platinum' %}<p id="reward-level-hint" class="next-level-hint">{{ points_to_next }} poin lagi menuju {{ next_level }}</p>{% else %}<p id="reward-level-hint" class="next-level-hint" hidden></p>{% endif %}
             </article>
 
-            <article class="conversion-card">
+            <article class="conversion-card" aria-labelledby="conversion-heading">
                 <div class="conversion-heading">
-                    <h2>Aturan Konversi</h2>
+                    <h2 id="conversion-heading">Aturan Konversi</h2>
                     <span class="conversion-badge">Waste-to-Points</span>
                 </div>
                 <div class="conversion-equation">
-                    <span class="equation-piece"><img src="{% static 'img/waste_reward/icon_scale.svg' %}" alt=""><strong>1 kg</strong></span>
+                    <div class="equation-piece"><i class="bi bi-recycle" aria-hidden="true"></i><strong>1 kg</strong></div>
                     <span class="equation-equals" aria-hidden="true">=</span>
-                    <span class="equation-piece points-piece"><img src="{% static 'img/waste_reward/icon_gift_outline.svg' %}" alt=""><strong>{{ points_per_kg }} poin</strong></span>
+                    <div class="equation-piece points-piece"><i class="bi bi-gift" aria-hidden="true"></i><strong>{{ points_per_kg }} poin</strong></div>
                 </div>
-                <p class="conversion-example">Contoh: 35,2 kg × 5 = 176 poin (dibulatkan ke bawah)</p>
-                <p class="conversion-note">Berlaku untuk limbah organik yang lolos verifikasi. Berat bersih dicatat kurir saat penjemputan.</p>
+                <p class="conversion-example">Setiap 1 kg limbah terverifikasi mendapat {{ points_per_kg }} poin.</p>
+                <p class="conversion-note">Berat limbah organik yang layak disetor akan ditimbang kurir. Poin masuk ke saldo setelah verifikasi.</p>
             </article>
         </section>
 
-        <section class="voucher-section" aria-labelledby="voucher-heading">
+        <section class="voucher-section" id="available-vouchers" aria-labelledby="voucher-heading">
             <div class="section-heading-row">
                 <div><h2 id="voucher-heading">Tukar Poin jadi Voucher</h2><p>Pilih voucher, lalu gunakan di checkout katalog produk.</p></div>
                 <span class="reward-section-note">Poin terpotong setelah penukaran berhasil</span>

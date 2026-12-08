@@ -23,6 +23,7 @@
     {{ form.pickup_date }}
     {{ form.pickup_time_slot }}
     {{ form.waste_type }}
+    <input type="hidden" name="waste_types" id="waste-types-json" value="">
     {{ form.armada }}
   </div>
 
@@ -296,17 +297,27 @@
   }
 
   var chips = document.getElementById('waste-chips');
+  var wasteTypesInput = document.getElementById('waste-types-json');
+  var selectedWasteTypes = new Set(wasteSelect.value ? [wasteSelect.value] : []);
   function renderChips() {
     chips.innerHTML = '';
     Array.prototype.forEach.call(wasteSelect.options, function (opt) {
       if (!opt.value) return;
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'pk-chip' + (opt.value === wasteSelect.value ? ' is-selected' : '');
+      btn.className = 'pk-chip' + (selectedWasteTypes.has(opt.value) ? ' is-selected' : '');
+      btn.setAttribute('aria-pressed', selectedWasteTypes.has(opt.value) ? 'true' : 'false');
       btn.textContent = opt.textContent;
-      btn.addEventListener('click', function () { wasteSelect.value = opt.value; renderChips(); });
+      btn.addEventListener('click', function () {
+        if (selectedWasteTypes.has(opt.value)) selectedWasteTypes.delete(opt.value);
+        else selectedWasteTypes.add(opt.value);
+        if (!selectedWasteTypes.size) selectedWasteTypes.add(opt.value);
+        wasteSelect.value = Array.from(selectedWasteTypes)[0];
+        renderChips();
+      });
       chips.appendChild(btn);
     });
+    wasteTypesInput.value = JSON.stringify(Array.from(selectedWasteTypes));
   }
 
   var range = document.getElementById('weight-range');
@@ -385,7 +396,8 @@
   });
 
   form.addEventListener('submit', function (e) {
-    if (!dateInput.value || !slotSelect.value) {
+    wasteTypesInput.value = JSON.stringify(Array.from(selectedWasteTypes));
+    if (!selectedWasteTypes.size || !dateInput.value || !slotSelect.value) {
       e.preventDefault();
       if (!dateInput.value) {
         dateError.classList.remove('d-none');

@@ -14,10 +14,11 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/mitra_dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'css/mitra_dashboard.css' %}?v=welcome-motion-contrast">
 {% endblock %}
 
 {% block content %}
+<div class="mitra-dashboard-page">
 {% if cancelled_pickup_notice %}
 <div class="alert alert-danger d-flex align-items-start gap-2 rounded-4 shadow-sm" role="status">
   <i class="bi bi-exclamation-triangle-fill mt-1"></i>
@@ -25,6 +26,19 @@
   <a href="{% url 'create_pickup' %}" class="btn btn-sm btn-danger rounded-pill flex-shrink-0">Ajukan ulang</a>
 </div>
 {% endif %}
+<section class="mitra-welcome-banner" aria-label="Sapaan untuk Mitra">
+  <div class="mitra-welcome-copy">
+    <span class="mitra-welcome-kicker">GREENLOOP MITRA <span aria-hidden="true">&#10024;</span></span>
+    <h2>Halo, {{ request.user.profile.business_name|default:request.user.username }}! <span class="mitra-wave-emoji" aria-label="Hai">&#128075;</span></h2>
+    <p>Setiap langkah kecil hari ini membawa dampak baik untuk bumi. Yuk, lanjutkan perjalanan hijaumu!</p>
+  </div>
+  <div class="mitra-welcome-art" aria-hidden="true">
+    <span class="mitra-float-emoji mitra-float-emoji--leaf">&#127793;</span>
+    <span class="mitra-float-emoji mitra-float-emoji--sparkle">&#10024;</span>
+    <span class="mitra-float-emoji mitra-float-emoji--recycle">&#9851;</span>
+    <span class="mitra-art-orbit"></span>
+  </div>
+</section>
 <!-- 4 Kartu Ringkasan Statistik -->
 <div class="row g-3 mb-4">
   <!-- Total Limbah Disetor -->
@@ -273,7 +287,7 @@
       <div class="mt-auto">
         <div class="d-flex justify-content-between align-items-center small fw-semibold text-white mb-2">
           <span>Level {{ current_tier }} {% if next_tier != 'Max Level' %}menuju {{ next_tier }}{% endif %}</span>
-          <span>{{ user_points_display }} / {{ target_points_display }}</span>
+          <span>{{ membership_points_display }} / {{ target_points_display }}</span>
         </div>
 
         <div class="progress rounded-pill level-progress-track my-2">
@@ -293,6 +307,7 @@
 
     </div>
   </div>
+</div>
 </div>
 {% endblock %}
 

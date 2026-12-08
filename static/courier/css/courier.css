@@ -257,6 +257,20 @@ button {
     border-bottom: 1px solid var(--light-green);
 }
 
+.courier-topbar-greeting { display:flex; align-items:center; gap:10px; margin-right:auto; }
+.courier-greeting-art { position:relative; display:grid; width:38px; height:38px; flex:none; place-items:center; border:1px solid #dcebd9; border-radius:13px; color:#246746; background:linear-gradient(145deg,#f2f8e9,#e2f0dc); box-shadow:0 4px 10px rgba(31,91,51,.07); font-size:19px; }
+.courier-greeting-art > span { display:block; animation:courier-van-bob 2.8s ease-in-out infinite; }
+.courier-greeting-art > i { position:absolute; top:-5px; right:-5px; color:#d9a832; font-size:12px; font-style:normal; animation:courier-sparkle 2s ease-in-out infinite; }
+.courier-greeting-copy { display:grid; gap:1px; }
+.courier-greeting-copy strong { color:#1c4b32; font-size:12px; font-weight:700; }
+.courier-greeting-copy small { color:#78877a; font-size:10px; }
+.courier-wave-emoji { display:inline-block; transform-origin:75% 75%; }
+.dash-heading:hover .courier-wave-emoji { animation:courier-wave .65s ease-in-out; }
+@keyframes courier-van-bob { 0%,100% { transform:translateY(0) rotate(-4deg); } 50% { transform:translateY(-3px) rotate(4deg); } }
+@keyframes courier-sparkle { 0%,100% { transform:scale(.8) rotate(-10deg); opacity:.65; } 50% { transform:scale(1.15) rotate(12deg); opacity:1; } }
+@keyframes courier-wave { 0%,100% { transform:rotate(0); } 25% { transform:rotate(18deg); } 55% { transform:rotate(-9deg); } 80% { transform:rotate(12deg); } }
+@media (prefers-reduced-motion:reduce) { .courier-greeting-art *, .courier-wave-emoji { animation:none !important; transition:none !important; } }
+
 /* Kotak pencarian */
 .search {
     display: flex;
@@ -2404,6 +2418,11 @@ button {
         padding: 12px 16px;
         gap: 10px;
     }
+
+    .courier-topbar-greeting { gap:7px; }
+    .courier-greeting-art { width:33px; height:33px; border-radius:11px; font-size:17px; }
+    .courier-greeting-copy small { display:none; }
+    .courier-greeting-copy strong { font-size:10px; }
 
     /* Nama disembunyikan, sisakan avatar */
     .user-text {

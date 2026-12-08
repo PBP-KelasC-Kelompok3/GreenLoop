@@ -44,6 +44,67 @@ def search_destinations(term, limit=10):
     return results
 
 
+def geocode_address(query):
+    """Resolve an Indonesian address server-side so browser CORS does not block map search."""
+    query = (query or "").strip()[:200]
+    if len(query) < 3:
+        return []
+
+    try:
+        response = requests.get(
+            "https://photon.komoot.io/api/",
+            params={
+                "q": f"{query}, Indonesia",
+                "lat": -6.3,
+                "lon": 106.8,
+                "zoom": 10,
+                "limit": 3,
+                "lang": "id",
+            },
+            headers={"User-Agent": "GreenLoop/1.0 (address search)"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        features = response.json().get("features") or []
+    except (requests.RequestException, ValueError):
+        features = []
+
+    results = []
+    for feature in features:
+        coordinates = (feature.get("geometry") or {}).get("coordinates") or []
+        if len(coordinates) < 2:
+            continue
+        properties = feature.get("properties") or {}
+        country = str(properties.get("countrycode") or properties.get("country") or "").casefold()
+        if country and country not in {"id", "indonesia"}:
+            continue
+        label = ", ".join(dict.fromkeys(
+            str(part).strip() for part in (
+                properties.get("name"), properties.get("street"),
+                properties.get("district"), properties.get("city"),
+                properties.get("state"),
+            ) if part and str(part).strip()
+        ))
+        results.append({"lat": coordinates[1], "lon": coordinates[0], "label": label or query})
+    if results:
+        return results
+
+    try:
+        response = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={"format": "jsonv2", "countrycodes": "id", "limit": 3, "q": query},
+            headers={"Accept-Language": "id", "User-Agent": "GreenLoop/1.0 (address search)"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        return [
+            {"lat": item["lat"], "lon": item["lon"], "label": item.get("display_name") or query}
+            for item in response.json()
+        ]
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        raise ServiceError("Pencarian peta sedang tidak dapat dihubungi. Coba lagi sebentar.")
+
+
 def calculate_shipping(destination_id, weight_grams):
     if not settings.RAJAONGKIR_ORIGIN_ID:
         raise ServiceError("Lokasi asal pengiriman belum dikonfigurasi.")

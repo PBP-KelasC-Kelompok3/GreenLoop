@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Avg, Count, F
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,12 +18,13 @@ from waste_reward.models import UserVoucher
 from waste_reward.services import VoucherUnavailable, apply_voucher_at_checkout
 
 from .forms import CheckoutForm, ProductForm
-from .models import CartItem, CheckoutPromotion, Order, OrderItem, Product
+from .models import CartItem, CheckoutPromotion, Order, OrderItem, OrderReview, Product
 from .services import (
     ServiceError,
     calculate_shipping as get_shipping_options,
     create_snap_token,
     fetch_transaction_status,
+    geocode_address,
     search_destinations,
     snap_redirect_url,
     snap_js_url,
@@ -235,12 +236,24 @@ def product_detail(request, product_id):
     if _is_catalog_admin(request.user):
         return redirect("katalog:admin_products")
     product = get_object_or_404(Product, pk=product_id)
+    reviews = (
+        OrderReview.objects
+        .filter(order__items__product_id=product.pk, order__user__userprofile__role="consumer")
+        .select_related("order__user")
+        .order_by("-created_at")
+        .distinct()[:20]
+    )
+    review_rows = list(reviews)
+    average_rating = round(sum(row.rating for row in review_rows) / len(review_rows), 1) if review_rows else None
     return render(request, "catalog/product_detail.html", _page_context(
         request,
         product=product,
         price=_unit_price(request.user, product),
         form=ProductForm(),
         is_admin=_is_catalog_admin(request.user),
+        reviews=review_rows,
+        average_rating=average_rating,
+        review_count=len(review_rows),
     ))
 
 
@@ -276,7 +289,7 @@ def checkout_page(request):
 def admin_orders_page(request):
     if not _is_catalog_admin(request.user):
         return HttpResponseForbidden("Halaman ini hanya untuk Admin.")
-    orders = Order.objects.select_related("user").prefetch_related("items").order_by("-created_at")
+    orders = Order.objects.select_related("user").prefetch_related("items__product").order_by("-created_at")
     for order in orders:
         if order.status == "PAID":
             order.next_admin_status = "PROCESSING"
@@ -292,7 +305,9 @@ def admin_orders_page(request):
         else:
             order.next_admin_status = ""
         order.next_admin_label = dict(Order.STATUS_CHOICES).get(order.next_admin_status, "")
-    return render(request, "catalog/admin_orders.html", _page_context(request, orders=orders))
+    return render(request, "catalog/admin_orders.html", _page_context(
+        request, orders=orders, allow_delivery_simulation=settings.DEBUG,
+    ))
 
 
 @login_required
@@ -425,6 +440,31 @@ def update_admin_order(request, order_id):
 
 
 @login_required
+@require_POST
+def submit_order_review(request, order_id):
+    if not _can_shop(request.user) or _user_is_mitra(request.user):
+        return HttpResponseForbidden("Ulasan hanya tersedia untuk akun Konsumen.")
+    order = get_object_or_404(Order, order_id=order_id, user=request.user)
+    if order.payment_status != Order.PaymentStatus.PAID or order.status not in {"DELIVERED", "PICKED_UP"}:
+        messages.error(request, "Ulasan bisa diberikan setelah pesanan diterima.")
+        return redirect("katalog:orders")
+    if hasattr(order, "review"):
+        messages.info(request, "Pesanan ini sudah memiliki ulasan.")
+        return redirect("katalog:orders")
+    try:
+        rating = int(request.POST.get("rating", ""))
+    except (TypeError, ValueError):
+        rating = 0
+    comment = request.POST.get("comment", "").strip()
+    if rating not in range(1, 6) or len(comment) > 500:
+        messages.error(request, "Pilih rating 1 sampai 5 bintang dan pastikan ulasan maksimal 500 karakter.")
+        return redirect("katalog:orders")
+    OrderReview.objects.create(order=order, rating=rating, comment=comment)
+    messages.success(request, "Terima kasih! Ulasanmu sekarang tampil di detail produk terkait.")
+    return redirect("katalog:orders")
+
+
+@login_required
 def orders_page(request):
     if not _can_shop(request.user):
         return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
@@ -445,25 +485,31 @@ def order_tracking(request, order_id):
     packed = order.status in ("PACKED", "COURIER_BOOKED", "SHIPPED", "DELIVERED", "READY_FOR_PICKUP", "PICKED_UP")
     if is_pickup:
         steps = [
-            ("Pesanan dibuat", True),
-            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID),
-            ("Pesanan dikemas", packed),
-            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP")),
-            ("Sudah diambil", order.status == "PICKED_UP"),
+            ("Pesanan dibuat", True, "bi-bag-check"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
+            ("Pesanan dikemas", packed, "bi-box-seam"),
+            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "bi-shop-window"),
+            ("Sudah diambil", order.status == "PICKED_UP", "bi-check2-all"),
         ]
     else:
         steps = [
-        ("Pesanan dibuat", True),
-        ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID),
-            ("Pesanan dikemas", packed),
-            ("Pengiriman diatur", order.status in ("COURIER_BOOKED", "SHIPPED", "DELIVERED")),
-            ("Dipindai dan dijemput ekspedisi", order.status in ("SHIPPED", "DELIVERED")),
-            ("Pesanan diterima", order.status == "DELIVERED"),
+            ("Pesanan dibuat", True, "bi-bag-check"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
+            ("Pesanan dikemas", packed, "bi-box-seam"),
+            ("Pengiriman diatur", order.status in ("COURIER_BOOKED", "SHIPPED", "DELIVERED"), "bi-truck"),
+            ("Dipindai dan dijemput ekspedisi", order.status in ("SHIPPED", "DELIVERED"), "bi-upc-scan"),
+            ("Pesanan diterima", order.status == "DELIVERED", "bi-house-check"),
         ]
+    current_index = next((index for index, (_, complete, _) in enumerate(steps) if not complete), len(steps) - 1)
+    steps = [
+        (label, complete, icon, index == current_index and order.status != "CANCELLED")
+        for index, (label, complete, icon) in enumerate(steps)
+    ]
     return render(request, "catalog/order_tracking.html", _page_context(
         request,
         order=order,
         steps=steps,
+        show_payment_celebration=(request.GET.get("celebration") == "1" and order.payment_status == Order.PaymentStatus.PAID),
     ))
 
 
@@ -472,8 +518,20 @@ def get_products(request):
     search = request.GET.get("search", "").strip()
     products = Product.objects.filter(name__icontains=search).order_by("name")
     is_user_mitra = _user_is_mitra(request.user)
+    review_stats = {
+        row['order__items__product_id']: row
+        for row in OrderReview.objects.filter(
+            order__payment_status=Order.PaymentStatus.PAID,
+            order__status__in=['DELIVERED', 'PICKED_UP'],
+            order__user__userprofile__role='consumer',
+            order__items__product__in=products,
+        ).values('order__items__product_id').annotate(
+            average_rating=Avg('rating'), review_count=Count('pk', distinct=True),
+        )
+    }
     data = []
     for product in products:
+        stats = review_stats.get(product.pk, {})
         item = {
             "id": product.pk,
             "name": product.name,
@@ -483,6 +541,8 @@ def get_products(request):
             "price": _unit_price(request.user, product),
             "stock": product.stock,
             "weight_grams": product.weight_grams,
+            "average_rating": round(stats['average_rating'], 1) if stats.get('average_rating') is not None else None,
+            "review_count": stats.get('review_count', 0),
             "detail_url": reverse("katalog:product_detail", args=[product.pk]),
         }
         if _is_catalog_admin(request.user):
@@ -634,6 +694,21 @@ def search_destinations_api(request):
 
 
 @login_required
+@require_GET
+def geocode_address_api(request):
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Pencarian peta hanya tersedia saat checkout.")
+    query = request.GET.get("q", "").strip()
+    if len(query) < 3:
+        return JsonResponse({"results": []})
+    try:
+        results = geocode_address(query)
+    except ServiceError as error:
+        return JsonResponse({"error": str(error)}, status=502)
+    return JsonResponse({"results": results})
+
+
+@login_required
 @require_POST
 def calculate_shipping_api(request):
     if not _can_shop(request.user):
@@ -683,6 +758,8 @@ def create_order(request):
     else:
         if not all((data.get("destination_id"), data.get("destination_label"), data.get("shipping_address", "").strip(), data.get("courier_code"), data.get("courier_service"))):
             return JsonResponse({"error": "Lengkapi alamat dan pilih layanan ekspedisi."}, status=400)
+        if data.get("delivery_latitude") is None or data.get("delivery_longitude") is None:
+            return JsonResponse({"error": "Pilih dan simpan titik koordinat alamat pengiriman pada peta."}, status=400)
         destination_label = data.get("destination_label", "").strip()
         if _user_is_mitra(request.user) and data.get("courier_code", "").casefold() not in {"jne", "jnt"}:
             return JsonResponse({"error": "Pengiriman produk Mitra hanya mendukung JNE atau J&T."}, status=400)
@@ -804,6 +881,7 @@ def create_order(request):
     request.session["catalog_cart"] = {}
     return JsonResponse({
         "order_url": reverse("katalog:order_tracking", args=[order.order_id]),
+        "refresh_payment_url": reverse("katalog:refresh_order_payment", args=[order.order_id]),
         "snap_token": order.snap_token,
         "snap_url": snap_redirect_url(order.snap_token),
         "total_amount": order.total_amount,

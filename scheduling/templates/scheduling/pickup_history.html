@@ -14,10 +14,20 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pickup_history.css' %}">
+<link rel="stylesheet" href="{% static 'css/pickup_history.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
+<div class="mitra-history-page">
+<nav class="history-status-tabs" aria-label="Filter status penjemputan">
+  <button type="button" data-history-status="ALL" class="history-status-tab{% if current_status == 'ALL' %} is-active{% endif %}">Semua <span>{{ total_count }}</span></button>
+  <button type="button" data-history-status="PENDING" class="history-status-tab{% if current_status == 'PENDING' %} is-active{% endif %}">Menunggu Verifikasi <span>{{ pending_count }}</span></button>
+  <button type="button" data-history-status="APPROVED" class="history-status-tab{% if current_status == 'APPROVED' %} is-active{% endif %}">Disetujui <span>{{ approved_count }}</span></button>
+  <button type="button" data-history-status="IN_PROGRESS" class="history-status-tab{% if current_status == 'IN_PROGRESS' %} is-active{% endif %}">Dalam Perjalanan <span>{{ in_progress_count }}</span></button>
+  <button type="button" data-history-status="COMPLETED" class="history-status-tab{% if current_status == 'COMPLETED' %} is-active{% endif %}">Selesai <span>{{ completed_count }}</span></button>
+  <button type="button" data-history-status="REJECTED" class="history-status-tab{% if current_status == 'REJECTED' %} is-active{% endif %}">Ditolak <span>{{ rejected_count }}</span></button>
+  <button type="button" data-history-status="CANCELLED" class="history-status-tab{% if current_status == 'CANCELLED' %} is-active{% endif %}">Dibatalkan <span>{{ cancelled_count }}</span></button>
+</nav>
 <form id="history-filter" class="row g-2 align-items-end mb-4" method="get"
       hx-get="{% url 'pickup_history' %}" hx-target="#history-results" hx-swap="innerHTML"
       hx-trigger="input changed delay:350ms, change, submit, pickupDeleted" hx-push-url="true">
@@ -26,7 +36,7 @@
     <input id="history-query" class="form-control" type="search" name="q" value="{{ query }}"
            placeholder="ID, jenis limbah, armada, atau catatan" autocomplete="off">
   </div>
-  <div class="col-md-3">
+  <div class="col-md-3 history-status-select-wrap">
     <label class="form-label small fw-semibold" for="history-status">Filter status</label>
     <select id="history-status" class="form-select" name="status">
       <option value="ALL" {% if current_status == 'ALL' %}selected{% endif %}>Semua ({{ total_count }})</option>
@@ -65,4 +75,15 @@
   </div>
 </div>
 {% endfor %}
+</div>
+<script>
+document.querySelectorAll('[data-history-status]').forEach((tab) => tab.addEventListener('click', () => {
+  const select = document.getElementById('history-status');
+  document.querySelectorAll('[data-history-status]').forEach((item) => {
+    item.classList.toggle('is-active', item === tab);
+  });
+  select.value = tab.dataset.historyStatus;
+  select.form.requestSubmit();
+}));
+</script>
 {% endblock %}
