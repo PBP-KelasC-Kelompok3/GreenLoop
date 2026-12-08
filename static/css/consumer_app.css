@@ -48,7 +48,7 @@ body:has(.consumer-layout) { min-width: 320px; background: #f4f8f3; }
 .consumer-bottom-nav { display: none; }
 
 /* Consumer home, laid out from the mobile app's home screen. */
-.consumer-home-panel { max-width: 980px; margin: 0 auto; padding: 0; }
+.consumer-home-panel { max-width: 1280px; margin: 0; padding: 30px 40px 24px; }
 .consumer-home-title-row,.consumer-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .consumer-home-title-row { margin-bottom: 18px; }
 .consumer-home-kicker { margin: 0 0 3px; color: var(--consumer-green); font-size: 10px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }

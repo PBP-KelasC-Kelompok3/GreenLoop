@@ -1,7 +1,7 @@
 {% extends 'catalog/base_catalog.html' %}
 {% load static %}
 {% block title %}Checkout | GreenLoop{% endblock title %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>{% endblock extra_head %}
+{% block extra_head %}{{ block.super }}<meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>{% endblock extra_head %}
 {% block content %}
 <div class="commerce-page checkout-page page-wrap">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{% if is_mitra %}{% url 'mitra_dashboard' %}{% else %}{% url 'home' %}{% endif %}">{% if is_mitra %}Dashboard Mitra{% else %}Beranda{% endif %}</a><span>›</span><a href="{% url 'katalog:cart' %}">Keranjang</a><span>›</span><span aria-current="page">Checkout</span></nav>
@@ -420,7 +420,11 @@ document.getElementById('pinSearchButton').addEventListener('click', async () =>
 document.getElementById('pinSearch').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); document.getElementById('pinSearchButton').click(); } });
 if (window.L) {
     deliveryMap = L.map('deliveryMap').setView([-2.5, 118], 5);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(deliveryMap);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        referrerPolicy: 'strict-origin-when-cross-origin',
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(deliveryMap);
     deliveryMap.on('click', event => updatePin(event.latlng));
 }
 </script>

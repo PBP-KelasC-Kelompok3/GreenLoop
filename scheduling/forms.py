@@ -1,7 +1,11 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from .models import MitraProfile, PickupSchedule
-from .schedule_rules import PICKUP_TIME_SLOTS, validate_pickup_window
+from .schedule_rules import (
+    MOTOR_BOX_MAX_WEIGHT_KG,
+    PICKUP_TIME_SLOTS,
+    validate_pickup_window,
+)
 
 
 class MitraProfileForm(forms.ModelForm):
@@ -58,14 +62,6 @@ class PickupScheduleForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['waste_photo'].required = self.instance.pk is None
  
-    def clean_estimate_weigth(self):
-        weight = self.cleaned_data.get('estimate_weight')
-        armada = self.cleaned.data.get('armada')
-
-        if weight is not None and weight > 30 and armada == 'MotorBox' :
-            raise forms.ValidationError('Berat Maksimal untuk Motor Box adalah 30')
-        return weight
-
     def clean_waste_photo(self):
         photo = self.cleaned_data.get('waste_photo')
         if photo and photo.size > 5 * 1024 * 1024:
@@ -81,8 +77,15 @@ class PickupScheduleForm(forms.ModelForm):
                 'estimated_weight',
                 'Minimal estimasi berat penjemputan adalah 5 kg.',
             )
-        if weight is not None and armada == 'Motor Box' and weight > 20:
-            self.add_error('armada', 'Motor Box maksimal 20 kg.')
+        if (
+            weight is not None
+            and armada == 'Motor Box'
+            and weight > MOTOR_BOX_MAX_WEIGHT_KG
+        ):
+            self.add_error(
+                'armada',
+                f'Motor Box maksimal {MOTOR_BOX_MAX_WEIGHT_KG} kg.',
+            )
         pickup_date = cleaned_data.get('pickup_date')
         time_slot = cleaned_data.get('pickup_time_slot')
         if pickup_date and time_slot:

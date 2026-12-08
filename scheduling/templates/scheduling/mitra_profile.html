@@ -255,7 +255,7 @@
     <details data-faq-category="pickup"><summary>Apakah foto limbah wajib diunggah?</summary><p>Ya. Foto limbah wajib disertakan untuk pemeriksaan admin. Format yang diterima JPG atau PNG dengan ukuran maksimal 5 MB.</p></details>
     <details data-faq-category="pickup"><summary>Berapa berat untuk satu pengajuan?</summary><p>Satu pengajuan menerima estimasi berat 5&ndash;120 kg. Jika limbah kurang dari 5 kg, gabungkan dengan limbah berikutnya. Jika lebih dari 120 kg, ajukan dalam beberapa jadwal penjemputan.</p></details>
     <details data-faq-category="pickup"><summary>Kapan jadwal penjemputan bisa dipilih?</summary><p>Pilih slot 08.00&ndash;10.00, 10.00&ndash;12.00, 13.00&ndash;15.00, atau 15.00&ndash;17.00 WIB. Penjemputan tidak dijadwalkan pada hari Minggu dan jadwal perlu diajukan minimal satu jam sebelum slot dimulai.</p></details>
-    <details data-faq-category="pickup"><summary>Armada apa yang sebaiknya saya pilih?</summary><p>Motor Box direkomendasikan untuk estimasi sampai 20 kg, sedangkan Pickup Bak untuk berat di atas 20 kg sampai 120 kg. Sesuaikan pilihan dengan berat limbah.</p></details>
+    <details data-faq-category="pickup"><summary>Armada apa yang bisa dipilih?</summary><p>Motor Box hanya bisa dipilih untuk estimasi sampai 20 kg. Untuk berat di atas 20 kg sampai 120 kg, sistem memilih Pickup Bak.</p></details>
     <details data-faq-category="status"><summary>Apa arti status &ldquo;Menunggu Verifikasi&rdquo;?</summary><p>Pengajuan sudah tercatat dan menunggu pemeriksaan admin. Kurir ditugaskan setelah foto pengajuan diperiksa dan disetujui.</p></details>
     <details data-faq-category="status"><summary>Di mana saya bisa melihat riwayat penjemputan?</summary><p>Buka menu Riwayat Penjemputan untuk melihat ID pengajuan, jadwal, berat aktual, status verifikasi, poin, dan alasan pembatalan atau penolakan bila tersedia.</p></details>
   </div>
@@ -336,7 +336,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const map = L.map('map', { maxBounds: bounds, maxBoundsViscosity: 1.0, minZoom: 10 })
     .setView(hasSaved ? [data.lat, data.lng] : DEFAULT, hasSaved ? 16 : 11);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '© OpenStreetMap'
+    maxZoom: 19,
+    referrerPolicy: 'strict-origin-when-cross-origin',
+    attribution: '© OpenStreetMap contributors'
   }).addTo(map);
   L.polygon(data.boundary, {
     color: '#198754', weight: 2, fillColor: '#198754', fillOpacity: 0.04,

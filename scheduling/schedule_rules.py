@@ -12,6 +12,7 @@ PICKUP_TIME_SLOTS = (
     ("15:00 - 17:00 WIB", "15:00 - 17:00 WIB"),
 )
 BOOKING_LEAD_TIME = timedelta(hours=1)
+MOTOR_BOX_MAX_WEIGHT_KG = 20
 
 
 def validate_pickup_window(pickup_date, time_slot, *, now=None):

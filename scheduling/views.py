@@ -20,7 +20,11 @@ from waste_reward.models import RewardTransaction
 from waste_reward.points import POINTS_PER_KILOGRAM, membership_progress, membership_tier
 from greenloop.impact import estimate_co2e_avoided
 from accounts.permissions import can_manage_greenloop
-from .schedule_rules import PICKUP_TIME_SLOTS, validate_pickup_window
+from .schedule_rules import (
+    MOTOR_BOX_MAX_WEIGHT_KG,
+    PICKUP_TIME_SLOTS,
+    validate_pickup_window,
+)
 from functools import wraps
 from django.core import serializers
 from django.http import HttpResponse
@@ -201,7 +205,9 @@ def create_pickup(request):
             pickup.status = 'PENDING'
             pickup.save()
             if request.headers.get('HX-Request') == 'true':
-                return _ajax_feedback(request, f'Pengajuan PK-{pickup.pk:04d} berhasil dibuat.')
+                response = _ajax_feedback(request, f'Pengajuan PK-{pickup.pk:04d} berhasil dibuat.')
+                response['HX-Redirect'] = redirect('mitra_dashboard').url
+                return response
             messages.success(request, "Pengajuan penjemputan berhasil dikirim!")
             return redirect('mitra_dashboard')
         if request.headers.get('HX-Request') == 'true':
@@ -219,6 +225,7 @@ def create_pickup(request):
     context = {
         'form': form,
         'pickup_slots': PICKUP_TIME_SLOTS,
+        'motor_box_max_weight': MOTOR_BOX_MAX_WEIGHT_KG,
         'schedule_today': timezone.localdate().isoformat(),
         'schedule_now_minutes': local_now.hour * 60 + local_now.minute,
     }

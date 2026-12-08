@@ -7,7 +7,7 @@
 {% block header_subtitle %}Smart Pick-Up Scheduler · pilih jadwal, isi estimasi volume, dan unggah foto limbah.{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/create_pickup.css' %}">
+<link rel="stylesheet" href="{% static 'css/create_pickup.css' %}?v=20261209-armada-limit">
 {% endblock %}
 
 {% block content %}
@@ -104,17 +104,17 @@
       <div class="pk-hint" id="armada-hint">Estimasi penjemputan minimal 5 kg dan maksimal 120 kg.</div>
 
       <div class="pk-armada" id="armada-list">
-        <button type="button" class="pk-armada-card" data-value="Motor Box">
+        <button type="button" class="pk-armada-card" data-value="Motor Box" data-max-weight="{{ motor_box_max_weight }}">
           <span class="pk-reco d-none">Disarankan</span>
           <span class="pk-armada-icon"><i class="bi bi-box-seam"></i></span>
           <strong>Motor Box</strong>
-          <small>maks. 20 kg untuk penugasan</small>
+          <small>maks. {{ motor_box_max_weight }} kg untuk penugasan</small>
         </button>
         <button type="button" class="pk-armada-card" data-value="Pickup Bak">
           <span class="pk-reco d-none">Disarankan</span>
           <span class="pk-armada-icon"><i class="bi bi-truck"></i></span>
           <strong>Pickup Bak</strong>
-          <small>20,1-120 kg untuk penugasan</small>
+          <small>&gt; {{ motor_box_max_weight }} kg sampai 120 kg</small>
         </button>
       </div>
       {% if form.armada.errors %}
@@ -332,6 +332,17 @@
   function recommend() {
     var w = parseFloat(weightIn.value);
     armadaCards.forEach(function (c) { c.querySelector('.pk-reco').classList.add('d-none'); });
+    var motorCard = Array.from(armadaCards).find(function (c) { return c.dataset.value === 'Motor Box'; });
+    var motorMaxWeight = motorCard ? parseFloat(motorCard.dataset.maxWeight) : 20;
+    var motorUnavailable = Number.isFinite(w) && w > motorMaxWeight;
+    if (motorCard) {
+      motorCard.disabled = motorUnavailable;
+      motorCard.setAttribute('aria-disabled', motorUnavailable ? 'true' : 'false');
+    }
+    if (motorUnavailable && armadaSel.value === 'Motor Box') {
+      armadaSel.value = 'Pickup Bak';
+      renderArmada();
+    }
     if (!w || w < 5) { hint.textContent = 'Minimal estimasi berat penjemputan 5 kg.'; return; }
     if (w > 120) {
       hint.textContent = 'Maksimal berat satu pengajuan adalah 120 kg. Pisahkan menjadi beberapa penjemputan.';
@@ -344,7 +355,11 @@
     hint.textContent = 'Untuk ' + w + ' kg, armada yang disarankan: ' + val + '.';
   }
   armadaCards.forEach(function (c) {
-    c.addEventListener('click', function () { armadaSel.value = c.dataset.value; renderArmada(); });
+    c.addEventListener('click', function () {
+      if (c.disabled) return;
+      armadaSel.value = c.dataset.value;
+      renderArmada();
+    });
   });
   weightIn.addEventListener('input', function () {
     range.value = Math.max(+range.min, Math.min(parseFloat(weightIn.value) || +range.min, +range.max));
@@ -405,6 +420,15 @@
       } else {
         slotList.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+      return;
+    }
+
+    // Stop repeated clicks while HTMX is sending the request. A successful
+    // response redirects to the dashboard, so this form cannot be submitted again.
+    var submitButton = form.querySelector('button[type="submit"]');
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.setAttribute('aria-busy', 'true');
     }
   });
 
