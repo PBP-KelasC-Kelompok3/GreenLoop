@@ -5,21 +5,24 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import (
+    api_view, authentication_classes, permission_classes, throttle_classes,
+)
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.local_cors import LocalSessionAuthentication
-from accounts.permissions import IsGreenLoopAdmin, IsMitraUser, can_manage_greenloop
+from accounts.permissions import IsGreenLoopAdmin, IsMitraUser
 from .api_serializers import (
     AdminRewardVoucherSerializer, RewardTransactionSerializer,
     RewardVoucherSerializer, UserVoucherSerializer,
 )
 from .models import RewardTransaction, RewardVoucher, UserVoucher
 from .points import POINTS_PER_KILOGRAM, membership_progress
+from .throttles import RedeemRateThrottle, VoucherCheckRateThrottle
 from .services import (
-    WHOLESALE_MIN_ITEMS, InsufficientPoints, VoucherUnavailable, get_balance,
-    get_lifetime_points,
+    WHOLESALE_MIN_ITEMS, InsufficientPoints, VoucherUnavailable,
+    get_point_totals,
     preview_voucher_at_checkout, redeem_voucher,
 )
 
@@ -51,8 +54,7 @@ def _transaction_page(user, page_number=1, kind=''):
 @authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsMitraUser])
 def reward_dashboard(request):
-    balance = get_balance(request.user)
-    lifetime_points = get_lifetime_points(request.user)
+    balance, lifetime_points = get_point_totals(request.user)
     membership = membership_progress(lifetime_points)
     vouchers = RewardVoucher.objects.filter(
         is_active=True,
@@ -106,6 +108,7 @@ def reward_transactions(request):
 @api_view(['POST'])
 @authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsMitraUser])
+@throttle_classes([RedeemRateThrottle])
 def redeem_reward_voucher(request, voucher_id):
     # Voucher dicari (dan dikunci) sekali saja di dalam redeem_voucher.
     try:
@@ -125,7 +128,7 @@ def redeem_reward_voucher(request, voucher_id):
     transaction = owned.redemption_transaction
     balance = transaction.balance_after
     # Level dari total poin kumulatif, jadi penukaran tidak menurunkan level.
-    lifetime_points = get_lifetime_points(request.user)
+    lifetime_points = owned.lifetime_points
     membership = membership_progress(lifetime_points)
     return Response({
         'detail': 'Voucher berhasil ditukar.',
@@ -141,6 +144,7 @@ def redeem_reward_voucher(request, voucher_id):
 @api_view(['GET'])
 @authentication_classes([LocalSessionAuthentication])
 @permission_classes([IsAuthenticated, IsMitraUser])
+@throttle_classes([VoucherCheckRateThrottle])
 def check_voucher_code(request):
     """Cek kode voucher milik Mitra sebelum dipakai di checkout (tidak memakainya)."""
     code = request.GET.get('code', '').strip().upper()

@@ -20,8 +20,7 @@ from .models import RewardTransaction, RewardVoucher, UserVoucher
 from .services import (
     InsufficientPoints,
     VoucherUnavailable,
-    get_balance,
-    get_lifetime_points,
+    get_point_totals,
     redeem_voucher,
 )
 
@@ -158,8 +157,7 @@ def archive_voucher(request, voucher_id):
 
 @mitra_required
 def dashboard(request):
-    balance = get_balance(request.user)
-    lifetime_points = get_lifetime_points(request.user)
+    balance, lifetime_points = get_point_totals(request.user)
     query = request.GET.get('q', '').strip()[:100]
 
     membership = membership_progress(lifetime_points)
@@ -264,8 +262,9 @@ def redeem(request, voucher_id):
         messages.error(request, str(exc))
     else:
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-            balance = get_balance(request.user)
-            membership_points = get_lifetime_points(request.user)
+            # Saldo dan total poin sudah dihitung di redeem_voucher; tanpa query ulang.
+            balance = owned.redemption_transaction.balance_after
+            membership_points = owned.lifetime_points
             membership = membership_progress(membership_points)
             return JsonResponse({
                 'status': 'redeemed',
