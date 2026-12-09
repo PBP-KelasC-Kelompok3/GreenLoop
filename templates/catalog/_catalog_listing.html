@@ -18,6 +18,9 @@
                 <option value="price-asc">Harga terendah</option>
                 <option value="price-desc">Harga tertinggi</option>
                 <option value="stock-desc">Stok tersedia</option>
+                <option value="sold-desc">Paling banyak terjual</option>
+                <option value="rating-count-desc">Ulasan terbanyak</option>
+                <option value="favorite-count-desc">Paling banyak difavoritkan</option>
             </select>
             {% if is_admin and not is_preview %}<button class="btn btn-outline" type="button" onclick="openProductModal()">+ Tambah Produk</button>{% endif %}
         </div>
@@ -63,6 +66,7 @@
     const cartCountElement = document.querySelector('#catalog-cart-count, .mitra-cart-count');
     let catalogProducts = [];
     let selectedCatalogCategories = new Set();
+    let showFavoritesOnly = false;
     let catalogMinPrice = 0;
     let catalogMaxPrice = Infinity;
     let absoluteMinPrice = 0;
@@ -100,15 +104,21 @@
         const categories = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'id'));
         const tabs = document.getElementById('catalogCategoryFilters');
         const options = document.getElementById('catalogCategoryOptions');
-        const activeOnly = selectedCatalogCategories.size === 1 ? [...selectedCatalogCategories][0] : '*';
-        const tabItems = [{key: '*', label: 'Semua'}, ...categories.map(label => ({key: label, label}))];
+        const activeOnly = showFavoritesOnly ? '__favorites__' : selectedCatalogCategories.size === 1 ? [...selectedCatalogCategories][0] : '*';
+        const tabItems = [
+            {key: '*', label: 'Semua'},
+            ...(canShop ? [{key: '__favorites__', label: 'Favorit'}] : []),
+            ...categories.map(label => ({key: label, label}))
+        ];
         tabs.innerHTML = tabItems.map(option => `<button type="button" class="catalog-category-chip ${activeOnly === option.key ? 'is-active' : ''}" data-category="${escapeHtml(option.key)}" aria-pressed="${activeOnly === option.key}">${escapeHtml(option.label)}</button>`).join('');
         options.innerHTML = categories.map(category => `<label class="catalog-category-option"><input type="checkbox" value="${escapeHtml(category)}" ${selectedCatalogCategories.has(category) ? 'checked' : ''}><span>${escapeHtml(category)}</span><small>${counts.get(category)}</small></label>`).join('');
         tabs.querySelectorAll('.catalog-category-chip').forEach(button => button.addEventListener('click', () => {
-            selectedCatalogCategories = button.dataset.category === '*' ? new Set() : new Set([button.dataset.category]);
+            showFavoritesOnly = button.dataset.category === '__favorites__';
+            selectedCatalogCategories = button.dataset.category === '*' || showFavoritesOnly ? new Set() : new Set([button.dataset.category]);
             renderCategoryFilters(); renderProducts();
         }));
         options.querySelectorAll('input[type="checkbox"]').forEach(input => input.addEventListener('change', () => {
+            showFavoritesOnly = false;
             if (input.checked) selectedCatalogCategories.add(input.value); else selectedCatalogCategories.delete(input.value);
             renderCategoryFilters(); renderProducts();
         }));
@@ -122,11 +132,14 @@
             const matchesCategory = selectedCatalogCategories.size === 0 || selectedCatalogCategories.has(category);
             const searchable = `${product.name || ''} ${product.description || ''} ${category}`.toLocaleLowerCase('id');
             const price = Number(product.price || 0);
-            return matchesCategory && searchable.includes(query) && price >= catalogMinPrice && price <= catalogMaxPrice;
+            return (!showFavoritesOnly || product.is_favorited) && matchesCategory && searchable.includes(query) && price >= catalogMinPrice && price <= catalogMaxPrice;
         });
         if (sort === 'price-asc') products.sort((a, b) => Number(a.price) - Number(b.price));
         else if (sort === 'price-desc') products.sort((a, b) => Number(b.price) - Number(a.price));
         else if (sort === 'stock-desc') products.sort((a, b) => Number(b.stock) - Number(a.stock));
+        else if (sort === 'sold-desc') products.sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
+        else if (sort === 'rating-count-desc') products.sort((a, b) => Number(b.rating_count || 0) - Number(a.rating_count || 0));
+        else if (sort === 'favorite-count-desc') products.sort((a, b) => Number(b.favorite_count || 0) - Number(a.favorite_count || 0));
         else products.sort((a, b) => String(a.name).localeCompare(String(b.name), 'id'));
         document.getElementById('catalogResultsCount').textContent = `${products.length} produk`;
         if (products.length === 0) {
@@ -220,6 +233,6 @@
     }
     document.getElementById('catalogMinPrice').addEventListener('input', event => { catalogMinPrice = Math.min(Number(event.target.value), catalogMaxPrice); event.target.value = catalogMinPrice; updatePriceLabels(); renderProducts(); });
     document.getElementById('catalogMaxPrice').addEventListener('input', event => { catalogMaxPrice = Math.max(Number(event.target.value), catalogMinPrice); event.target.value = catalogMaxPrice; updatePriceLabels(); renderProducts(); });
-    document.getElementById('resetCatalogFilters').addEventListener('click', () => { selectedCatalogCategories.clear(); catalogMinPrice = absoluteMinPrice; catalogMaxPrice = absoluteMaxPrice; document.getElementById('catalogMinPrice').value = absoluteMinPrice; document.getElementById('catalogMaxPrice').value = absoluteMaxPrice; document.getElementById('searchInput').value = ''; document.getElementById('catalogSort').value = 'default'; updatePriceLabels(); renderCategoryFilters(); renderProducts(); });
+    document.getElementById('resetCatalogFilters').addEventListener('click', () => { showFavoritesOnly = false; selectedCatalogCategories.clear(); catalogMinPrice = absoluteMinPrice; catalogMaxPrice = absoluteMaxPrice; document.getElementById('catalogMinPrice').value = absoluteMinPrice; document.getElementById('catalogMaxPrice').value = absoluteMaxPrice; document.getElementById('searchInput').value = ''; document.getElementById('catalogSort').value = 'default'; updatePriceLabels(); renderCategoryFilters(); renderProducts(); });
     document.addEventListener('DOMContentLoaded', loadProducts);
 </script>
