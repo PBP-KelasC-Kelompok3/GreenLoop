@@ -17,6 +17,14 @@ class Product(models.Model):
         return self.name
 
 
+class ProductFavorite(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='product_favorites')
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='favorites')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('user', 'product'), name='unique_product_favorite')]
+        ordering = ('-created_at',)
 class CartItem(models.Model):
     """A user's persistent shopping cart line, shared by the web and mobile APIs."""
 

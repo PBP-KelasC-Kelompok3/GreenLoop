@@ -190,6 +190,11 @@ html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 .nav-auth .btn { padding: 9px 22px; }
 .nav-auth form { margin: 0; }
 .nav-auth button { font: inherit; cursor: pointer; }
+.site-cart-link { position: relative; display: inline-flex; width: 42px; height: 42px; flex: none; align-items: center; justify-content: center; color: var(--forest); text-decoration: none; }
+.site-cart-link svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.site-cart-link .catalog-cart-count { position: absolute; top: 0; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; color: #fff; background: #dc4747; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.site-cart-link .catalog-cart-count.is-empty { display: none; }
+.mitra-cart-count.is-empty { display: none; }
 .nav-user { font-size: 13px; color: var(--green); }
 
 .nav-toggle { display: none; }

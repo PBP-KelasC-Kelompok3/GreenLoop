@@ -25,6 +25,7 @@ urlpatterns = [
     path('admin/pesanan/<str:order_id>/update/', views.update_admin_order, name='update_admin_order'),
     path('pesanan/<str:order_id>/', views.order_tracking, name='order_tracking'),
     path('api/products/', drf_legacy_view(views.get_products, ['GET']), name='get_products'),
+    path('api/products/<int:product_id>/favorite/', drf_legacy_view(views.toggle_product_favorite, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='toggle_product_favorite'),
     path('api/products/add/', drf_legacy_view(views.add_product, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='add_product'),
     path('api/products/edit/<int:id>/', drf_legacy_view(views.edit_product, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='edit_product'),
     path('api/products/delete/<int:id>/', drf_legacy_view(views.delete_product_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='delete_product_api'),

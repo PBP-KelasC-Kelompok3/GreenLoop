@@ -177,6 +177,13 @@
 
             <div class="nav-auth">
 
+                {% if not user.is_authenticated or user.userprofile.role == 'consumer' or user.userprofile.role == 'mitra' %}
+                    <a class="site-cart-link" href="{% url 'katalog:cart' %}" aria-label="Buka daftar checkout" title="Daftar checkout">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+                        <span id="catalog-cart-count" class="catalog-cart-count{% if not cart_count %} is-empty{% endif %}">{{ cart_count|default:0 }}</span>
+                    </a>
+                {% endif %}
+
                 {% if user.is_authenticated %}
 
                     <a href="{% url 'profile' %}">
