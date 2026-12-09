@@ -12,6 +12,27 @@ from .models import RewardTransaction, RewardVoucher, UserVoucher
 from .points import POINTS_PER_KILOGRAM, points_for_weight
 
 
+# Harus sama dengan aturan pesanan grosir di catalog (cart["count"] >= 24).
+WHOLESALE_MIN_ITEMS = 24
+
+
+def format_rupiah(amount):
+    """Rp dengan titik ribuan ala Indonesia: format_rupiah(50000) -> "Rp50.000"."""
+    return 'Rp' + f'{int(amount):,}'.replace(',', '.')
+
+
+def pickup_description(weight_kg, pickup_reference):
+    """Teks riwayat poin untuk Mitra, tanpa referensi internal database."""
+    kg = f'{weight_kg:.1f}'
+    if kg.endswith('.0'):
+        kg = kg[:-2]
+    text = f'Setoran limbah terverifikasi · {kg.replace(".", ",")} kg'
+    match = re.fullmatch(r'scheduling\.pickupschedule:(\d+)', str(pickup_reference))
+    if match:
+        text += f' · Pikap #{match.group(1)}'
+    return text
+
+
 class InsufficientPoints(Exception):
     """Raised when a member does not have enough points for a voucher."""
 
@@ -83,7 +104,7 @@ def award_verified_pickup(user, kilograms, pickup_reference):
         points_delta=points,
         balance_after=balance,
         weight_kg=weight,
-        description=f'Setoran terverifikasi · {pickup_reference}',
+        description=pickup_description(weight, pickup_reference),
         source_reference=pickup_reference,
     )
 
@@ -201,9 +222,19 @@ def voucher_value_error(kind, value_label):
     return None
 
 
+def _require_minimum_subtotal(voucher, subtotal):
+    if subtotal < voucher.minimum_subtotal:
+        raise VoucherUnavailable(
+            f'Minimal belanja {format_rupiah(voucher.minimum_subtotal)} '
+            'untuk memakai voucher ini.'
+        )
+
+
 def _voucher_discounts(voucher, subtotal, shipping_cost, wholesale_order):
     if voucher.target == RewardVoucher.Target.CONSUMER:
         raise VoucherUnavailable('Voucher ini khusus untuk Konsumen.')
+    # Minimal belanja berlaku sama untuk Mitra dan Konsumen (voucher "Semua").
+    _require_minimum_subtotal(voucher, subtotal)
     goods_discount = Decimal('0')
     shipping_discount = Decimal('0')
 
@@ -213,7 +244,10 @@ def _voucher_discounts(voucher, subtotal, shipping_cost, wholesale_order):
         shipping_discount = min(shipping_cost, _label_amount(voucher.value_label))
     elif voucher.kind == RewardVoucher.Kind.WHOLESALE:
         if not wholesale_order:
-            raise VoucherUnavailable('Voucher ini hanya berlaku untuk pesanan grosir B2B.')
+            raise VoucherUnavailable(
+                'Voucher ini hanya berlaku untuk pesanan grosir B2B '
+                f'(minimal {WHOLESALE_MIN_ITEMS} produk).'
+            )
         goods_discount = _percent_of(subtotal, _percentage(voucher.value_label))
     else:
         raise VoucherUnavailable('Jenis voucher ini belum dapat digunakan saat checkout.')
@@ -235,10 +269,7 @@ def _consumer_campaign_quote(voucher, subtotal, shipping_cost):
         raise VoucherUnavailable('Voucher ini tidak berlaku untuk Konsumen.')
     if voucher.kind != RewardVoucher.Kind.DISCOUNT:
         raise VoucherUnavailable('Jenis voucher ini belum dapat digunakan Konsumen.')
-    if subtotal < voucher.minimum_subtotal:
-        raise VoucherUnavailable(
-            f'Minimal belanja Rp{voucher.minimum_subtotal:,} untuk memakai voucher ini.'
-        )
+    _require_minimum_subtotal(voucher, subtotal)
     goods_discount = _goods_discount(voucher.value_label, subtotal)
     return {
         'voucher': voucher,

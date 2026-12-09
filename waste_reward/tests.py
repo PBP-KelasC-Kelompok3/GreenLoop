@@ -23,7 +23,9 @@ from .services import (
     VoucherUnavailable,
     apply_voucher_at_checkout,
     award_verified_pickup,
+    format_rupiah,
     get_balance,
+    pickup_description,
     preview_voucher_at_checkout,
     redeem_voucher,
     voucher_value_error,
@@ -1292,3 +1294,61 @@ class VoucherValueRuleTests(WasteRewardTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('value_label', response.json())
         self.assertFalse(RewardVoucher.objects.filter(code='ongkir-persen').exists())
+
+    def test_minimum_subtotal_applies_to_mitra_too(self):
+        mitra = self.make_user('mitra-minimum')
+        voucher = RewardVoucher.objects.create(
+            code='promo-minimum',
+            title='Promo minimum',
+            kind=RewardVoucher.Kind.DISCOUNT,
+            target=RewardVoucher.Target.ALL,
+            value_label='Rp 10.000',
+            points_cost=100,
+            minimum_subtotal=50000,
+        )
+        owned = self.make_owned_voucher(mitra, voucher, code='GLV-MINIMUM1')
+
+        # Pesan memakai format rupiah Indonesia (titik ribuan).
+        with self.assertRaisesMessage(VoucherUnavailable, 'Minimal belanja Rp50.000'):
+            apply_voucher_at_checkout(mitra, owned.code, 'ORDER-KURANG', subtotal='40000')
+        owned.refresh_from_db()
+        self.assertIsNone(owned.used_at)
+
+        result = apply_voucher_at_checkout(mitra, owned.code, 'ORDER-CUKUP', subtotal='50000')
+        self.assertEqual(result['goods_discount'], Decimal('10000'))
+
+
+class RewardTextTests(WasteRewardTestCase):
+    def test_format_rupiah_uses_dot_thousands(self):
+        self.assertEqual(format_rupiah(50000), 'Rp50.000')
+        self.assertEqual(format_rupiah(1250000), 'Rp1.250.000')
+
+    def test_pickup_history_hides_internal_reference(self):
+        self.assertEqual(
+            pickup_description(Decimal('12.5'), 'scheduling.pickupschedule:42'),
+            'Setoran limbah terverifikasi · 12,5 kg · Pikap #42',
+        )
+        self.assertEqual(
+            pickup_description(Decimal('8.0'), 'manual-ref'),
+            'Setoran limbah terverifikasi · 8 kg',
+        )
+
+        mitra = self.make_user('mitra-history-text')
+        entry = award_verified_pickup(mitra, '12.5', 'scheduling.pickupschedule:7')
+        self.assertNotIn('scheduling.', entry.description)
+        self.assertIn('12,5 kg', entry.description)
+
+    def test_wholesale_messages_state_minimum_items(self):
+        mitra = self.make_user('mitra-wholesale-text')
+        self.client.force_login(mitra)
+        voucher = self.make_voucher(kind=RewardVoucher.Kind.WHOLESALE, value_label='10%')
+        owned = self.make_owned_voucher(mitra, voucher, code='GLV-GROSIR24A')
+
+        with self.assertRaisesMessage(VoucherUnavailable, 'minimal 24 produk'):
+            apply_voucher_at_checkout(mitra, owned.code, 'ORDER-ECER', subtotal='100000')
+
+        response = self.client.get(
+            reverse('waste_reward_api:check_voucher'), {'code': owned.code},
+        )
+        self.assertIn('minimal 24 produk', response.json()['detail'])
+        self.assertEqual(response.json()['voucher']['minimum_subtotal'], 0)
