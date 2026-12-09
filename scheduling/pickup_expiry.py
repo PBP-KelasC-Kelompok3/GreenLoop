@@ -64,10 +64,15 @@ def expire_missed_pickups(*, now=None, mitra=None):
     expired_ids = []
     for pickup_id in candidates.values_list("pk", flat=True).iterator():
         with transaction.atomic():
-            pickup = PickupSchedule.objects.select_for_update().filter(
-                pk=pickup_id,
-                status__in=ACTIVE_STATUSES,
-            ).select_related("courier_assignment").first()
+            pickup = (
+                PickupSchedule.objects.filter(
+                    pk=pickup_id,
+                    status__in=ACTIVE_STATUSES,
+                )
+                .select_related("courier_assignment")
+                .select_for_update(of=("self",))
+                .first()
+            )
             if pickup is None:
                 continue
             bounds = pickup_slot_bounds(pickup)
