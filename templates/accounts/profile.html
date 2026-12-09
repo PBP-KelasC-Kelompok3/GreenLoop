@@ -86,7 +86,6 @@
             <button type="submit" class="btn btn-primary btn-block">Simpan Perubahan</button>
         </form>
         {% if profile and profile.role == 'consumer' %}</section>{% endif %}
-
         {% include 'accounts/_deactivation_section.html' %}
 
         {% if profile and profile.role == 'mitra' %}

@@ -7,7 +7,6 @@ from django.core.management.base import BaseCommand
 from accounts.models import UserProfile
 from courier.models import CourierAssignment, CourierProfile, PickupRecord, WeightLog
 from scheduling.models import MitraProfile, PickupSchedule
-from waste_reward.models import RewardVoucher
 
 
 class Command(BaseCommand):
@@ -156,30 +155,9 @@ class Command(BaseCommand):
                 },
             )
 
-        vouchers = [
-            ("Hemat 10K", "discount", "Rp10.000", 100),
-            ("Hemat 25K", "discount", "Rp25.000", 250),
-            ("Gratis Ongkir", "shipping", "Gratis ongkir", 150),
-            ("Diskon Grosir", "wholesale", "15%", 500),
-        ]
-        for index, (title, kind, value_label, points_cost) in enumerate(vouchers, start=1):
-            RewardVoucher.objects.update_or_create(
-                code=f"SEED-VOUCHER-{index}",
-                defaults={
-                    "title": title,
-                    "kind": kind,
-                    "value_label": value_label,
-                    "points_cost": points_cost,
-                    "description": "Voucher demo GreenLoop.",
-                    "valid_days": 30,
-                    "is_active": True,
-                    "sort_order": index,
-                },
-            )
-
         self.stdout.write(self.style.SUCCESS(
             "Initial data siap: 1 admin, 20 mitra, 10 kurir, 20 konsumen, "
-            "20 jadwal, 4 riwayat pikap, dan 4 voucher."
+            "20 jadwal, dan 4 riwayat pikap."
         ))
 
     def create_user(self, username, role, full_name):

@@ -44,6 +44,67 @@ def search_destinations(term, limit=10):
     return results
 
 
+def geocode_address(query):
+    """Resolve an Indonesian address server-side so browser CORS does not block map search."""
+    query = (query or "").strip()[:200]
+    if len(query) < 3:
+        return []
+
+    try:
+        response = requests.get(
+            "https://photon.komoot.io/api/",
+            params={
+                "q": f"{query}, Indonesia",
+                "lat": -6.3,
+                "lon": 106.8,
+                "zoom": 10,
+                "limit": 3,
+                "lang": "id",
+            },
+            headers={"User-Agent": "GreenLoop/1.0 (address search)"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        features = response.json().get("features") or []
+    except (requests.RequestException, ValueError):
+        features = []
+
+    results = []
+    for feature in features:
+        coordinates = (feature.get("geometry") or {}).get("coordinates") or []
+        if len(coordinates) < 2:
+            continue
+        properties = feature.get("properties") or {}
+        country = str(properties.get("countrycode") or properties.get("country") or "").casefold()
+        if country and country not in {"id", "indonesia"}:
+            continue
+        label = ", ".join(dict.fromkeys(
+            str(part).strip() for part in (
+                properties.get("name"), properties.get("street"),
+                properties.get("district"), properties.get("city"),
+                properties.get("state"),
+            ) if part and str(part).strip()
+        ))
+        results.append({"lat": coordinates[1], "lon": coordinates[0], "label": label or query})
+    if results:
+        return results
+
+    try:
+        response = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={"format": "jsonv2", "countrycodes": "id", "limit": 3, "q": query},
+            headers={"Accept-Language": "id", "User-Agent": "GreenLoop/1.0 (address search)"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        return [
+            {"lat": item["lat"], "lon": item["lon"], "label": item.get("display_name") or query}
+            for item in response.json()
+        ]
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        raise ServiceError("Pencarian peta sedang tidak dapat dihubungi. Coba lagi sebentar.")
+
+
 def calculate_shipping(destination_id, weight_grams):
     if not settings.RAJAONGKIR_ORIGIN_ID:
         raise ServiceError("Lokasi asal pengiriman belum dikonfigurasi.")
@@ -163,14 +224,6 @@ def create_snap_token(order):
         }
         for item in order.items.all()
     ]
-    discount_amount = order.goods_discount + order.shipping_discount + order.promotion_discount
-    if discount_amount:
-        items.append({
-            "id": "voucher",
-            "price": -discount_amount,
-            "quantity": 1,
-            "name": (f"Promo {order.promotion_code}" if order.promotion_code else "Voucher Waste Points"),
-        })
     if order.shipping_cost:
         items.append({
             "id": "shipping",
@@ -178,6 +231,32 @@ def create_snap_token(order):
             "quantity": 1,
             "name": f"Ongkir {order.courier_code.upper()} {order.courier_service}"[:50],
         })
+    # Build one adjustment from the final persisted amount. Consumer campaign
+    # discounts are mirrored in both promotion_discount and goods_discount,
+    # so summing those columns would count the same voucher twice.
+    item_details_total = sum(item["price"] * item["quantity"] for item in items)
+    adjustment = order.total_amount - item_details_total
+    if adjustment:
+        if adjustment < 0:
+            adjustment_name = (
+                f"Promo {order.promotion_code}"
+                if order.promotion_code
+                else "Voucher Waste Points"
+            )
+        else:
+            adjustment_name = "Penyesuaian pesanan"
+        items.append({
+            "id": "order-adjustment",
+            "price": adjustment,
+            "quantity": 1,
+            "name": adjustment_name[:50],
+        })
+    item_details_total = sum(item["price"] * item["quantity"] for item in items)
+    if item_details_total != order.total_amount:
+        raise ServiceError(
+            "Rincian pembayaran tidak sama dengan total pesanan. "
+            "Periksa kembali harga, ongkir, dan diskon."
+        )
     payload = {
         "transaction_details": {"order_id": str(order.order_id), "gross_amount": order.total_amount},
         "item_details": items,

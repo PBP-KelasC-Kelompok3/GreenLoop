@@ -434,6 +434,15 @@ h1.page-title { color: #0F3D2A !important; }
   border-color: var(--green);
 }
 
+.pk-armada-card:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.pk-armada-card:disabled:hover {
+  border-color: var(--gl-border);
+}
+
 .pk-armada-card.is-selected {
   background: var(--mint) !important;
   border-color: var(--primary) !important;

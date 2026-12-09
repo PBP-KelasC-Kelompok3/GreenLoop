@@ -4,13 +4,13 @@
 {% block extra_head %}
 {{ block.super }}
 {% if not is_mitra %}
-<link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=11-mobile-controls">
 {% endif %}
 <script src="{{ snap_js_url }}" data-client-key="{{ midtrans_client_key }}"></script>
 {% endblock extra_head %}
 
 {% block extra_css %}
-{% if is_mitra %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}">{% endif %}
+{% if is_mitra %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=11-mobile-controls">{% endif %}
 {% endblock extra_css %}
 
 {% block header_title %}
@@ -23,7 +23,7 @@
 {% if is_mitra %}
 <div class="mitra-commerce-actions">
     <a class="btn btn-outline-success" href="{% url 'katalog:orders' %}"><i class="bi bi-receipt"></i><span>Pesanan</span></a>
-    <a class="btn btn-success" href="{% url 'katalog:cart' %}"><i class="bi bi-cart3"></i><span>Keranjang</span><span class="mitra-cart-count">{{ cart_count }}</span></a>
+    <a class="btn btn-success" href="{% url 'katalog:cart' %}"><i class="bi bi-cart3"></i><span>Keranjang</span><span id="catalog-cart-count" class="mitra-cart-count">{{ cart_count }}</span></a>
 </div>
 {% endif %}
 {% endblock topbar_action %}

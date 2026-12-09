@@ -201,3 +201,85 @@
     .equation-piece strong { font-size: 18px; }
     .history-table { min-width: 610px; }
 }
+
+
+/* Mitra reward page: align the reward dashboard with the refreshed storefront. */
+.reward-app { --reward-forest:#123f2b; --reward-green:#28704a; --reward-lime:#b9df76; --reward-mint:#edf5e8; }
+.reward-content > section { animation: reward-enter .32s ease both; }
+.reward-content > section:nth-child(2) { animation-delay:.04s; }
+.reward-content > section:nth-child(3) { animation-delay:.08s; }
+.balance-card { background:linear-gradient(135deg,#103d29 0%,#174e32 72%,#21633d 100%); box-shadow:0 14px 30px rgba(18,63,43,.14); }
+.balance-card::after { content:""; position:absolute; width:190px; height:190px; right:-58px; top:-76px; border-radius:50%; background:#58a85f; opacity:.16; pointer-events:none; }
+.level-badge { color:#183f2b; background:#b9df76; }
+.progress-meter::-webkit-progress-value { background:linear-gradient(90deg,#9bcf59,#c4e77c); }
+.voucher-card, .conversion-card, .my-vouchers, .history-table-wrap { box-shadow:0 7px 20px rgba(22,58,36,.045); transition:transform .18s ease,box-shadow .18s ease; }
+.voucher-card:hover { transform:translateY(-3px); box-shadow:0 12px 24px rgba(22,58,36,.09); }
+.voucher-value { background:linear-gradient(135deg,#f0f7e9,#e4f1dc); }
+.voucher-card-featured .voucher-value { background:linear-gradient(135deg,#174e32,#21633d); }
+.voucher-action-row button { border-radius:9px; transition:transform .16s ease,filter .16s ease; }
+.voucher-action-row button:not(:disabled):hover { transform:translateY(-1px); filter:brightness(1.05); }
+.history-table thead th { color:#6e806f; background:#f3f7f1; }
+.history-table tbody tr:hover { background:#f8fbf6; }
+.owned-voucher { border-radius:13px; }
+@keyframes reward-enter { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .reward-content > section { animation:none; } .voucher-card, .conversion-card, .my-vouchers, .history-table-wrap { transition:none; } }
+
+/* Compact reward summary inspired by the mobile rewards screen. */
+.balance-rules-grid { grid-template-columns: minmax(270px, .82fr) minmax(360px, 1.65fr); align-items: stretch; }
+.balance-card { min-height: 0; padding: 24px 20px 17px; border-radius: 19px; }
+.balance-total strong { font-size: 38px; }
+.level-progress-copy { font-size: 11px; }
+.conversion-card { min-height: 0; padding: 15px 17px; border-radius: 13px; }
+.conversion-heading h2 { font-size: 13px; }
+.conversion-badge { padding: 4px 8px; font-size: 9px; }
+.conversion-equation { grid-template-columns: 1fr 20px 1fr; gap: 8px; margin-top: 10px; }
+.equation-piece { min-height: 45px; gap: 8px; border-radius: 9px; }
+.equation-piece strong { font-size: 19px; }
+.equation-equals { font-size: 20px; }
+.conversion-example { margin: 8px 0 3px; font-size: 11px; }
+.conversion-note { font-size: 10px; line-height: 1.4; }
+.voucher-section { scroll-margin-top: 24px; }
+.voucher-card { border-color:#cfdfd0; background:#fff; box-shadow:0 5px 16px rgba(18,63,43,.09); }
+.voucher-value { background:#c8dfa9; }
+.voucher-card-featured .voucher-value { background:linear-gradient(135deg,#174e32,#21633d); }
+.voucher-action-row { background:#fff; }
+.voucher-card:not(.voucher-card-featured):nth-child(4n+1) .voucher-value { background:#d8eab9; }
+.voucher-card:not(.voucher-card-featured):nth-child(4n+2) .voucher-value { background:#c8e2a9; }
+.voucher-card:not(.voucher-card-featured):nth-child(4n+3) .voucher-value { background:#b8d995; }
+.voucher-card:not(.voucher-card-featured):nth-child(4n) .voucher-value { background:#a7cf88; }
+@media (max-width: 980px) { .balance-rules-grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .reward-content { padding: 16px 0 36px; } }
+
+/* Turn dense history rows into readable cards on narrow dashboard screens. */
+@media (max-width: 600px) {
+    .reward-content { padding: 14px 0 28px; }
+    .history-table-wrap { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+    .history-table,
+    .history-table tbody { display: block; width: 100%; min-width: 0; }
+    .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    .history-table tbody { display: grid; gap: 9px; }
+    .history-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding: 11px 12px; border: 1px solid #e4ece1; border-radius: 12px; background: #fff; box-shadow: 0 3px 10px rgba(22,58,36,.04); }
+    .history-table td,
+    .history-table td:nth-child(2) { display: grid; min-width: 0; gap: 3px; padding: 7px 2px; border: 0; white-space: normal; overflow-wrap: anywhere; font-size: 11px; }
+    .history-table td::before { color: #768774; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .history-table td:nth-child(1) { grid-column: 1 / -1; padding-top: 1px; }
+    .history-table td:nth-child(1)::before { content: "Tanggal"; }
+    .history-table td:nth-child(2) { grid-column: 1 / -1; padding-bottom: 8px; border-bottom: 1px solid #edf1eb; color: #244a32; font-size: 12px; }
+    .history-table td:nth-child(2)::before { content: "Keterangan"; }
+    .history-table td:nth-child(3)::before { content: "Berat"; }
+    .history-table td:nth-child(4)::before { content: "Poin"; }
+    .history-table td:nth-child(5)::before { content: "Saldo"; }
+    .history-table .table-empty { display: block; grid-column: 1 / -1; padding: 18px 8px !important; text-align: center; }
+    .history-table .table-empty::before { content: none; }
+
+    .my-vouchers { min-width: 0; padding: 16px; }
+    .my-vouchers-heading { align-items: flex-start; }
+    .my-vouchers-heading > div { min-width: 0; }
+    .owned-voucher { min-width: 0; padding: 12px; }
+    .owned-voucher > strong { overflow-wrap: anywhere; line-height: 1.45; }
+    .voucher-code-row { align-items: flex-start; flex-wrap: wrap; }
+    .voucher-code-row code { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+    .voucher-code-row span { overflow-wrap: anywhere; }
+    .owned-voucher small { display: block; line-height: 1.5; overflow-wrap: anywhere; }
+    .reward-pagination { flex-wrap: wrap; font-size: 11px; }
+}

@@ -257,6 +257,20 @@ button {
     border-bottom: 1px solid var(--light-green);
 }
 
+.courier-topbar-greeting { display:flex; align-items:center; gap:10px; margin-right:auto; }
+.courier-greeting-art { position:relative; display:grid; width:38px; height:38px; flex:none; place-items:center; border:1px solid #dcebd9; border-radius:13px; color:#246746; background:linear-gradient(145deg,#f2f8e9,#e2f0dc); box-shadow:0 4px 10px rgba(31,91,51,.07); font-size:19px; }
+.courier-greeting-art > span { display:block; animation:courier-van-bob 2.8s ease-in-out infinite; }
+.courier-greeting-art > i { position:absolute; top:-5px; right:-5px; color:#d9a832; font-size:12px; font-style:normal; animation:courier-sparkle 2s ease-in-out infinite; }
+.courier-greeting-copy { display:grid; gap:1px; }
+.courier-greeting-copy strong { color:#1c4b32; font-size:12px; font-weight:700; }
+.courier-greeting-copy small { color:#78877a; font-size:10px; }
+.courier-wave-emoji { display:inline-block; transform-origin:75% 75%; }
+.dash-heading:hover .courier-wave-emoji { animation:courier-wave .65s ease-in-out; }
+@keyframes courier-van-bob { 0%,100% { transform:translateY(0) rotate(-4deg); } 50% { transform:translateY(-3px) rotate(4deg); } }
+@keyframes courier-sparkle { 0%,100% { transform:scale(.8) rotate(-10deg); opacity:.65; } 50% { transform:scale(1.15) rotate(12deg); opacity:1; } }
+@keyframes courier-wave { 0%,100% { transform:rotate(0); } 25% { transform:rotate(18deg); } 55% { transform:rotate(-9deg); } 80% { transform:rotate(12deg); } }
+@media (prefers-reduced-motion:reduce) { .courier-greeting-art *, .courier-wave-emoji { animation:none !important; transition:none !important; } }
+
 /* Kotak pencarian */
 .search {
     display: flex;
@@ -735,7 +749,9 @@ button {
 
 /* Tombol meredup saat sedang mengirim */
 .btn-submit:disabled {
-    opacity: .6;
+    background: #d4dad4;
+    color: #ffffff;
+    opacity: 1;
     cursor: not-allowed;
 }
 
@@ -1583,6 +1599,7 @@ button {
 /* Kartu peta; kartu-kartu kecil di atasnya diposisikan absolut */
 .route-map-card {
     position: relative;
+    isolation: isolate; /* Batasi z-index isi peta agar tidak melampaui sidebar mobile */
     min-height: 560px;
     border: 1px solid var(--light-green);
     border-radius: var(--radius);
@@ -2088,11 +2105,73 @@ button {
 }
  
 .route-photo-thumb {
+    display: grid;
     flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
+    width: 60px;
+    height: 60px;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 9px;
     background: linear-gradient(135deg, var(--light-green), var(--green));
+    color: var(--forest);
+}
+.route-photo-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.route-photo-thumb--empty {
+    background: var(--light-green);
+}
+.route-photo-thumb[href] {
+    cursor: zoom-in;
+}
+body.has-route-photo-viewer {
+    overflow: hidden;
+}
+.route-photo-viewer {
+    position: fixed;
+    z-index: 10000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, .92);
+}
+.route-photo-viewer-image {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+.route-photo-viewer-close {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+}
+.route-photo-viewer-close svg {
+    width: 22px;
+    height: 22px;
+}
+.route-photo-viewer-close:focus-visible {
+    outline-color: #fff;
+}
+.route-photo-note {
+    margin: -6px 0 14px;
+    color: var(--dark-green);
+    font-size: 12px;
+}
+.route-photo-note strong {
+    color: var(--forest);
 }
  
 /* Input berat dengan satuan kg di dalamnya */
@@ -2382,6 +2461,11 @@ button {
         padding: 12px 16px;
         gap: 10px;
     }
+
+    .courier-topbar-greeting { gap:7px; }
+    .courier-greeting-art { width:33px; height:33px; border-radius:11px; font-size:17px; }
+    .courier-greeting-copy small { display:none; }
+    .courier-greeting-copy strong { font-size:10px; }
 
     /* Nama disembunyikan, sisakan avatar */
     .user-text {
@@ -2735,16 +2819,11 @@ button {
 /* ===== Dashboard Kurir ===== */
 /* Kepala halaman: judul di kiri, pilihan periode di kanan, lencana di baris sendiri selebar penuh */
 .dash-head {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: start;
-    column-gap: 16px;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
 }
 
-/* Pembungkus judul dilepas supaya tulisan kecil, judul, dan lencana bisa ditata satu per satu */
 .dash-head > div {
-    display: contents;
+    display: block;
 }
 
 /* Tulisan kecil huruf kapital di atas judul */
@@ -2806,23 +2885,90 @@ button {
 /* Titik berwarna putih pada lencana hijau */
 .dash-badge.is-on .dash-dot { background: var(--white); }
 
+/* Kartu cuaca memakai susunan yang sama dengan dashboard mobile */
+.courier-weather-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 20px;
+    padding: 11px 12px;
+    border: 1px solid var(--line, #C0CCBB);
+    border-radius: 16px;
+    background: var(--white, #fff);
+}
+.courier-weather-icon {
+    display: grid;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 12px;
+    background: #FFF2D8;
+    color: #E89A1C;
+}
+.courier-weather-icon svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+.courier-weather-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+}
+.courier-weather-copy strong {
+    overflow: hidden;
+    color: var(--forest);
+    font-size: 12px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.courier-weather-copy small {
+    color: var(--dark-green, #526B55);
+    font-size: 10px;
+}
+.courier-weather-status {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    border-radius: 12px;
+    background: #EAF5EB;
+    color: var(--primary, #0F5A3D);
+    font-size: 10px;
+    font-weight: 700;
+}
+.courier-weather-status.is-warn {
+    background: #FFF0E6;
+    color: #B76617;
+}
+
 /* Pilihan periode */
 .dash-tabs {
-    display: inline-flex;
-    grid-column: 2;        /* kolom kanan, sejajar dengan tulisan kecil + judul */
-    grid-row: 1 / span 2;
-    flex-shrink: 0;
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 16px 0 20px;
     gap: 4px;
     padding: 4px;
     border-radius: 12px;
     background: #DDEBDD;
 }
 
-/* Satu tombol periode */
+/* Tombol periode berbagi ruang agar urutannya terasa sama seperti di mobile */
 .dash-tabs a {
-    padding: 8px 18px;
+    flex: 1;
+    padding: 8px 6px;
     border-radius: 9px;
     font-size: 13px;
+    text-align: center;
     color: var(--dark-green);
 }
 
@@ -2832,6 +2978,32 @@ button {
     font-weight: 600;
     color: var(--forest);
     box-shadow: 0 1px 3px rgba(15, 61, 42, .12);
+}
+
+/* Ringkasan tugas kurir untuk tanggal hari ini */
+.dash-today-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+.dash-today-stats article {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--light-green);
+    border-radius: 18px;
+    background: var(--white);
+}
+.dash-today-stats strong {
+    font-size: 20px;
+    line-height: 1.25;
+}
+.dash-today-stats span {
+    color: var(--dark-green);
+    font-size: 13px;
 }
 
 /* Empat angka utama */
@@ -3401,7 +3573,7 @@ button {
 
 /* Dashboard di HP dan tablet portrait (<= 895px) */
 @media (max-width: 895px) {
-    /* Judul dan periode ditumpuk */
+    /* Judul, cuaca, ringkasan, dan periode mengikuti urutan vertikal */
     .dash-head {
         display: flex;
         flex-direction: column;
@@ -3418,16 +3590,22 @@ button {
         font-size: 24px;
     }
 
-    /* Pilihan periode selebar layar */
-    .dash-tabs {
-        align-self: stretch;
-    }
 
-    /* Tombol periode berbagi lebar sama rata */
-    .dash-tabs a {
-        flex: 1;
-        padding: 8px 6px;
-        text-align: center;
+
+    /* Ringkasan tugas tetap tiga kolom dan rapat di layar kecil */
+    .dash-today-stats {
+        gap: 8px;
+        margin: 12px 0;
+    }
+    .dash-today-stats article {
+        padding: 14px 10px;
+        border-radius: 16px;
+    }
+    .dash-today-stats strong {
+        font-size: 18px;
+    }
+    .dash-today-stats span {
+        font-size: 12px;
     }
 
     /* Kartu angka lebih rapat */

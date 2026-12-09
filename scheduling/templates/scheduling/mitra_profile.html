@@ -12,7 +12,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="{% static 'css/mitra_profile.css' %}">
+<link rel="stylesheet" href="{% static 'css/mitra_profile.css' %}?v=20261208-4">
 {% endblock %}
 
 {% block content %}
@@ -27,7 +27,7 @@
 {% endif %}
 
 <!-- Banner + Tab -->
-<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-2">
   <div class="profile-banner text-white p-4 d-flex align-items-center justify-content-between position-relative">
     <div class="d-flex align-items-center gap-3">
       <div class="profile-avatar{% if not profile.profile_photo %} profile-avatar--empty{% endif %} rounded-circle fw-bold d-flex align-items-center justify-content-center shadow-sm" id="mitra-profile-avatar" role="button" tabindex="0" aria-label="Edit foto profil">
@@ -57,6 +57,10 @@
               data-bs-toggle="tab" data-bs-target="#tab-usaha" role="tab">Informasi Usaha</button>
       <button type="button" class="profile-tab-link" id="tab-alamat-btn"
               data-bs-toggle="tab" data-bs-target="#tab-alamat" role="tab">Alamat Penjemputan</button>
+      <button type="button" class="profile-tab-link" id="tab-pertanyaan-btn"
+              data-bs-toggle="tab" data-bs-target="#tab-pertanyaan" role="tab" aria-controls="tab-pertanyaan">
+        <i class="bi bi-patch-question me-1" aria-hidden="true"></i>Pertanyaan
+      </button>
     </div>
   </div>
 </div>
@@ -228,14 +232,82 @@
 
       </div>
     </div>
+    <div class="tab-pane fade" id="tab-pertanyaan" role="tabpanel" aria-labelledby="tab-pertanyaan-btn">
+      <div class="faq-tab-intro"><span><i class="bi bi-stars" aria-hidden="true"></i></span><div><strong>Pusat Bantuan Mitra</strong><small>Jawaban praktis seputar alamat usaha dan penjemputan.</small></div></div>
+      <section class="mitra-faq card border-0 shadow-sm rounded-4 p-4 mt-0" aria-labelledby="mitra-faq-title">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+    <div><span class="mitra-faq-eyebrow"><i class="bi bi-life-preserver me-1"></i>Pusat bantuan</span>
+      <h2 id="mitra-faq-title" class="h5 fw-bold mb-1">Pertanyaan Mitra</h2>
+      <p class="text-muted small mb-0">Jawaban singkat tentang akun, lokasi, dan penjemputan GreenLoop.</p></div>
+    <label class="mitra-faq-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Cari pertanyaan</span>
+      <input id="mitra-faq-query" type="search" placeholder="Cari pertanyaan atau topik..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();}"></label>
+  </div>
+  <div class="mitra-faq-filters" role="group" aria-label="Filter kategori FAQ">
+    <button type="button" class="active" data-faq-filter="all" aria-pressed="true">Semua</button>
+    <button type="button" data-faq-filter="lokasi" aria-pressed="false">Akun &amp; lokasi</button>
+    <button type="button" data-faq-filter="pickup" aria-pressed="false">Penjemputan</button>
+    <button type="button" data-faq-filter="status" aria-pressed="false">Status &amp; riwayat</button>
+  </div>
+  <div class="mitra-faq-list" id="mitra-faq-list">
+    <details data-faq-category="lokasi"><summary>Mengapa titik lokasi usaha harus disimpan?</summary><p>Pengajuan penjemputan membutuhkan titik lokasi usaha yang tersimpan. Atur pin di peta pada Profil Mitra, pastikan titiknya berada di Kota Depok, lalu simpan perubahan. Titik tersimpan akan terkunci dan dapat diubah kembali melalui tombol &ldquo;Ubah titik&rdquo;.</p></details>
+    <details data-faq-category="lokasi"><summary>Mengapa lokasi di luar Kota Depok tidak bisa dipilih?</summary><p>Area layanan penjemputan saat ini dibatasi di Kota Depok. Titik di luar batas wilayah tersebut tidak dapat disimpan sebagai alamat penjemputan.</p></details>
+    <details data-faq-category="pickup"><summary>Jenis limbah apa yang bisa diajukan?</summary><p>Pilih satu atau beberapa jenis yang tersedia di formulir: sisa makanan/dapur, ampas kopi, sisa buah dan sayur, atau organik campuran.</p></details>
+    <details data-faq-category="pickup"><summary>Apakah foto limbah wajib diunggah?</summary><p>Ya. Foto limbah wajib disertakan untuk pemeriksaan admin. Format yang diterima JPG atau PNG dengan ukuran maksimal 5 MB.</p></details>
+    <details data-faq-category="pickup"><summary>Berapa berat untuk satu pengajuan?</summary><p>Satu pengajuan menerima estimasi berat 5&ndash;120 kg. Jika limbah kurang dari 5 kg, gabungkan dengan limbah berikutnya. Jika lebih dari 120 kg, ajukan dalam beberapa jadwal penjemputan.</p></details>
+    <details data-faq-category="pickup"><summary>Kapan jadwal penjemputan bisa dipilih?</summary><p>Pilih slot 08.00&ndash;10.00, 10.00&ndash;12.00, 13.00&ndash;15.00, atau 15.00&ndash;17.00 WIB. Penjemputan tidak dijadwalkan pada hari Minggu dan jadwal perlu diajukan minimal satu jam sebelum slot dimulai.</p></details>
+    <details data-faq-category="pickup"><summary>Armada apa yang bisa dipilih?</summary><p>Motor Box hanya bisa dipilih untuk estimasi sampai 20 kg. Untuk berat di atas 20 kg sampai 120 kg, sistem memilih Pickup Bak.</p></details>
+    <details data-faq-category="status"><summary>Apa arti status &ldquo;Menunggu Verifikasi&rdquo;?</summary><p>Pengajuan sudah tercatat dan menunggu pemeriksaan admin. Kurir ditugaskan setelah foto pengajuan diperiksa dan disetujui.</p></details>
+    <details data-faq-category="status"><summary>Di mana saya bisa melihat riwayat penjemputan?</summary><p>Buka menu Riwayat Penjemputan untuk melihat ID pengajuan, jadwal, berat aktual, status verifikasi, poin, dan alasan pembatalan atau penolakan bila tersedia.</p></details>
+  </div>
+  <p class="mitra-faq-empty" id="mitra-faq-empty" hidden>Pertanyaan tidak ditemukan. Coba kata kunci atau kategori lain.</p>
+</section>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const root = document.querySelector('.mitra-faq');
+  if (!root) return;
+  const query = root.querySelector('#mitra-faq-query');
+  const items = [...root.querySelectorAll('#mitra-faq-list details')];
+  const filters = [...root.querySelectorAll('[data-faq-filter]')];
+  const empty = root.querySelector('#mitra-faq-empty');
+  const actions = document.getElementById('profile-actions');
+  document.querySelectorAll('[data-bs-toggle="tab"]').forEach(tab => tab.addEventListener('shown.bs.tab', event => {
+    if (actions) actions.hidden = event.target.id === 'tab-pertanyaan-btn';
+  }));
+  let category = 'all';
+  function update() {
+    const term = query.value.trim().toLocaleLowerCase('id');
+    let visible = 0;
+    items.forEach(item => {
+      const matches = (category === 'all' || item.dataset.faqCategory === category) && item.textContent.toLocaleLowerCase('id').includes(term);
+      item.hidden = !matches;
+      if (matches) visible++;
+    });
+    empty.hidden = visible > 0;
+  }
+  query.addEventListener('input', update);
+  filters.forEach(button => button.addEventListener('click', () => {
+    category = button.dataset.faqFilter;
+    filters.forEach(filter => {
+      const selected = filter === button;
+      filter.classList.toggle('active', selected);
+      filter.setAttribute('aria-pressed', String(selected));
+    });
+    update();
+  }));
+});
+</script>
+    </div>
   </div>
 
-  <!-- Tombol simpan (berlaku untuk kedua tab) -->
-  <div class="d-flex justify-content-end gap-2 mt-4">
+  <!-- Tombol simpan (berlaku untuk tab data) -->
+  <div id="profile-actions" class="d-flex justify-content-end gap-2 mt-4">
     <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold" onclick="location.reload()">Batal</button>
     <button type="submit" class="btn btn-success profile-save-button rounded-pill px-4 fw-semibold">Simpan Perubahan</button>
   </div>
 </form>
+
+
+
 
 <form method="POST" action="{% url 'delete_mitra_profile' %}" class="mt-3"
       hx-post="{% url 'delete_mitra_profile' %}" hx-target="#profile-feedback" hx-swap="innerHTML"
@@ -264,7 +336,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const map = L.map('map', { maxBounds: bounds, maxBoundsViscosity: 1.0, minZoom: 10 })
     .setView(hasSaved ? [data.lat, data.lng] : DEFAULT, hasSaved ? 16 : 11);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '© OpenStreetMap'
+    maxZoom: 19,
+    referrerPolicy: 'strict-origin-when-cross-origin',
+    attribution: '© OpenStreetMap contributors'
   }).addTo(map);
   L.polygon(data.boundary, {
     color: '#198754', weight: 2, fillColor: '#198754', fillOpacity: 0.04,

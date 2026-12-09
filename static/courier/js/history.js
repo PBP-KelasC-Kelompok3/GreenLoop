@@ -1,6 +1,6 @@
 // Halaman Riwayat Pikap: filter status, nomor halaman, dan unduh CSV.
 (function () {
-    var PER_PAGE = 8;
+    var PER_PAGE = 10;
 
     var table = document.getElementById("hist-table");
     if (!table) return;
@@ -10,10 +10,10 @@
     var info = document.getElementById("hist-info");
     var pager = document.getElementById("hist-pager");
     var chips = document.querySelectorAll(".hist-chip");
-
     var filter = "all";
     var page = 1;
 
+    // Riwayat web difilter berdasarkan status.
     function visibleRows() {
         return rows.filter(function (row) {
             return filter === "all" || row.dataset.status === filter;
@@ -46,6 +46,7 @@
             row.hidden = shown.indexOf(row) === -1;
         });
         emptyRow.hidden = list.length !== 0;
+        if (!list.length) emptyRow.cells[0].textContent = "Tidak ada penjemputan pada filter ini.";
 
         info.textContent = list.length
             ? "Menampilkan " + (start + 1) + "–" + (start + shown.length) +

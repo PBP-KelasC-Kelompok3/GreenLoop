@@ -222,9 +222,17 @@
   .layout.menu-open .gl-sidebar { transform: none; }
 }
 
-/* Keep partner and admin labels on one line and fit their longer menu in the courier-height sidebar. */
+/* Let longer partner labels wrap instead of running underneath the active marker. */
 .gl-sidebar .menu-item { white-space: nowrap !important; }
-.gl-sidebar .menu-item > span { flex: 0 0 auto; white-space: nowrap !important; }
+.gl-sidebar .menu-item > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: normal !important;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.gl-sidebar .menu-item.active { padding-right:28px; }
+.gl-sidebar .menu-item.active > span { padding-right:2px; }
 @media (max-width: 1285px) {
   .gl-sidebar .menu-item { font-size: 13px !important; line-height: 1.2 !important; }
 }

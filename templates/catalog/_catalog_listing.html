@@ -1,22 +1,55 @@
 <div class="commerce-page catalog-page page-wrap">
-    <nav class="breadcrumbs" aria-label="Breadcrumb">{% if is_preview %}<a href="{% url 'admin_dashboard' %}">Dashboard Admin</a>{% elif is_mitra %}<a href="{% url 'mitra_dashboard' %}">Dashboard Mitra</a>{% else %}<a href="{% url 'home' %}">Beranda</a>{% endif %}<span aria-hidden="true">&rsaquo;</span><span aria-current="page">{% if is_preview %}Preview Katalog{% else %}Katalog{% endif %}</span></nav>
+    {% if is_preview or is_mitra %}<nav class="breadcrumbs" aria-label="Breadcrumb">{% if is_preview %}<a href="{% url 'admin_dashboard' %}">Dashboard Admin</a>{% else %}<a href="{% url 'mitra_dashboard' %}">Dashboard Mitra</a>{% endif %}<span aria-hidden="true">&rsaquo;</span><span aria-current="page">{% if is_preview %}Preview Katalog{% else %}Katalog{% endif %}</span></nav>{% endif %}
     {% if is_preview %}<div class="catalog-preview-banner"><span><i class="bi bi-eye me-2"></i>Mode preview: tampilan katalog konsumen, pembelian dinonaktifkan.</span><a href="{% url 'katalog:admin_products' %}">Kembali ke Kelola Produk</a></div>{% endif %}
     <section class="catalog-header" aria-labelledby="catalog-title">
         <div class="catalog-heading">
-            <p class="catalog-kicker">GreenLoop · Produk ramah lingkungan</p>
-            <h1 id="catalog-title">Katalog Produk {% if is_mitra %}(B2B Mitra){% else %}(B2C Konsumen){% endif %}</h1>
-            <p class="catalog-subtitle">Sabun eco-enzyme dari limbah organik mitra GreenLoop.</p>
+            <p class="catalog-kicker">GreenLoop <span aria-hidden="true">&middot;</span> Produk ramah lingkungan</p>
+            <h1 id="catalog-title">Katalog Produk</h1>
+            <p class="catalog-subtitle">Jelajahi produk dari limbah organik mitra GreenLoop.</p>
         </div>
-        <div class="catalog-controls" role="search" aria-label="Cari produk">
+        <div class="catalog-controls" role="search" aria-label="Cari dan urutkan produk">
             <label class="catalog-search" for="searchInput">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
                 <input type="search" id="searchInput" class="form-input" placeholder="Cari sabun, pouch, paket..." oninput="loadProducts()">
             </label>
+            <label class="catalog-sort-label" for="catalogSort">Urutkan</label>
+            <select id="catalogSort" class="catalog-sort" aria-label="Urutkan produk" onchange="renderProducts()">
+                <option value="default">Nama produk</option>
+                <option value="price-asc">Harga terendah</option>
+                <option value="price-desc">Harga tertinggi</option>
+                <option value="stock-desc">Stok tersedia</option>
+                <option value="sold-desc">Paling banyak terjual</option>
+                <option value="rating-count-desc">Ulasan terbanyak</option>
+                <option value="favorite-count-desc">Paling banyak difavoritkan</option>
+            </select>
             {% if is_admin and not is_preview %}<button class="btn btn-outline" type="button" onclick="openProductModal()">+ Tambah Produk</button>{% endif %}
         </div>
     </section>
-    <div class="catalog-toolbar"><span class="catalog-results-label">Produk GreenLoop</span><span id="catalogResultsCount" class="catalog-result-count"></span></div>
-    <div id="productContainer" class="product-grid" aria-live="polite"></div>
+    <div class="catalog-storefront-layout">
+        <aside class="catalog-filter-panel" aria-label="Filter produk">
+            <div class="catalog-filter-heading"><h2><i class="bi bi-sliders2" aria-hidden="true"></i> Filter</h2><button type="button" id="resetCatalogFilters">Reset</button></div>
+            <section class="catalog-filter-group" aria-labelledby="purchaseTypeTitle">
+                <h3 id="purchaseTypeTitle">Jenis Pembelian</h3>
+                <div class="catalog-purchase-type"><span class="{% if not is_mitra %}is-active{% endif %}">Ritel B2C</span><span class="{% if is_mitra %}is-active{% endif %}">Grosir B2B</span></div>
+                <p class="catalog-filter-note">Harga mengikuti jenis akun yang masuk.</p>
+            </section>
+            <section class="catalog-filter-group" aria-labelledby="categoryFilterTitle">
+                <h3 id="categoryFilterTitle">Kategori</h3>
+                <div id="catalogCategoryOptions" class="catalog-category-options"></div>
+            </section>
+            <section class="catalog-filter-group" aria-labelledby="priceFilterTitle">
+                <h3 id="priceFilterTitle">Rentang Harga</h3>
+                <div class="catalog-range-track"><input id="catalogMinPrice" type="range" aria-label="Harga minimal"><input id="catalogMaxPrice" type="range" aria-label="Harga maksimal"></div>
+                <div class="catalog-price-bounds"><span id="catalogMinPriceLabel">&mdash;</span><span id="catalogMaxPriceLabel">&mdash;</span></div>
+            </section>
+            <div class="catalog-filter-footnote"><span aria-hidden="true"><i class="bi bi-flower1"></i></span><div><strong>Belanja lebih bermakna</strong><p>Setiap produk mendukung pengolahan limbah organik mitra.</p></div></div>
+        </aside>
+        <main class="catalog-results-panel">
+            <nav id="catalogCategoryFilters" class="catalog-category-filters" aria-label="Kategori produk"></nav>
+            <div class="catalog-toolbar"><div><span class="catalog-results-label">Produk GreenLoop</span><span id="catalogResultsCount" class="catalog-result-count"></span></div><span class="catalog-role-pill">{% if is_mitra %}<i class="bi bi-building" aria-hidden="true"></i> Harga Mitra{% else %}<i class="bi bi-bag-heart" aria-hidden="true"></i> Harga Ritel{% endif %}</span></div>
+            <div id="productContainer" class="product-grid" aria-live="polite"></div>
+        </main>
+    </div>
 </div>
 
 <form id="catalogCsrfForm" hidden>{% csrf_token %}</form>
@@ -30,7 +63,15 @@
     const loginUrl = "{% url 'login' %}";
     const productEndpoint = "{% url 'katalog:get_products' %}";
     const addCartEndpoint = "{% url 'katalog:add_to_cart' %}";
-    const cartCountElement = document.getElementById('catalog-cart-count');
+    const cartCountElement = document.querySelector('#catalog-cart-count, .mitra-cart-count');
+    let catalogProducts = [];
+    let selectedCatalogCategories = new Set();
+    let showFavoritesOnly = false;
+    let catalogMinPrice = 0;
+    let catalogMaxPrice = Infinity;
+    let absoluteMinPrice = 0;
+    let absoluteMaxPrice = 0;
+    let catalogLoaded = false;
 
     function showMessage(title, text) {
         document.getElementById('messageTitle').innerText = title;
@@ -46,40 +87,108 @@
     }
     function csrfToken() { return document.querySelector('#catalogCsrfForm [name=csrfmiddlewaretoken]').value; }
     function productArt(name, imageUrl) {
-        if (imageUrl) return `<div class="product-art"><img class="product-photo" src="${escapeHtml(imageUrl)}" alt=""></div>`;
-        const label = escapeHtml(name.split(/\s+/).slice(0, 3).join(' '));
-        return `<div class="product-art" aria-hidden="true"><span class="product-art-orbit"></span><div class="product-pouch"><span class="pouch-mark">●</span><strong>GREENLOOP</strong><span>${label}</span><small>ECO-ENZYME</small></div><span class="product-art-leaf">✦</span></div>`;
+        if (imageUrl) return `<div class="product-art"><img class="product-photo" src="${escapeHtml(imageUrl)}" alt="Foto ${escapeHtml(name)}" loading="lazy"></div>`;
+        return `<div class="product-art product-art-empty" aria-label="Foto produk belum tersedia"><span class="product-art-orbit"></span><span class="product-art-placeholder-icon" aria-hidden="true"><i class="bi bi-droplet-half"></i></span><small>Foto produk belum tersedia</small></div>`;
+    }
+    function formatCatalogPrice(value) { return `Rp ${Number(value || 0).toLocaleString('id-ID')}`; }
+    function updatePriceLabels() {
+        document.getElementById('catalogMinPriceLabel').textContent = formatCatalogPrice(catalogMinPrice);
+        document.getElementById('catalogMaxPriceLabel').textContent = formatCatalogPrice(catalogMaxPrice);
+    }
+    function renderCategoryFilters() {
+        const counts = new Map();
+        catalogProducts.forEach(product => {
+            const category = String(product.category || 'Lainnya').trim() || 'Lainnya';
+            counts.set(category, (counts.get(category) || 0) + 1);
+        });
+        const categories = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'id'));
+        const tabs = document.getElementById('catalogCategoryFilters');
+        const options = document.getElementById('catalogCategoryOptions');
+        const activeOnly = showFavoritesOnly ? '__favorites__' : selectedCatalogCategories.size === 1 ? [...selectedCatalogCategories][0] : '*';
+        const tabItems = [
+            {key: '*', label: 'Semua'},
+            ...(canShop ? [{key: '__favorites__', label: 'Favorit'}] : []),
+            ...categories.map(label => ({key: label, label}))
+        ];
+        tabs.innerHTML = tabItems.map(option => `<button type="button" class="catalog-category-chip ${activeOnly === option.key ? 'is-active' : ''}" data-category="${escapeHtml(option.key)}" aria-pressed="${activeOnly === option.key}">${escapeHtml(option.label)}</button>`).join('');
+        options.innerHTML = categories.map(category => `<label class="catalog-category-option"><input type="checkbox" value="${escapeHtml(category)}" ${selectedCatalogCategories.has(category) ? 'checked' : ''}><span>${escapeHtml(category)}</span><small>${counts.get(category)}</small></label>`).join('');
+        tabs.querySelectorAll('.catalog-category-chip').forEach(button => button.addEventListener('click', () => {
+            showFavoritesOnly = button.dataset.category === '__favorites__';
+            selectedCatalogCategories = button.dataset.category === '*' || showFavoritesOnly ? new Set() : new Set([button.dataset.category]);
+            renderCategoryFilters(); renderProducts();
+        }));
+        options.querySelectorAll('input[type="checkbox"]').forEach(input => input.addEventListener('change', () => {
+            showFavoritesOnly = false;
+            if (input.checked) selectedCatalogCategories.add(input.value); else selectedCatalogCategories.delete(input.value);
+            renderCategoryFilters(); renderProducts();
+        }));
+    }
+    function renderProducts() {
+        const query = document.getElementById('searchInput').value.trim().toLocaleLowerCase('id');
+        const sort = document.getElementById('catalogSort').value;
+        const container = document.getElementById('productContainer');
+        const products = catalogProducts.filter(product => {
+            const category = String(product.category || 'Lainnya').trim() || 'Lainnya';
+            const matchesCategory = selectedCatalogCategories.size === 0 || selectedCatalogCategories.has(category);
+            const searchable = `${product.name || ''} ${product.description || ''} ${category}`.toLocaleLowerCase('id');
+            const price = Number(product.price || 0);
+            return (!showFavoritesOnly || product.is_favorited) && matchesCategory && searchable.includes(query) && price >= catalogMinPrice && price <= catalogMaxPrice;
+        });
+        if (sort === 'price-asc') products.sort((a, b) => Number(a.price) - Number(b.price));
+        else if (sort === 'price-desc') products.sort((a, b) => Number(b.price) - Number(a.price));
+        else if (sort === 'stock-desc') products.sort((a, b) => Number(b.stock) - Number(a.stock));
+        else if (sort === 'sold-desc') products.sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
+        else if (sort === 'rating-count-desc') products.sort((a, b) => Number(b.rating_count || 0) - Number(a.rating_count || 0));
+        else if (sort === 'favorite-count-desc') products.sort((a, b) => Number(b.favorite_count || 0) - Number(a.favorite_count || 0));
+        else products.sort((a, b) => String(a.name).localeCompare(String(b.name), 'id'));
+        document.getElementById('catalogResultsCount').textContent = `${products.length} produk`;
+        if (products.length === 0) {
+            container.innerHTML = '<div class="catalog-empty-state"><span class="empty-icon"><i class="bi bi-search"></i></span><h2>Produk belum ditemukan</h2><p>Ubah kata kunci atau filter untuk melihat produk lainnya.</p></div>';
+            return;
+        }
+        container.innerHTML = products.map(product => {
+            const detailUrl = isPreview ? `/katalog/preview/produk/${Number(product.id)}/` : escapeHtml(product.detail_url);
+            const rating = Number(product.average_rating || 0);
+            const reviewCount = Number(product.review_count || 0);
+            const reviewSummary = reviewCount ? `<span class="product-rating"><i class="bi bi-star-fill" aria-hidden="true"></i> ${rating.toLocaleString('id-ID', {minimumFractionDigits:1, maximumFractionDigits:1})} <small>(${reviewCount})</small></span>` : '<span class="product-rating product-rating-empty">Belum ada ulasan</span>';
+            return `<article class="product-card">
+                <a class="product-card-art-link" href="${detailUrl}" aria-label="Lihat detail ${escapeHtml(product.name)}">${productArt(product.name, product.image_url)}</a>
+                <div class="product-card-body">
+                    <div class="product-card-overline"><p class="product-category">${escapeHtml(product.category || 'Lainnya')}</p>${Number(product.stock) > 0 ? '<span class="product-availability">Tersedia</span>' : '<span class="product-availability is-out">Habis</span>'}</div>
+                    <a class="product-title-link" href="${detailUrl}"><h2>${escapeHtml(product.name)}</h2></a>
+                    <div class="product-card-rating">${reviewSummary}<span>${Number(product.weight_grams).toLocaleString('id-ID')} g</span></div>
+                    <div class="product-card-meta"><strong>${formatCatalogPrice(product.price)}</strong><span>Stok ${Number(product.stock).toLocaleString('id-ID')}</span></div>
+                    <div class="product-card-actions">
+                        ${canShop ? `<button class="catalog-add-button" type="button" onclick="addToCart(${Number(product.id)})" aria-label="Tambah ${escapeHtml(product.name)} ke keranjang" ${product.stock < 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/><path d="M12 10h5m-2.5-2.5v5"/></svg></button>` : isPreview ? '<button class="catalog-add-button" type="button" disabled aria-label="Pembelian dinonaktifkan"><i class="bi bi-eye" aria-hidden="true"></i></button>' : (!isAuthenticated && !isAdmin) ? `<a class="catalog-add-button" href="${escapeHtml(loginUrl)}?next=${encodeURIComponent(window.location.pathname + window.location.search)}" aria-label="Masuk untuk membeli"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/><path d="M12 10h5m-2.5-2.5v5"/></svg></a>` : `<a class="catalog-detail-button" href="${detailUrl}">Lihat detail <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>`}
+                    </div>
+                    ${isAdmin && !isPreview ? `<button class="btn btn-info admin-edit-product" type="button" data-id="${Number(product.id)}" data-name="${escapeHtml(product.name)}" data-description="${escapeHtml(product.description)}" data-price-b2c="${Number(product.price_b2c)}" data-price-b2b="${Number(product.price_b2b)}" data-stock="${Number(product.stock)}" data-weight="${Number(product.weight_grams)}">Edit Produk</button>` : ''}
+                </div>
+            </article>`;
+        }).join('');
+        document.querySelectorAll('.admin-edit-product').forEach(button => button.addEventListener('click', () => openProductModal(button)));
     }
     async function loadProducts() {
-        const query = document.getElementById('searchInput').value;
+        if (catalogLoaded) { renderProducts(); return; }
         const container = document.getElementById('productContainer');
+        container.innerHTML = '<div class="catalog-loading-state" role="status">Memuat produk GreenLoop...</div>';
         try {
-            const response = await fetch(`${productEndpoint}?search=${encodeURIComponent(query)}`);
+            const response = await fetch(productEndpoint);
             if (!response.ok) throw new Error('Gagal memuat katalog.');
             const data = await response.json();
-            const products = data.products || [];
-            document.getElementById('catalogResultsCount').textContent = `${products.length} produk`;
-            if (products.length === 0) {
-                container.innerHTML = '<div class="catalog-empty-state"><span class="empty-icon">⌕</span><h2>Produk belum ditemukan</h2><p>Tidak ada produk yang cocok. Coba kata kunci lain.</p></div>';
-                return;
-            }
-            container.innerHTML = products.map(product => `
-                <article class="product-card">
-                    <a class="product-card-art-link" href="${isPreview ? `/katalog/preview/produk/${Number(product.id)}/` : escapeHtml(product.detail_url)}" aria-label="Lihat detail ${escapeHtml(product.name)}">${productArt(product.name, product.image_url)}</a>
-                    <div class="product-card-body">
-                        <p class="product-category">Sabun eco-enzyme</p>
-                        <a class="product-title-link" href="${isPreview ? `/katalog/preview/produk/${Number(product.id)}/` : escapeHtml(product.detail_url)}"><h2>${escapeHtml(product.name)}</h2></a>
-                        <p class="product-description">${escapeHtml(product.description)}</p>
-                        <div class="product-card-meta"><strong>Rp ${Number(product.price).toLocaleString('id-ID')}</strong><span>${product.stock > 0 ? `Stok ${product.stock}` : 'Stok habis'}</span></div>
-                        <div class="product-card-actions">
-                            <a class="btn btn-outline" href="${isPreview ? `/katalog/preview/produk/${Number(product.id)}/` : escapeHtml(product.detail_url)}">Detail</a>
-                            ${canShop ? `<button class="btn btn-primary" type="button" onclick="addToCart(${Number(product.id)})" ${product.stock < 1 ? 'disabled' : ''}>Tambah ke Keranjang</button>` : isPreview ? `<button class="btn btn-primary" type="button" disabled>Tambah ke Keranjang</button>` : (!isAuthenticated && !isAdmin) ? `<a class="btn btn-primary" href="${escapeHtml(loginUrl)}?next=${encodeURIComponent(window.location.pathname + window.location.search)}">Masuk untuk membeli</a>` : ''}
-                        </div>
-                        ${isAdmin && !isPreview ? `<button class="btn btn-info admin-edit-product" type="button" data-id="${Number(product.id)}" data-name="${escapeHtml(product.name)}" data-description="${escapeHtml(product.description)}" data-price-b2c="${Number(product.price_b2c)}" data-price-b2b="${Number(product.price_b2b)}" data-stock="${Number(product.stock)}" data-weight="${Number(product.weight_grams)}">Edit Produk</button>` : ''}
-                    </div>
-                </article>`).join('');
-            document.querySelectorAll('.admin-edit-product').forEach(button => button.addEventListener('click', () => openProductModal(button)));
+            catalogProducts = data.products || [];
+            catalogLoaded = true;
+            const prices = catalogProducts.map(product => Number(product.price || 0));
+            absoluteMinPrice = prices.length ? Math.min(...prices) : 0;
+            absoluteMaxPrice = prices.length ? Math.max(...prices) : 0;
+            catalogMinPrice = absoluteMinPrice; catalogMaxPrice = absoluteMaxPrice;
+            const minControl = document.getElementById('catalogMinPrice');
+            const maxControl = document.getElementById('catalogMaxPrice');
+            [minControl, maxControl].forEach(control => { control.min = absoluteMinPrice; control.max = absoluteMaxPrice; control.step = Math.max(1, Math.round((absoluteMaxPrice - absoluteMinPrice) / 100)); });
+            minControl.value = absoluteMinPrice; maxControl.value = absoluteMaxPrice; updatePriceLabels();
+            renderCategoryFilters();
+            renderProducts();
         } catch (error) {
+            container.innerHTML = '<div class="catalog-empty-state"><h2>Katalog belum dapat dimuat</h2><p>Periksa koneksi lalu coba lagi.</p></div>';
             showMessage('Katalog belum dapat dimuat', error.message || 'Periksa koneksi lalu coba lagi.');
         }
     }
@@ -92,7 +201,7 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Produk tidak dapat ditambahkan.');
-            cartCountElement.textContent = data.count;
+            if (cartCountElement) cartCountElement.textContent = data.count;
             showMessage('Masuk ke keranjang', 'Produk berhasil ditambahkan ke keranjang belanja.');
         } catch (error) { showMessage('Belum berhasil', error.message); }
     }
@@ -122,5 +231,8 @@
             loadProducts();
         } catch (error) { showMessage('Gagal menyimpan', error.message); }
     }
+    document.getElementById('catalogMinPrice').addEventListener('input', event => { catalogMinPrice = Math.min(Number(event.target.value), catalogMaxPrice); event.target.value = catalogMinPrice; updatePriceLabels(); renderProducts(); });
+    document.getElementById('catalogMaxPrice').addEventListener('input', event => { catalogMaxPrice = Math.max(Number(event.target.value), catalogMinPrice); event.target.value = catalogMaxPrice; updatePriceLabels(); renderProducts(); });
+    document.getElementById('resetCatalogFilters').addEventListener('click', () => { showFavoritesOnly = false; selectedCatalogCategories.clear(); catalogMinPrice = absoluteMinPrice; catalogMaxPrice = absoluteMaxPrice; document.getElementById('catalogMinPrice').value = absoluteMinPrice; document.getElementById('catalogMaxPrice').value = absoluteMaxPrice; document.getElementById('searchInput').value = ''; document.getElementById('catalogSort').value = 'default'; updatePriceLabels(); renderCategoryFilters(); renderProducts(); });
     document.addEventListener('DOMContentLoaded', loadProducts);
 </script>

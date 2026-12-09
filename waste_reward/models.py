@@ -25,7 +25,8 @@ class RewardVoucher(models.Model):
         default=Target.MITRA,
     )
     value_label = models.CharField(max_length=40)
-    points_cost = models.PositiveIntegerField()
+    points_cost = models.PositiveIntegerField(default=0)
+    minimum_subtotal = models.PositiveIntegerField(default=0)
     description = models.CharField(max_length=160, blank=True)
     valid_days = models.PositiveSmallIntegerField(default=30)
     is_active = models.BooleanField(default=True)
@@ -35,8 +36,11 @@ class RewardVoucher(models.Model):
         ordering = ('sort_order', 'points_cost')
         constraints = [
             models.CheckConstraint(
-                condition=Q(points_cost__gt=0),
-                name='wr_voucher_cost_positive',
+                condition=(
+                    Q(target='consumer', points_cost=0)
+                    | Q(target__in=('mitra', 'all'), points_cost__gt=0)
+                ),
+                name='wr_voucher_cost_matches_audience',
             ),
             models.CheckConstraint(
                 condition=Q(valid_days__gt=0),
@@ -45,6 +49,9 @@ class RewardVoucher(models.Model):
         ]
 
     def __str__(self):
+        if self.target == self.Target.CONSUMER:
+            minimum = f'{self.minimum_subtotal:,}'.replace(',', '.')
+            return f'{self.title} (min. Rp{minimum})'
         return f'{self.title} ({self.points_cost} poin)'
 
 

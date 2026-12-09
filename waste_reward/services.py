@@ -12,6 +12,27 @@ from .models import RewardTransaction, RewardVoucher, UserVoucher
 from .points import POINTS_PER_KILOGRAM, points_for_weight
 
 
+# Harus sama dengan aturan pesanan grosir di catalog (cart["count"] >= 24).
+WHOLESALE_MIN_ITEMS = 24
+
+
+def format_rupiah(amount):
+    """Rp dengan titik ribuan ala Indonesia: format_rupiah(50000) -> "Rp50.000"."""
+    return 'Rp' + f'{int(amount):,}'.replace(',', '.')
+
+
+def pickup_description(weight_kg, pickup_reference):
+    """Teks riwayat poin untuk Mitra, tanpa referensi internal database."""
+    kg = f'{weight_kg:.1f}'
+    if kg.endswith('.0'):
+        kg = kg[:-2]
+    text = f'Setoran limbah terverifikasi · {kg.replace(".", ",")} kg'
+    match = re.fullmatch(r'scheduling\.pickupschedule:(\d+)', str(pickup_reference))
+    if match:
+        text += f' · Pikap #{match.group(1)}'
+    return text
+
+
 class InsufficientPoints(Exception):
     """Raised when a member does not have enough points for a voucher."""
 
@@ -83,7 +104,7 @@ def award_verified_pickup(user, kilograms, pickup_reference):
         points_delta=points,
         balance_after=balance,
         weight_kg=weight,
-        description=f'Setoran terverifikasi · {pickup_reference}',
+        description=pickup_description(weight, pickup_reference),
         source_reference=pickup_reference,
     )
 
@@ -115,7 +136,8 @@ def redeem_voucher(user, voucher_id):
         points_spent=voucher.points_cost,
         expires_at=timezone.now() + timedelta(days=voucher.valid_days),
     )
-    RewardTransaction.objects.create(
+    # Disimpan di objek hasil agar pemanggil (mis. API) tidak perlu query ulang.
+    user_voucher.redemption_transaction = RewardTransaction.objects.create(
         user=user,
         kind=RewardTransaction.Kind.REDEMPTION,
         points_delta=-voucher.points_cost,
@@ -144,31 +166,121 @@ def _label_amount(value_label):
     return Decimal(digits)
 
 
+_NUMBER = re.compile(r'\d+(?:[,.]\d+)?')
+
+
+def _percentage(value_label):
+    match = _NUMBER.search(value_label)
+    if not match:
+        raise ValueError('Persentase voucher tidak dapat dibaca.')
+    percentage = Decimal(match.group().replace(',', '.'))
+    if percentage <= 0 or percentage > 100:
+        raise ValueError('Persentase voucher harus di antara 1% dan 100%.')
+    return percentage
+
+
+def _percent_of(subtotal, percentage):
+    return (subtotal * percentage / Decimal('100')).quantize(
+        Decimal('1'), rounding=ROUND_DOWN,
+    )
+
+
+def _goods_discount(value_label, subtotal):
+    """Diskon barang dari label: nominal ("Rp 10.000") atau persen ("15%").
+
+    Satu aturan untuk voucher Mitra maupun Konsumen, jadi voucher "Mitra dan
+    Konsumen" memberi potongan yang sama ke keduanya.
+    """
+    label = value_label.strip()
+    if '%' in label:
+        return _percent_of(subtotal, _percentage(label))
+    return min(subtotal, _label_amount(label))
+
+
+def voucher_value_error(kind, value_label):
+    """Pesan kesalahan bila label nilai tidak cocok dengan jenis voucher.
+
+    Dipakai form admin web dan API admin agar voucher yang tidak bisa dihitung
+    saat checkout tidak pernah tersimpan. Mengembalikan None bila valid.
+    """
+    label = (value_label or '').strip()
+    try:
+        if kind == RewardVoucher.Kind.SHIPPING:
+            if '%' in label:
+                return 'Voucher gratis ongkir harus berupa nominal, mis. Rp 15.000.'
+            _label_amount(label)
+        elif kind == RewardVoucher.Kind.WHOLESALE:
+            if '%' not in label:
+                return 'Voucher grosir B2B harus berupa persen, mis. 10%.'
+            _percentage(label)
+        elif '%' in label:
+            _percentage(label)
+        else:
+            _label_amount(label)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+def _require_minimum_subtotal(voucher, subtotal):
+    if subtotal < voucher.minimum_subtotal:
+        raise VoucherUnavailable(
+            f'Minimal belanja {format_rupiah(voucher.minimum_subtotal)} '
+            'untuk memakai voucher ini.'
+        )
+
+
 def _voucher_discounts(voucher, subtotal, shipping_cost, wholesale_order):
     if voucher.target == RewardVoucher.Target.CONSUMER:
         raise VoucherUnavailable('Voucher ini khusus untuk Konsumen.')
+    # Minimal belanja berlaku sama untuk Mitra dan Konsumen (voucher "Semua").
+    _require_minimum_subtotal(voucher, subtotal)
     goods_discount = Decimal('0')
     shipping_discount = Decimal('0')
 
     if voucher.kind == RewardVoucher.Kind.DISCOUNT:
-        goods_discount = min(subtotal, _label_amount(voucher.value_label))
+        goods_discount = _goods_discount(voucher.value_label, subtotal)
     elif voucher.kind == RewardVoucher.Kind.SHIPPING:
         shipping_discount = min(shipping_cost, _label_amount(voucher.value_label))
     elif voucher.kind == RewardVoucher.Kind.WHOLESALE:
         if not wholesale_order:
-            raise VoucherUnavailable('Voucher ini hanya berlaku untuk pesanan grosir B2B.')
-        match = re.search(r'\d+(?:[,.]\d+)?', voucher.value_label)
-        if not match:
-            raise ValueError('Persentase voucher tidak dapat dibaca.')
-        percentage = Decimal(match.group().replace(',', '.'))
-        goods_discount = (subtotal * percentage / Decimal('100')).quantize(
-            Decimal('1'),
-            rounding=ROUND_DOWN,
-        )
+            raise VoucherUnavailable(
+                'Voucher ini hanya berlaku untuk pesanan grosir B2B '
+                f'(minimal {WHOLESALE_MIN_ITEMS} produk).'
+            )
+        goods_discount = _percent_of(subtotal, _percentage(voucher.value_label))
     else:
         raise VoucherUnavailable('Jenis voucher ini belum dapat digunakan saat checkout.')
 
     return goods_discount, shipping_discount
+
+
+def _consumer_profile(user):
+    try:
+        profile = user.userprofile
+    except (AttributeError, ObjectDoesNotExist):
+        profile = None
+    if not getattr(user, 'is_authenticated', False) or not profile or profile.role != 'consumer':
+        raise PermissionDenied('Promo voucher ini hanya tersedia untuk Konsumen.')
+
+
+def _consumer_campaign_quote(voucher, subtotal, shipping_cost):
+    if voucher.target not in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL):
+        raise VoucherUnavailable('Voucher ini tidak berlaku untuk Konsumen.')
+    if voucher.kind != RewardVoucher.Kind.DISCOUNT:
+        raise VoucherUnavailable('Jenis voucher ini belum dapat digunakan Konsumen.')
+    _require_minimum_subtotal(voucher, subtotal)
+    goods_discount = _goods_discount(voucher.value_label, subtotal)
+    return {
+        'voucher': voucher,
+        'user_voucher': None,
+        'goods_discount': goods_discount,
+        'shipping_discount': Decimal('0'),
+        'subtotal': subtotal,
+        'shipping_cost': shipping_cost,
+        'total_due': max(Decimal('0'), subtotal - goods_discount + shipping_cost),
+        'campaign_voucher': True,
+    }
 
 
 def preview_voucher_at_checkout(
@@ -178,14 +290,28 @@ def preview_voucher_at_checkout(
     shipping_cost=0,
     wholesale_order=False,
 ):
-    """Validate an owned Mitra voucher and quote its discount without consuming it."""
-    _require_mitra(user)
+    """Quote an owned Mitra reward or an eligible Konsumen campaign voucher."""
     voucher_code = str(voucher_code or '').strip().upper()
     if not voucher_code:
         raise VoucherUnavailable('Masukkan kode voucher terlebih dahulu.')
     subtotal = _checkout_amount(subtotal, 'Subtotal')
     shipping_cost = _checkout_amount(shipping_cost, 'Ongkos kirim')
 
+    try:
+        role = user.userprofile.role
+    except (AttributeError, ObjectDoesNotExist):
+        role = None
+    if role == 'consumer':
+        _consumer_profile(user)
+        voucher = RewardVoucher.objects.filter(
+            code__iexact=voucher_code,
+            is_active=True,
+        ).first()
+        if voucher is None:
+            raise VoucherUnavailable('Voucher tidak ditemukan atau sudah tidak aktif.')
+        return _consumer_campaign_quote(voucher, subtotal, shipping_cost)
+
+    _require_mitra(user)
     try:
         user_voucher = UserVoucher.objects.select_related('voucher').get(
             user=user,
@@ -200,22 +326,18 @@ def preview_voucher_at_checkout(
         raise VoucherUnavailable('Masa berlaku voucher sudah habis.')
 
     goods_discount, shipping_discount = _voucher_discounts(
-        user_voucher.voucher,
-        subtotal,
-        shipping_cost,
-        wholesale_order,
+        user_voucher.voucher, subtotal, shipping_cost, wholesale_order,
     )
-    total_due = max(
-        Decimal('0'),
-        subtotal - goods_discount + shipping_cost - shipping_discount,
-    )
+    total_due = max(Decimal('0'), subtotal - goods_discount + shipping_cost - shipping_discount)
     return {
         'voucher': user_voucher,
+        'user_voucher': user_voucher,
         'goods_discount': goods_discount,
         'shipping_discount': shipping_discount,
         'subtotal': subtotal,
         'shipping_cost': shipping_cost,
         'total_due': total_due,
+        'campaign_voucher': False,
     }
 
 
@@ -233,7 +355,6 @@ def apply_voucher_at_checkout(
     Call this inside the checkout's outer transaction together with order creation,
     so an invalid voucher rolls back the order as well.
     """
-    _require_mitra(user)
     order_reference = str(order_reference or '').strip()
     if not order_reference:
         raise ValueError('Referensi pesanan wajib diisi.')
@@ -243,6 +364,22 @@ def apply_voucher_at_checkout(
     subtotal = _checkout_amount(subtotal, 'Subtotal')
     shipping_cost = _checkout_amount(shipping_cost, 'Ongkos kirim')
 
+    try:
+        role = user.userprofile.role
+    except (AttributeError, ObjectDoesNotExist):
+        role = None
+    if role == 'consumer':
+        _consumer_profile(user)
+        voucher = RewardVoucher.objects.select_for_update().filter(
+            code__iexact=str(voucher_code or '').strip(), is_active=True,
+        ).first()
+        if voucher is None:
+            raise VoucherUnavailable('Voucher tidak ditemukan atau sudah tidak aktif.')
+        if UserVoucher.objects.filter(used_order_reference=order_reference).exists():
+            raise VoucherUnavailable('Pesanan ini sudah menggunakan voucher.')
+        return _consumer_campaign_quote(voucher, subtotal, shipping_cost)
+
+    _require_mitra(user)
     try:
         user_voucher = UserVoucher.objects.select_for_update().select_related(
             'voucher'

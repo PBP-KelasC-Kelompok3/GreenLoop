@@ -1,22 +1,66 @@
 {% extends 'catalog/base_catalog.html' %}
-{% block title %}Lacak Pesanan | GreenLoop{% endblock title %}
+{% load static %}
+{% block title %}Pesanan Saya | GreenLoop{% endblock title %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/order_history.css' %}?v=4">{% if not is_mitra %}<link rel="stylesheet" href="{% static 'css/order_reviews.css' %}?v=1"><script src="{% static 'js/order_reviews.js' %}?v=2" defer></script>{% endif %}{% endblock extra_head %}
 {% block content %}
 <div class="commerce-page orders-page page-wrap">
-    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{% if is_mitra %}{% url 'mitra_dashboard' %}{% else %}{% url 'home' %}{% endif %}">{% if is_mitra %}Dashboard Mitra{% else %}Beranda{% endif %}</a><span>›</span><span aria-current="page">Lacak Pesanan</span></nav>
-    <div class="page-title-row"><div><p class="catalog-kicker">Riwayat belanja</p><h1>Lacak Pesanan</h1><p class="catalog-subtitle">Pantau pembayaran dan status pengiriman pesananmu.</p></div></div>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{% if is_mitra %}{% url 'mitra_dashboard' %}{% else %}{% url 'home' %}{% endif %}">{% if is_mitra %}Dashboard Mitra{% else %}Beranda{% endif %}</a><span>&rsaquo;</span><span aria-current="page">Pesanan Saya</span></nav>
+    <div class="page-title-row"><div><p class="catalog-kicker">Riwayat belanja</p><h1>Pesanan Saya</h1><p class="catalog-subtitle">Pantau pembayaran, pengiriman, dan ulasan pesananmu.</p></div></div>
+    {% if messages %}<div class="order-flash-list">{% for message in messages %}<div class="order-flash order-flash-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}</div>{% endif %}
     {% if orders %}
     <div class="orders-list">
         {% for order in orders %}
-        <a class="order-list-card" href="{% url 'katalog:order_tracking' order.order_id %}">
-            <div><span class="order-id-label">Pesanan</span><strong>#{{ order.order_id|slice:":12" }}</strong><small>{{ order.created_at|date:"d M Y, H:i" }}</small></div>
-            <div><span class="order-id-label">Status</span><strong class="status-pill status-{{ order.status|lower }}">{{ order.get_status_display }}</strong><small>{{ order.get_payment_status_display }}</small></div>
-            <div><span class="order-id-label">Total</span><strong>Rp {{ order.total_amount|floatformat:0 }}</strong><small>{{ order.items.count }} produk</small></div>
-            <span class="order-card-arrow" aria-hidden="true">→</span>
-        </a>
+        <div class="order-list-entry">
+            <a class="order-list-card" href="{% url 'katalog:order_tracking' order.order_id %}">
+                <span class="order-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 4v4h8V4M8 13h8M8 17h5"/></svg></span>
+                <div class="order-list-identity"><span class="order-id-label">Pesanan &middot; {{ order.created_at|date:"d M Y, H:i" }}</span><strong>#{{ order.order_id|upper }}</strong></div>
+                <div class="order-list-state"><span class="order-id-label">Status pesanan</span><strong class="status-pill status-{{ order.status|lower }}">{{ order.get_status_display }}</strong><small>{{ order.get_payment_status_display }}</small></div>
+                <div class="order-list-total"><span class="order-id-label">Total pesanan</span><strong>Rp {{ order.total_amount|floatformat:0 }}</strong><small>{{ order.items.count }} produk</small></div>
+                <span class="order-card-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+            <section class="order-items-panel" aria-label="Isi pesanan">
+                <div class="order-items-heading"><strong>Isi paket</strong><span>{{ order.items.count }} produk</span></div>
+                <div class="order-items-list">
+                    {% for item in order.items.all %}
+                    <div class="order-product-row"><span class="order-product-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><span class="order-product-info"><strong>{{ item.product_name }}</strong><small>{{ item.quantity }} &times; Rp {{ item.unit_price|floatformat:0 }} / pcs</small></span><b>Rp {{ item.line_total|floatformat:0 }}</b></div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% if not is_mitra and order.payment_status == 'PAID' and order.status == 'DELIVERED' or not is_mitra and order.payment_status == 'PAID' and order.status == 'PICKED_UP' %}
+                {% with first_item=order.items.all|first %}
+                {% if order.review %}
+                <section class="order-review-summary"><div class="order-review-heading"><span class="order-review-mark" aria-hidden="true">&#10084;</span><span><strong>Ulasanmu</strong><small>Terima kasih sudah berbagi cerita</small></span><span class="review-stars" aria-label="{{ order.review.rating }} dari 5 bintang">{% for _ in "12345" %}{% if forloop.counter <= order.review.rating %}&#9733;{% else %}&#9734;{% endif %}{% endfor %}</span></div>{% if order.review.comment %}<p class="order-review-quote">{{ order.review.comment }}</p>{% else %}<p class="order-review-quote order-review-quote--empty">Terima kasih sudah memberikan rating untuk pesanan ini.</p>{% endif %}</section>
+                {% else %}
+                <div class="order-review-invite"><span><strong>Sudah menerima pesanan ini?</strong><small>{% if first_item %}Bagikan pengalamanmu tentang {{ first_item.product_name }}.{% else %}Ceritakan pengalaman belanjamu di GreenLoop.{% endif %}</small></span><button type="button" class="review-open-button" data-review-open data-review-dialog="review-dialog-{{ forloop.counter }}">Beri ulasan</button></div>
+                <dialog class="review-dialog" id="review-dialog-{{ forloop.counter }}" aria-labelledby="review-title-{{ forloop.counter }}">
+                    <form class="review-dialog-form" method="post" action="{% url 'katalog:submit_order_review' order.order_id %}">
+                        {% csrf_token %}
+                        <h2 id="review-title-{{ forloop.counter }}">Bagaimana pengalamanmu?</h2>
+                        <p class="review-dialog-product">{{ first_item.product_name|default:"Produk GreenLoop" }}</p>
+                        <fieldset class="review-rating-fieldset">
+                            <legend class="visually-hidden">Pilih rating 1 sampai 5 bintang</legend>
+                            <div class="review-rating-options">
+                                {% for rating in "54321" %}
+                                    <input id="review-{{ forloop.parentloop.counter }}-{{ rating }}" type="radio" name="rating" value="{{ rating }}" required>
+                                    <label for="review-{{ forloop.parentloop.counter }}-{{ rating }}" aria-label="{{ rating }} bintang">&#9733;</label>
+                                {% endfor %}
+                            </div>
+                            <span class="review-rating-caption" data-rating-caption>Pilih ratingmu</span>
+                        </fieldset>
+                        <label class="review-comment-label" for="review-comment-{{ forloop.counter }}">Ceritakan pengalamanmu (opsional)</label>
+                        <textarea id="review-comment-{{ forloop.counter }}" name="comment" maxlength="500" rows="3" placeholder="Apa yang paling kamu suka dari produk ini?" data-review-comment></textarea>
+                        <div class="review-char-count"><span data-review-count>0</span>/500</div>
+                        <div class="review-dialog-actions"><button type="button" class="review-later-button" data-review-close>Nanti</button><button type="submit" class="review-submit-button">Kirim ulasan</button></div>
+                    </form>
+                </dialog>
+                {% endif %}
+                {% endwith %}
+            {% endif %}
+        </div>
         {% endfor %}
     </div>
     {% else %}
-    <section class="cart-empty-state"><span class="empty-icon">⌕</span><h2>Belum ada pesanan</h2><p>Pesanan yang dibuat akan muncul di sini.</p><a class="btn btn-primary" href="{% url 'katalog:katalog_page' %}">Jelajahi Katalog</a></section>
+    <section class="cart-empty-state"><span class="empty-icon">&#128722;</span><h2>Belum ada pesanan</h2><p>Pesanan yang dibuat akan muncul di sini.</p><a class="btn btn-primary" href="{% url 'katalog:katalog_page' %}">Jelajahi Katalog</a></section>
     {% endif %}
 </div>
 {% endblock content %}

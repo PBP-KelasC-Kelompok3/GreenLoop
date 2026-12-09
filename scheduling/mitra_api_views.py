@@ -29,6 +29,8 @@ def _pickup_payload(pickup):
         courier_name = courier.get_full_name() or courier.username
     return {
         'id': pickup.pk,
+        'waste_type': pickup.waste_type,
+        'waste_types': pickup.waste_types or [pickup.waste_type],
         'waste_type_label': pickup.get_waste_type_display(),
         'estimated_weight': pickup.estimated_weight,
         'pickup_date': pickup.pickup_date.isoformat(),
@@ -36,6 +38,7 @@ def _pickup_payload(pickup):
         'armada': pickup.armada,
         'status': pickup.status,
         'status_label': pickup.get_status_display(),
+        'cancellation_reason': pickup.cancellation_reason,
         'courier_name': courier_name,
     }
 
@@ -46,6 +49,9 @@ def mitra_dashboard(request):
         return JsonResponse({'detail': 'Silakan login terlebih dahulu.'}, status=401)
     if not _mitra_role(request.user):
         return JsonResponse({'detail': 'Dashboard ini hanya tersedia untuk akun Mitra.'}, status=403)
+
+    from .pickup_expiry import expire_missed_pickups
+    expire_missed_pickups(mitra=request.user)
 
     pickups = PickupSchedule.objects.filter(mitra=request.user)
     completed = pickups.filter(status='COMPLETED')
