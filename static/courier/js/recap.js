@@ -114,13 +114,12 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    // Pencarian mitra: menunggu 350 ms setelah berhenti mengetik agar tidak memuat di setiap huruf
+    /* ================== PENCARIAN MITRA ================== */
     filterForm.elements.q.addEventListener("input", function () {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(function () { load(1); }, 350);
     });
 
-    // Menekan Enter di kolom cari tidak me-reload halaman
     filterForm.addEventListener("submit", function (event) {
         event.preventDefault();
         load(1);

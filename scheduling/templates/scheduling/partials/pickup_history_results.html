@@ -1,4 +1,4 @@
-<div class="card history-card shadow-sm p-4 mb-4 bg-white">
+<div class="card history-card shadow-sm mb-4 bg-white">
   <div class="table-responsive">
     <table class="table table-history align-middle table-hover mb-0">
       <thead>
@@ -10,25 +10,66 @@
       <tbody>
         {% for pickup in pickups %}
         <tr id="pickup-row-{{ pickup.pk }}">
-          <td class="fw-bold">PK-{{ pickup.pk|stringformat:"04d" }}</td>
-          <td><div>{{ pickup.pickup_date|date:"d M Y" }}</div><small class="text-muted">{{ pickup.pickup_time_slot }}</small></td>
-          <td>{{ pickup.estimated_weight }} kg</td>
-          <td>{% if pickup.actual_weight %}{{ pickup.actual_weight }} kg{% else %}&mdash;{% endif %}</td>
-          <td>{{ pickup.armada }}</td>
-          <td>
+          <td class="mobile-history-cell" colspan="9">
+            <article class="mobile-pickup-card status-card--{{ pickup.status|lower }}">
+              <div class="mobile-pickup-top">
+                <span class="mobile-pickup-icon">
+                  {% if pickup.status == 'CANCELLED' or pickup.status == 'REJECTED' %}<i class="bi bi-x-lg"></i>
+                  {% elif pickup.status == 'COMPLETED' %}<i class="bi bi-check-lg"></i>
+                  {% else %}<i class="bi bi-truck"></i>{% endif %}
+                </span>
+                <div class="mobile-pickup-main">
+                  <strong>PK-{{ pickup.pk|stringformat:"04d" }}</strong>
+                  <small>{{ pickup.pickup_date|date:"j M" }} · {{ pickup.pickup_time_slot }} WIB</small>
+                </div>
+                {% if pickup.status == 'COMPLETED' %}<span class="mobile-pickup-points">+{{ pickup.points }}<small>poin</small></span>{% endif %}
+                <span class="mobile-pickup-status">
+                  {% if pickup.status == 'COMPLETED' %}Selesai
+                  {% elif pickup.status == 'CANCELLED' %}Dibatalkan
+                  {% elif pickup.status == 'PENDING' %}Menunggu Verifikasi
+                  {% elif pickup.status == 'APPROVED' %}Disetujui
+                  {% elif pickup.status == 'IN_PROGRESS' or pickup.status == 'SCHEDULED' %}Dijadwalkan
+                  {% else %}Ditolak{% endif %}
+                </span>
+              </div>
+              <div class="mobile-pickup-description">{{ pickup.get_waste_type_display }} · {{ pickup.estimated_weight }} kg</div>
+              <div class="mobile-pickup-armada">Armada: {{ pickup.armada }}{% if pickup.actual_weight %}<span>Berat aktual {{ pickup.actual_weight }} kg</span>{% endif %}</div>
+              <div class="mobile-pickup-progress" aria-label="Tahap penjemputan">
+                <div class="mobile-progress-step {% if pickup.status == 'PENDING' or pickup.status == 'REJECTED' or pickup.status == 'CANCELLED' %}is-current{% else %}is-done{% endif %}"><i class="bi {% if pickup.status == 'REJECTED' or pickup.status == 'CANCELLED' %}bi-x-lg{% else %}bi-check-lg{% endif %}"></i><small>Verifikasi foto</small></div>
+                <span class="mobile-progress-line {% if pickup.status != 'PENDING' and pickup.status != 'REJECTED' and pickup.status != 'CANCELLED' %}is-done{% endif %}"></span>
+                <div class="mobile-progress-step {% if pickup.status == 'APPROVED' or pickup.status == 'SCHEDULED' %}is-current{% elif pickup.status == 'IN_PROGRESS' or pickup.status == 'COMPLETED' %}is-done{% endif %}"><i class="bi bi-truck"></i><small>Kurir ditugaskan</small></div>
+                <span class="mobile-progress-line {% if pickup.status == 'IN_PROGRESS' or pickup.status == 'COMPLETED' %}is-done{% endif %}"></span>
+                <div class="mobile-progress-step {% if pickup.status == 'IN_PROGRESS' %}is-current{% elif pickup.status == 'COMPLETED' %}is-done{% endif %}"><i class="bi bi-recycle"></i><small>Dijemput</small></div>
+                <span class="mobile-progress-line {% if pickup.status == 'COMPLETED' %}is-done{% endif %}"></span>
+                <div class="mobile-progress-step {% if pickup.status == 'COMPLETED' %}is-done{% endif %}"><i class="bi bi-check-lg"></i><small>Selesai</small></div>
+              </div>
+              {% if pickup.status == 'CANCELLED' or pickup.status == 'REJECTED' %}
+                <div class="mobile-pickup-alert">{{ pickup.cancellation_reason|default:pickup.notes|default:'Pengajuan belum dapat diproses. Silakan ajukan kembali dengan jadwal baru.' }}</div>
+                <a href="{% url 'create_pickup' %}" class="mobile-pickup-retry"><i class="bi bi-arrow-counterclockwise"></i> Ajukan ulang dengan jadwal baru</a>
+              {% endif %}
+            </article>
+          </td>
+          <td class="desktop-history-cell fw-bold">PK-{{ pickup.pk|stringformat:"04d" }}</td>
+          <td class="desktop-history-cell"><div>{{ pickup.pickup_date|date:"d M Y" }}</div><small class="text-muted">{{ pickup.pickup_time_slot }}</small></td>
+          <td class="desktop-history-cell">{{ pickup.estimated_weight }} kg</td>
+          <td class="desktop-history-cell">{% if pickup.actual_weight %}{{ pickup.actual_weight }} kg{% else %}&mdash;{% endif %}</td>
+          <td class="desktop-history-cell">{{ pickup.armada }}</td>
+          <td class="desktop-history-cell">
             {% if pickup.waste_photo %}
               <img src="{{ pickup.waste_photo.url }}" alt="Foto pengajuan PK-{{ pickup.pk }}" class="border shadow-sm history-thumb-img">
             {% else %}<span class="text-muted small">&mdash;</span>{% endif %}
           </td>
-          <td>
+          <td class="desktop-history-cell">
             {% if pickup.status == 'COMPLETED' %}<span class="badge bg-success-subtle text-success rounded-pill">Selesai</span>
+            {% elif pickup.status == 'CANCELLED' %}<span class="badge bg-danger-subtle text-danger rounded-pill">Dibatalkan</span>
             {% elif pickup.status == 'PENDING' %}<span class="badge bg-warning-subtle text-warning rounded-pill">Menunggu Verifikasi</span>
             {% elif pickup.status == 'IN_PROGRESS' or pickup.status == 'SCHEDULED' %}<span class="badge bg-info-subtle text-info rounded-pill">Dalam Perjalanan</span>
             {% elif pickup.status == 'APPROVED' %}<span class="badge bg-primary-subtle text-primary rounded-pill">Disetujui</span>
             {% else %}<span class="badge bg-danger-subtle text-danger rounded-pill">Ditolak</span>{% endif %}
+            {% if pickup.status == 'CANCELLED' and pickup.cancellation_reason %}<div class="small text-danger mt-1">{{ pickup.cancellation_reason }}</div>{% endif %}
           </td>
-          <td class="text-end fw-semibold text-success">{% if pickup.status == 'COMPLETED' %}+{{ pickup.points }}{% else %}&mdash;{% endif %}</td>
-          <td>
+          <td class="desktop-history-cell text-end fw-semibold text-success">{% if pickup.status == 'COMPLETED' %}+{{ pickup.points }}{% else %}&mdash;{% endif %}</td>
+          <td class="desktop-history-cell">
             {% if pickup.status == 'PENDING' %}
               <div class="d-flex gap-1">
                 <a href="{% url 'edit_pickup' pickup.pk %}" class="btn btn-sm btn-outline-secondary" aria-label="Ubah PK-{{ pickup.pk }}"><i class="bi bi-pencil"></i></a>
@@ -39,6 +80,7 @@
                   <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Hapus PK-{{ pickup.pk }}"><i class="bi bi-trash"></i></button>
                 </form>
               </div>
+            {% elif pickup.status == 'CANCELLED' %}<a href="{% url 'create_pickup' %}" class="btn btn-sm btn-outline-success">Ajukan ulang</a>
             {% else %}<span class="text-muted">&mdash;</span>{% endif %}
           </td>
         </tr>

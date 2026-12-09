@@ -35,7 +35,7 @@
         first.textContent = data.is_max_level ? 'Level tertinggi' : `Menuju ${data.next_level}`;
         second.textContent = data.is_max_level
             ? 'Platinum'
-            : `${data.balance_display} / ${data.next_threshold}`;
+            : `${data.membership_points_display} / ${data.next_threshold}`;
         levelCopy.replaceChildren(first, second);
 
         const progress = document.getElementById('reward-level-progress');

@@ -23,10 +23,13 @@ class CourierProfileForm(forms.Form):
         error_messages={"required": "Nama lengkap wajib diisi."},
     )
     username = forms.CharField(
-        required=False,
+        required=True,
         max_length=150,
         validators=User._meta.get_field("username").validators,
-        error_messages={"max_length": "Username maksimal 150 karakter."},
+        error_messages={
+            "required": "Username wajib diisi.",
+            "max_length": "Username maksimal 150 karakter.",
+        },
     )
     email = forms.EmailField(
         error_messages={
@@ -51,7 +54,12 @@ class CourierProfileForm(forms.Form):
 
     def clean_full_name(self):
         # Merapikan spasi berlebih, contoh: "  Budi   Santoso " -> "Budi Santoso"
-        return " ".join(self.cleaned_data["full_name"].split())
+        name = " ".join(self.cleaned_data["full_name"].split())
+        if not name or not name[0].isalpha() or not all(char.isalpha() or char in " '-." for char in name):
+            raise forms.ValidationError(
+                "Nama lengkap hanya boleh berisi huruf, spasi, tanda hubung, apostrof, atau titik."
+            )
+        return name
 
     def clean_username(self):
         username = (self.cleaned_data.get("username") or self.user.username).strip()
@@ -111,6 +119,14 @@ class CourierPasswordForm(PasswordChangeForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.error_messages["required"] = "Wajib diisi."
+
+    def clean_new_password2(self):
+        password = super().clean_new_password2()
+        if password and password == self.cleaned_data.get("old_password"):
+            raise forms.ValidationError(
+                "Kata sandi baru harus berbeda dari kata sandi saat ini."
+            )
+        return password
 
 
 class CommaDecimalField(forms.DecimalField):

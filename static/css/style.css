@@ -995,3 +995,56 @@ main { min-height: 70vh; }
     }
 
 }
+
+
+/* Consumer dashboard preview on the shared GreenLoop home page */
+.consumer-home-panel { max-width:1280px; margin:0 auto; padding:30px 40px 24px; }
+.consumer-home-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; margin-bottom:20px; }
+.consumer-home-heading h2 { margin:.25rem 0 .35rem; color:var(--forest); font-size:clamp(1.55rem,3vw,2.2rem); letter-spacing:-.045em; }
+.consumer-home-heading p { margin:0; color:var(--muted); }
+.consumer-home-heading > .btn { flex:none; border-radius:14px; box-shadow:0 8px 18px rgba(0,138,95,.15); }
+.consumer-home-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.consumer-home-card { min-width:0; padding:22px; border:1px solid #e1eadd; border-radius:22px; background:#fff; box-shadow:0 10px 28px rgba(24,66,42,.065); }
+.consumer-home-card-title { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.consumer-home-icon { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:15px; color:#1d6844; background:#e8f4e9; font-size:1.25rem; }
+.consumer-home-icon--warm { color:#9b6424; background:#fff1d9; }
+.consumer-home-card-title h3 { margin:0; font-size:1.08rem; letter-spacing:-.02em; }
+.consumer-home-card-title p { margin:2px 0 0; color:var(--muted); font-size:.8rem; }
+.consumer-order-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-top:1px solid #e8eee6; color:inherit; text-decoration:none; transition:padding .18s ease,color .18s ease; }
+.consumer-order-row:hover { padding-inline:7px; }
+.consumer-order-row:hover strong { color:#20744d; }
+.consumer-order-row strong,.consumer-order-row small { display:block; }
+.consumer-order-row small,.consumer-review-row small { margin-top:3px; color:var(--muted); font-size:.78rem; }
+.consumer-order-status { flex:none; max-width:48%; padding:6px 10px; border-radius:999px; background:#eef2ed; color:#596a5d; font-size:.72rem; font-weight:700; text-align:center; }
+.consumer-order-status.status-paid,.consumer-order-status.status-processing { background:#e7f0ff; color:#3869ad; }
+.consumer-order-status.status-packed,.consumer-order-status.status-courier_booked { background:#fff0d8; color:#9b6424; }
+.consumer-order-status.status-shipped { background:#e8e8ff; color:#6555a3; }
+.consumer-order-status.status-delivered,.consumer-order-status.status-picked_up { background:#e1f4e7; color:#287a49; }
+.consumer-order-status.status-ready_for_pickup,.consumer-order-status.status-courier_booked { background:#e9f5d9; color:#547629; }
+.consumer-order-status.status-pending { background:#fff3d9; color:#896526; }
+.consumer-order-status.status-cancelled { background:#fff0ee; color:#b4433b; }
+.consumer-review-row { padding:13px 0; border-top:1px solid #e8eee6; }
+.consumer-review-top { display:flex; justify-content:space-between; gap:10px; align-items:center; }
+.consumer-review-stars { color:#e3a32e; letter-spacing:.08em; white-space:nowrap; }
+.consumer-review-row p { margin:6px 0 0; color:#526457; font-size:.88rem; line-height:1.55; }
+.consumer-review-date { display:block; margin-top:7px; color:#879487; font-size:.72rem; }
+.consumer-home-empty { padding:18px; border-radius:16px; color:#718071; background:#f0f6ee; font-size:.88rem; }
+.consumer-home-link { display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:12px; border-top:1px solid #e8eee6; color:#1d6844; font-size:.85rem; font-weight:700; text-decoration:none; }
+.consumer-home-link:hover { color:#12442c; }
+@media (max-width:760px) { .consumer-home-panel { padding:25px 20px 18px; } .consumer-home-grid { grid-template-columns:1fr; gap:14px; } .consumer-home-heading { align-items:flex-start; flex-direction:column; gap:14px; } .consumer-home-card { padding:18px; border-radius:18px; } }
+@media (max-width:420px) { .consumer-order-row { align-items:flex-start; flex-direction:column; } .consumer-order-status { max-width:100%; } }
+
+.consumer-profile-page { padding:42px 20px; background:radial-gradient(ellipse at 12% 0%,#e7f3e8 0,transparent 48%); }
+.consumer-profile-page .profile-card { max-width:760px; padding:clamp(24px,5vw,42px); border:1px solid #e4ece2; border-radius:24px; box-shadow:0 14px 38px rgba(20,61,39,.08); }
+.consumer-profile-page .profile-card h1 { margin-bottom:8px; color:var(--forest); text-align:left; font-size:clamp(1.7rem,4vw,2.25rem); letter-spacing:-.04em; }
+.consumer-profile-page .profile-info { margin:24px 0; padding:4px 18px; border:1px solid #e8eee6; border-radius:16px; background:#fbfdf9; }
+.consumer-profile-page .profile-info p { align-items:center; margin:0; border-color:#e8eee6; }
+.consumer-profile-page .profile-info p:last-child { border-bottom:0; }
+.consumer-profile-page .profile-info strong { color:#758477; font-weight:500; }
+.consumer-profile-page .profile-info span { color:#174b31; font-weight:700; text-align:right; overflow-wrap:anywhere; }
+.consumer-profile-page .auth-form { display:grid; gap:12px; }
+.consumer-profile-page .auth-form h2 { color:#203d2d; }
+.consumer-profile-page .auth-form .field { margin:0; }
+.consumer-profile-page .auth-form input { min-height:46px; border:1px solid #dfe9dc; border-radius:12px; }
+.consumer-profile-page .auth-form .btn { justify-self:start; min-width:180px; border-radius:12px; }
+@media (max-width:600px) { .consumer-profile-page { padding:24px 14px; } .consumer-profile-page .profile-info p { align-items:flex-start; flex-direction:column; gap:2px; } .consumer-profile-page .profile-info span { text-align:left; } }

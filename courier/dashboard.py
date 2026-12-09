@@ -20,7 +20,7 @@ MONTHS_FULL = [
 ]
 
 # Kunci di URL (?periode=...) -> label tombol
-RANGES = {"7": "7 Hari", "30": "30 Hari", "365": "12 Bulan"}
+RANGES = {"7": "Per Minggu", "30": "Per Bulan", "365": "Per Tahun"}
 DEFAULT_RANGE = "365"
 
 # ---------- Format angka (titik ribuan, koma desimal) ----------

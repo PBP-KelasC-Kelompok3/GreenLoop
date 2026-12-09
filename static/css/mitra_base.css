@@ -51,7 +51,7 @@ body {
 
 .user-avatar {
   width: 36px; height: 36px;
-  background: var(--forest);
+  background: var(--primary);
   color: var(--white);
   font-size: .75rem;
   font-weight: 600;

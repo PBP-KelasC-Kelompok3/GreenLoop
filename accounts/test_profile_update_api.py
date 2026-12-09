@@ -292,3 +292,86 @@ class ProfileUpdateAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('plate_number', response.json())
+
+    def test_mitra_can_set_depok_address_and_location_before_locking(self):
+        mitra = self.create_user('mitra_unlock', role='mitra')
+        profile = MitraProfile.objects.create(user=mitra, location_locked=False)
+        self.login(mitra)
+
+        response = self.patch_with_csrf({
+            'provinsi': 'Jawa Barat',
+            'kota': 'Depok',
+            'kecamatan': 'Beji',
+            'kelurahan': 'Pondok Cina',
+            'address_detail': 'Jl. Margonda Raya No. 10',
+            'latitude': -6.4,
+            'longitude': 106.8,
+        })
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        profile.refresh_from_db()
+        self.assertEqual(profile.kota, 'Depok')
+        self.assertEqual(profile.address_detail, 'Jl. Margonda Raya No. 10')
+        self.assertEqual(profile.latitude, -6.4)
+        self.assertEqual(profile.longitude, 106.8)
+        self.assertTrue(profile.location_locked)
+        self.assertTrue(response.json()['mitra_profile']['location_locked'])
+
+    def test_mitra_location_must_be_paired_and_inside_depok(self):
+        mitra = self.create_user('mitra_bounds', role='mitra')
+        MitraProfile.objects.create(user=mitra, location_locked=False)
+        self.login(mitra)
+
+        missing_pair = self.patch_with_csrf({'latitude': -6.4})
+        self.assertEqual(missing_pair.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('longitude', missing_pair.json())
+
+        outside_depok = self.patch_with_csrf({'latitude': -6.2, 'longitude': 106.8})
+        self.assertEqual(outside_depok.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('latitude', outside_depok.json())
+
+    def test_mitra_cannot_modify_locked_address_or_unlock_location(self):
+        mitra = self.create_user('mitra_locked_edit', role='mitra')
+        profile = MitraProfile.objects.create(
+            user=mitra,
+            business_name='Kopi Lama',
+            provinsi='Jawa Barat',
+            kota='Depok',
+            kecamatan='Beji',
+            kelurahan='Kukusan',
+            address_detail='Jl. Kukusan No. 1',
+            latitude=-6.4,
+            longitude=106.8,
+            location_locked=True,
+        )
+        self.login(mitra)
+
+        unlock_resp = self.patch_with_csrf({'location_locked': False})
+        self.assertEqual(unlock_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('location_locked', unlock_resp.json())
+
+        move_resp = self.patch_with_csrf({'latitude': -6.39, 'longitude': 106.82})
+        self.assertEqual(move_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('latitude', move_resp.json())
+
+        addr_resp = self.patch_with_csrf({'address_detail': 'Jl. Berubah'})
+        self.assertEqual(addr_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('address_detail', addr_resp.json())
+
+        # Flutter sends unchanged locked address/coordinates alongside business edits.
+        same_loc_resp = self.patch_with_csrf({
+            'business_name': 'Kopi Baru',
+            'provinsi': 'Jawa Barat',
+            'kota': 'Depok',
+            'kecamatan': 'Beji',
+            'kelurahan': 'Kukusan',
+            'address_detail': 'Jl. Kukusan No. 1',
+            'latitude': -6.4,
+            'longitude': 106.8,
+            'location_locked': True,
+        })
+        self.assertEqual(same_loc_resp.status_code, status.HTTP_200_OK)
+        profile.refresh_from_db()
+        self.assertEqual(profile.business_name, 'Kopi Baru')
+        self.assertEqual(profile.latitude, -6.4)
+        self.assertEqual(profile.longitude, 106.8)

@@ -20,6 +20,7 @@ urlpatterns = [
     path('keranjang/', views.cart_page, name='cart'),
     path('checkout/', views.checkout_page, name='checkout'),
     path('pesanan/', views.orders_page, name='orders'),
+    path('pesanan/<str:order_id>/ulasan/', views.submit_order_review, name='submit_order_review'),
     path('admin/pesanan/', views.admin_orders_page, name='admin_orders'),
     path('admin/pesanan/<str:order_id>/update/', views.update_admin_order, name='update_admin_order'),
     path('pesanan/<str:order_id>/', views.order_tracking, name='order_tracking'),
@@ -35,6 +36,7 @@ urlpatterns = [
     path('api/cart/add/', drf_legacy_view(views.add_to_cart, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='add_to_cart'),
     path('api/cart/<int:product_id>/', drf_legacy_view(views.update_cart_item, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='update_cart_item'),
     path('api/shipping/destinations/', drf_legacy_view(views.search_destinations_api, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='search_destinations'),
+    path('api/shipping/geocode/', views.geocode_address_api, name='geocode_address'),
     path('api/shipping/calculate/', drf_legacy_view(views.calculate_shipping_api, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='calculate_shipping'),
     path('api/orders/create/', drf_legacy_view(views.create_order, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='create_order'),
     path('api/orders/', drf_legacy_view(views.get_orders, ['GET'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='get_orders'),
@@ -43,6 +45,7 @@ urlpatterns = [
     path('api/orders/<str:order_id>/review/', api_review_views.ConsumerOrderReviewAPIView.as_view(), name='consumer_order_review'),
     path('api/admin/orders/', drf_legacy_view(views.admin_orders_api, ['GET'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_orders'),
     path('api/admin/orders/<str:order_id>/', drf_legacy_view(views.update_admin_order_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_update_order'),
+    path('api/admin/orders/<str:order_id>/simulate-delivery/', drf_legacy_view(views.simulate_admin_order_delivery_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_simulate_order_delivery'),
     path('api/orders/<str:order_id>/refresh-payment/', drf_legacy_view(views.refresh_order_payment, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='refresh_order_payment'),
     path('api/payment/notification/', drf_legacy_view(views.midtrans_notification, ['POST']), name='midtrans_notification'),
 ]

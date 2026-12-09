@@ -1,35 +1,96 @@
 {% extends 'admin/base_admin.html' %}
 {% block title %}Kelola Pesanan | Dashboard Admin{% endblock title %}
 {% block admin_content %}
-<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
-  <div><p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">Dashboard Admin</p><h3 class="fw-bold text-dark mb-1">Pesanan</h3><p class="text-muted small mb-0">Perbarui pembayaran, proses packing, serah terima ekspedisi, atau pengambilan Mitra.</p></div>
-  <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2">{{ orders|length }} pesanan</span>
-</div>
-<section class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-  {% if orders %}
-  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
-    <thead class="table-light"><tr><th>Pesanan</th><th>Pembeli</th><th>Pembayaran</th><th>Item &amp; Total</th><th>Pengiriman</th><th>Perbarui</th></tr></thead>
-    <tbody>{% for order in orders %}
-      <tr>
-        <td><strong>#{{ order.order_id|slice:":12" }}</strong><div class="small text-muted">{{ order.created_at|date:"d M Y, H:i" }}</div></td>
-        <td>{{ order.user.get_full_name|default:order.user.username }}</td>
-        <td><span class="badge {% if order.payment_status == 'PAID' %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ order.get_payment_status_display }}</span><div class="small text-muted mt-1">{{ order.get_status_display }}</div></td>
-        <td>{{ order.items.count }} item<div class="fw-semibold">Rp {{ order.total_amount|floatformat:0 }}</div></td>
-        <td>{% if order.fulfillment_method == 'self_pickup' %}<span class="badge bg-info-subtle text-info-emphasis">Ambil sendiri</span><div class="small text-muted mt-1">{{ order.pickup_date|date:"d M Y"|default:"Tanggal belum dipilih" }}</div>{% else %}<span class="badge bg-primary-subtle text-primary-emphasis">{{ order.courier_name|default:"Ekspedisi" }} {{ order.courier_service }}</span><div class="small text-muted mt-1">{{ order.tracking_number|default:"Resi belum diinput" }}</div>{% endif %}</td>
-        <td style="min-width: 250px"><form method="post" action="{% url 'katalog:update_admin_order' order.order_id %}" class="d-flex flex-column gap-2">
+<div class="admin-orders-page">
+  <div class="admin-orders-heading d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div>
+      <p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">Dashboard Admin</p>
+      <h3 class="fw-bold text-dark mb-1">Pesanan</h3>
+      <p class="text-muted small mb-0">Pantau pembayaran, pengiriman, dan proses pengambilan pesanan.</p>
+    </div>
+    <span class="admin-orders-count"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i>{{ orders|length }} pesanan</span>
+  </div>
+
+  <section class="admin-order-list" aria-label="Daftar pesanan">
+    {% if orders %}
+      {% for order in orders %}
+      <article class="admin-order-card">
+        <header class="admin-order-card-head">
+          <div class="admin-order-identity">
+            <span class="admin-order-icon"><i class="bi bi-bag-check" aria-hidden="true"></i></span>
+            <div><strong>#{{ order.order_id|slice:":12" }}</strong><span>{{ order.created_at|date:"d M Y, H:i" }}</span></div>
+          </div>
+          <div class="admin-order-badges">
+            <span class="admin-order-payment {% if order.payment_status == 'PAID' %}is-paid{% endif %}"><i class="bi {% if order.payment_status == 'PAID' %}bi-check-circle-fill{% else %}bi-clock-history{% endif %}" aria-hidden="true"></i>{{ order.get_payment_status_display }}</span>
+            <span class="admin-order-status">{{ order.get_status_display }}</span>
+          </div>
+        </header>
+
+        <div class="admin-order-details">
+          <div class="admin-order-detail"><span class="admin-order-label">Pembeli</span><strong>{{ order.user.get_full_name|default:order.user.username }}</strong></div>
+          <div class="admin-order-detail"><span class="admin-order-label">Ringkasan</span><strong>{{ order.items.count }} item</strong><b>Rp {{ order.total_amount|floatformat:0 }}</b></div>
+          <div class="admin-order-detail admin-order-shipping">
+            <span class="admin-order-label">Pengiriman</span>
+            {% if order.fulfillment_method == 'self_pickup' %}
+              <span class="admin-fulfillment-badge is-pickup"><i class="bi bi-shop" aria-hidden="true"></i>Ambil sendiri</span>
+              <span class="admin-order-muted">Jadwal: {{ order.pickup_date|date:"d M Y"|default:"Belum dipilih" }}</span>
+            {% else %}
+              <span class="admin-fulfillment-badge"><i class="bi bi-truck" aria-hidden="true"></i>{{ order.courier_name|default:"Ekspedisi" }}{% if order.courier_service %} · {{ order.courier_service }}{% endif %}</span>
+              <span class="admin-order-muted">Resi: {{ order.tracking_number|default:"Belum diinput" }}</span>
+              <span class="admin-order-address">{{ order.recipient_name }} · {{ order.shipping_address }} · {{ order.destination_label }}</span>
+              {% if order.delivery_latitude or order.delivery_longitude %}<a class="admin-order-map-link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ order.delivery_latitude }}&amp;mlon={{ order.delivery_longitude }}#map=18/{{ order.delivery_latitude }}/{{ order.delivery_longitude }}"><i class="bi bi-geo-alt" aria-hidden="true"></i>Lihat titik pengiriman</a>{% endif %}
+            {% endif %}
+          </div>
+          <div class="admin-order-items">
+            <h4><i class="bi bi-box-seam" aria-hidden="true"></i>Isi pesanan untuk dikemas</h4>
+            <ul>
+              {% for item in order.items.all %}
+              <li>
+                <div class="admin-order-product-copy"><strong>{{ item.product_name }}</strong><span>{% if item.product %}{{ item.product.category }}{% else %}Kategori tidak tersedia{% endif %}</span></div>
+                <span class="admin-order-unit-price">Rp {{ item.unit_price|floatformat:0 }} × {{ item.quantity }} unit</span>
+                <strong class="admin-order-line-total">Rp {{ item.line_total|floatformat:0 }}</strong>
+              </li>
+              {% empty %}<li class="admin-order-no-items">Rincian item tidak tersedia untuk pesanan ini.</li>{% endfor %}
+            </ul>
+          </div>
+        </div>
+
+        <form method="post" action="{% url 'katalog:update_admin_order' order.order_id %}" class="admin-order-update">
           {% csrf_token %}
-          <select class="form-select form-select-sm" name="status" aria-label="Status pesanan">
-            <option value="{{ order.status }}">{{ order.get_status_display }} (tetap)</option>
-            {% if order.next_admin_status %}<option value="{{ order.next_admin_status }}">Lanjut ke {{ order.next_admin_label }}</option>{% endif %}
-          </select>
-          {% if order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' %}<input class="form-control form-control-sm" type="text" name="tracking_number" value="{{ order.tracking_number }}" maxlength="100" placeholder="Masukkan nomor resi JNE/J&T" aria-label="Nomor resi ekspedisi">{% else %}<input type="hidden" name="tracking_number" value="{{ order.tracking_number }}">{% endif %}
-          <button class="btn btn-success btn-sm rounded-pill align-self-start px-3" type="submit">Simpan</button>
-        </form></td>
-      </tr>
-    {% endfor %}</tbody>
-  </table></div>
-  {% else %}
-  <div class="text-center py-5"><i class="bi bi-receipt text-success fs-1"></i><h5 class="fw-bold mt-3">Belum ada pesanan</h5><p class="text-muted mb-0">Pesanan konsumen dan Mitra akan muncul di sini setelah checkout.</p></div>
-  {% endif %}
-</section>
+          <label class="admin-order-label" for="order-status-{{ forloop.counter }}">Perbarui status</label>
+          <div class="admin-status-choices" role="radiogroup" aria-label="Pilih status pesanan">
+            <label class="admin-status-choice"><input type="radio" name="status" value="{{ order.status }}" checked><span><i class="bi bi-check-circle" aria-hidden="true"></i><span><strong>Tetap</strong><small>{{ order.get_status_display }}</small></span></span></label>
+            {% if order.next_admin_status %}<label class="admin-status-choice"><input type="radio" name="status" value="{{ order.next_admin_status }}"><span><i class="bi bi-arrow-right-circle" aria-hidden="true"></i><span><strong>Lanjutkan</strong><small>{{ order.next_admin_label }}</small></span></span></label>{% endif %}
+          </div>
+          {% if order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' %}
+            <input class="form-control" type="text" name="tracking_number" value="{{ order.tracking_number }}" maxlength="100" placeholder="Masukkan nomor resi JNE/J&amp;T" aria-label="Nomor resi ekspedisi">
+          {% else %}<input type="hidden" name="tracking_number" value="{{ order.tracking_number }}">{% endif %}
+          <div class="admin-order-actions">
+            <button class="btn btn-success" type="submit"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Simpan</button>
+            {% if allow_delivery_simulation and order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' and order.tracking_number %}<button class="btn btn-outline-primary" type="button" data-simulate-delivery="{% url 'katalog:api_admin_simulate_order_delivery' order.order_id %}"><i class="bi bi-truck me-1" aria-hidden="true"></i>Simulasikan terkirim</button>{% endif %}
+          </div>
+        </form>
+      </article>
+      {% endfor %}
+    {% else %}
+      <div class="admin-orders-empty"><span><i class="bi bi-receipt" aria-hidden="true"></i></span><h5>Belum ada pesanan</h5><p>Pesanan konsumen dan Mitra akan muncul di sini setelah checkout.</p></div>
+    {% endif %}
+  </section>
+</div>
 {% endblock admin_content %}
+
+{% block extra_js %}
+{% if allow_delivery_simulation %}<script>
+document.querySelectorAll('[data-simulate-delivery]').forEach(button => button.addEventListener('click', async () => {
+  if (!confirm('Tandai pesanan ini terkirim dan diterima dalam simulasi proyek?')) return;
+  button.disabled = true;
+  try {
+    const csrf = button.closest('form').querySelector('[name=csrfmiddlewaretoken]').value;
+    const response = await fetch(button.dataset.simulateDelivery, {method:'POST', headers:{'X-CSRFToken':csrf}});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Status pengiriman tidak dapat disimulasikan.');
+    window.location.reload();
+  } catch (error) { alert(error.message); button.disabled = false; }
+}));
+</script>{% endif %}
+{% endblock extra_js %}

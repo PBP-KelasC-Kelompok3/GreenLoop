@@ -99,6 +99,45 @@
         showToast.timer = setTimeout(function () { els.toast.hidden = true; }, 4000);
     }
 
+    // Tampilkan foto asli di atas halaman; tutup lewat tombol, latar, atau Escape.
+    function openPhotoViewer(url) {
+        var closeButton = el("button", {
+            type: "button",
+            class: "route-photo-viewer-close",
+            "aria-label": "Tutup foto"
+        }, [icon("x")]);
+        var image = el("img", {
+            class: "route-photo-viewer-image",
+            src: url,
+            alt: "Foto limbah mitra ukuran penuh"
+        });
+        var viewer = el("div", {
+            class: "route-photo-viewer",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": "Foto pickup ukuran penuh"
+        }, [image, closeButton]);
+
+        function closeViewer() {
+            viewer.remove();
+            document.body.classList.remove("has-route-photo-viewer");
+            document.removeEventListener("keydown", handleKeydown);
+        }
+        function handleKeydown(event) {
+            if (event.key === "Escape") closeViewer();
+        }
+
+        closeButton.addEventListener("click", closeViewer);
+        viewer.addEventListener("click", function (event) {
+            if (event.target === viewer) closeViewer();
+        });
+        document.addEventListener("keydown", handleKeydown);
+        document.body.classList.add("has-route-photo-viewer");
+        document.body.appendChild(viewer);
+        closeButton.focus();
+        refreshIcons();
+    }
+
     /* ===== Daftar titik ===== */
 
     function renderList() {
@@ -163,13 +202,36 @@
             fact("Estimasi", s.estKg + " kg"),
             fact("Armada", s.vehicle)
         ]));
+        var photoThumb;
+        if (s.photoUrl) {
+            photoThumb = el("a", {
+                class: "route-photo-thumb",
+                href: s.photoUrl,
+                target: "_blank",
+                rel: "noopener",
+                title: "Lihat foto limbah ukuran penuh",
+                "aria-label": "Lihat foto limbah mitra ukuran penuh"
+            }, [el("img", { src: s.photoUrl, alt: "Foto limbah dari mitra" })]);
+            photoThumb.addEventListener("click", function (event) {
+                event.preventDefault();
+                openPhotoViewer(s.photoUrl);
+            });
+        } else {
+            photoThumb = el("span", "route-photo-thumb route-photo-thumb--empty", [icon("image")]);
+        }
         els.detail.appendChild(el("div", "route-photo", [
-            el("span", "route-photo-thumb"),
+            photoThumb,
             el("span", "", [
-                el("strong", { text: "Foto terverifikasi admin" }),
-                el("small", { text: s.photoNote })
+                el("strong", { text: s.photoUrl ? "Foto limbah mitra" : "Foto tidak tersedia" }),
+                el("small", { text: s.photoUrl ? "Foto pengajuan yang diverifikasi admin" : "Mitra belum mengunggah foto untuk pickup ini." })
             ])
         ]));
+        if (s.photoNote) {
+            els.detail.appendChild(el("p", "route-photo-note", [
+                el("strong", { text: "Catatan mitra: " }),
+                document.createTextNode(s.photoNote)
+            ]));
+        }
 
         if (s.status === "done") {
             els.detail.appendChild(el("p", "route-done-note", [

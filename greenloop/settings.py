@@ -85,24 +85,12 @@ if "*" in ALLOWED_HOSTS:
 
 CSRF_TRUSTED_ORIGINS = _env_list(
     "CSRF_TRUSTED_ORIGINS",
-    default=[
-        "http://localhost:51447",
-        "http://127.0.0.1:51447",
-        "http://localhost:53172",
-        "http://127.0.0.1:53172",
-        "http://localhost:55123",
-        "http://127.0.0.1:55123",
-    ] if not IS_DEPLOYMENT else None,
+    default=[] if not IS_DEPLOYMENT else None,
     required=IS_DEPLOYMENT,
 )
 CORS_ALLOWED_ORIGINS = _env_list(
     "CORS_ALLOWED_ORIGINS",
-    default=[
-        "http://localhost:53172",
-        "http://127.0.0.1:53172",
-        "http://localhost:55123",
-        "http://127.0.0.1:55123",
-    ] if not IS_DEPLOYMENT else None,
+    default=[] if not IS_DEPLOYMENT else None,
     required=IS_DEPLOYMENT,
 )
 if IS_DEPLOYMENT and any(
@@ -164,7 +152,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
+    'accounts.local_cors.LocalFlutterCsrfMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'courier.middleware.CourierApprovalMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -268,6 +256,15 @@ STORAGES = {
         'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
     },
 }
+
+# PWS rebuilds the application container on deployment, so STATIC_ROOT may not
+# exist when Gunicorn starts. Serve source static files through WhiteNoise's
+# finders in production instead of requiring a post-start collectstatic step.
+if IS_DEPLOYMENT:
+    WHITENOISE_USE_FINDERS = True
+    STORAGES["staticfiles"]["BACKEND"] = (
+        "django.contrib.staticfiles.storage.StaticFilesStorage"
+    )
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MEDIA_URL = '/media/'
