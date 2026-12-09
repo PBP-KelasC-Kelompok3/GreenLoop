@@ -18,7 +18,8 @@ from .api_serializers import (
 from .models import RewardTransaction, RewardVoucher, UserVoucher
 from .points import POINTS_PER_KILOGRAM, membership_progress
 from .services import (
-    InsufficientPoints, VoucherUnavailable, get_balance, get_lifetime_points,
+    WHOLESALE_MIN_ITEMS, InsufficientPoints, VoucherUnavailable, get_balance,
+    get_lifetime_points,
     preview_voucher_at_checkout, redeem_voucher,
 )
 
@@ -164,7 +165,10 @@ def check_voucher_code(request):
     elif owned.expires_at <= timezone.now():
         state, message = 'expired', 'Masa berlaku voucher sudah habis.'
     elif owned.voucher.kind == RewardVoucher.Kind.WHOLESALE:
-        state, message = 'active', 'Voucher aktif, khusus pesanan grosir B2B.'
+        state, message = 'active', (
+            'Voucher aktif, khusus pesanan grosir B2B '
+            f'(minimal {WHOLESALE_MIN_ITEMS} produk).'
+        )
     else:
         state, message = 'active', 'Voucher aktif dan bisa dipakai saat checkout.'
     return Response({

@@ -50,7 +50,8 @@ class RewardVoucher(models.Model):
 
     def __str__(self):
         if self.target == self.Target.CONSUMER:
-            return f'{self.title} (min. Rp{self.minimum_subtotal:,})'
+            minimum = f'{self.minimum_subtotal:,}'.replace(',', '.')
+            return f'{self.title} (min. Rp{minimum})'
         return f'{self.title} ({self.points_cost} poin)'
 
 

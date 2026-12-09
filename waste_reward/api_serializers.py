@@ -22,13 +22,16 @@ class UserVoucherSerializer(serializers.ModelSerializer):
     title = serializers.CharField(source='voucher.title', read_only=True)
     value_label = serializers.CharField(source='voucher.value_label', read_only=True)
     kind = serializers.CharField(source='voucher.kind', read_only=True)
+    minimum_subtotal = serializers.IntegerField(
+        source='voucher.minimum_subtotal', read_only=True,
+    )
     available = serializers.BooleanField(source='is_available', read_only=True)
 
     class Meta:
         model = UserVoucher
         fields = (
-            'id', 'code', 'title', 'value_label', 'kind', 'points_spent',
-            'acquired_at', 'expires_at', 'used_at', 'available',
+            'id', 'code', 'title', 'value_label', 'kind', 'minimum_subtotal',
+            'points_spent', 'acquired_at', 'expires_at', 'used_at', 'available',
         )
 
 
