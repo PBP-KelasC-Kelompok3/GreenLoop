@@ -145,6 +145,62 @@ def _label_amount(value_label):
     return Decimal(digits)
 
 
+_NUMBER = re.compile(r'\d+(?:[,.]\d+)?')
+
+
+def _percentage(value_label):
+    match = _NUMBER.search(value_label)
+    if not match:
+        raise ValueError('Persentase voucher tidak dapat dibaca.')
+    percentage = Decimal(match.group().replace(',', '.'))
+    if percentage <= 0 or percentage > 100:
+        raise ValueError('Persentase voucher harus di antara 1% dan 100%.')
+    return percentage
+
+
+def _percent_of(subtotal, percentage):
+    return (subtotal * percentage / Decimal('100')).quantize(
+        Decimal('1'), rounding=ROUND_DOWN,
+    )
+
+
+def _goods_discount(value_label, subtotal):
+    """Diskon barang dari label: nominal ("Rp 10.000") atau persen ("15%").
+
+    Satu aturan untuk voucher Mitra maupun Konsumen, jadi voucher "Mitra dan
+    Konsumen" memberi potongan yang sama ke keduanya.
+    """
+    label = value_label.strip()
+    if '%' in label:
+        return _percent_of(subtotal, _percentage(label))
+    return min(subtotal, _label_amount(label))
+
+
+def voucher_value_error(kind, value_label):
+    """Pesan kesalahan bila label nilai tidak cocok dengan jenis voucher.
+
+    Dipakai form admin web dan API admin agar voucher yang tidak bisa dihitung
+    saat checkout tidak pernah tersimpan. Mengembalikan None bila valid.
+    """
+    label = (value_label or '').strip()
+    try:
+        if kind == RewardVoucher.Kind.SHIPPING:
+            if '%' in label:
+                return 'Voucher gratis ongkir harus berupa nominal, mis. Rp 15.000.'
+            _label_amount(label)
+        elif kind == RewardVoucher.Kind.WHOLESALE:
+            if '%' not in label:
+                return 'Voucher grosir B2B harus berupa persen, mis. 10%.'
+            _percentage(label)
+        elif '%' in label:
+            _percentage(label)
+        else:
+            _label_amount(label)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
 def _voucher_discounts(voucher, subtotal, shipping_cost, wholesale_order):
     if voucher.target == RewardVoucher.Target.CONSUMER:
         raise VoucherUnavailable('Voucher ini khusus untuk Konsumen.')
@@ -152,20 +208,13 @@ def _voucher_discounts(voucher, subtotal, shipping_cost, wholesale_order):
     shipping_discount = Decimal('0')
 
     if voucher.kind == RewardVoucher.Kind.DISCOUNT:
-        goods_discount = min(subtotal, _label_amount(voucher.value_label))
+        goods_discount = _goods_discount(voucher.value_label, subtotal)
     elif voucher.kind == RewardVoucher.Kind.SHIPPING:
         shipping_discount = min(shipping_cost, _label_amount(voucher.value_label))
     elif voucher.kind == RewardVoucher.Kind.WHOLESALE:
         if not wholesale_order:
             raise VoucherUnavailable('Voucher ini hanya berlaku untuk pesanan grosir B2B.')
-        match = re.search(r'\d+(?:[,.]\d+)?', voucher.value_label)
-        if not match:
-            raise ValueError('Persentase voucher tidak dapat dibaca.')
-        percentage = Decimal(match.group().replace(',', '.'))
-        goods_discount = (subtotal * percentage / Decimal('100')).quantize(
-            Decimal('1'),
-            rounding=ROUND_DOWN,
-        )
+        goods_discount = _percent_of(subtotal, _percentage(voucher.value_label))
     else:
         raise VoucherUnavailable('Jenis voucher ini belum dapat digunakan saat checkout.')
 
@@ -190,19 +239,7 @@ def _consumer_campaign_quote(voucher, subtotal, shipping_cost):
         raise VoucherUnavailable(
             f'Minimal belanja Rp{voucher.minimum_subtotal:,} untuk memakai voucher ini.'
         )
-    value_label = voucher.value_label.strip()
-    if '%' in value_label:
-        match = re.search(r'\d+(?:[,.]\d+)?', value_label)
-        if not match:
-            raise ValueError('Persentase voucher tidak dapat dibaca.')
-        percentage = Decimal(match.group().replace(',', '.'))
-        if percentage <= 0 or percentage > 100:
-            raise ValueError('Persentase voucher harus di antara 1% dan 100%.')
-        goods_discount = (subtotal * percentage / Decimal('100')).quantize(
-            Decimal('1'), rounding=ROUND_DOWN,
-        )
-    else:
-        goods_discount = min(subtotal, _label_amount(value_label))
+    goods_discount = _goods_discount(voucher.value_label, subtotal)
     return {
         'voucher': voucher,
         'user_voucher': None,

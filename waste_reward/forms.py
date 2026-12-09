@@ -1,6 +1,7 @@
 from django import forms
 
 from .models import RewardVoucher
+from .services import voucher_value_error
 
 
 class RewardVoucherForm(forms.ModelForm):
@@ -14,6 +15,12 @@ class RewardVoucherForm(forms.ModelForm):
         )
         widgets = {
             'description': forms.Textarea(attrs={'rows': 3}),
+        }
+        help_texts = {
+            'value_label': (
+                'Diskon: nominal (Rp 10.000) atau persen (15%). '
+                'Gratis ongkir: nominal. Grosir B2B: persen.'
+            ),
         }
 
     def clean_code(self):
@@ -45,6 +52,11 @@ class RewardVoucherForm(forms.ModelForm):
             self.add_error('minimum_subtotal', 'Minimal belanja wajib diisi untuk voucher Konsumen.')
         if target in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL) and kind != RewardVoucher.Kind.DISCOUNT:
             self.add_error('kind', 'Voucher Konsumen saat ini hanya mendukung jenis Diskon.')
+        value_label = cleaned.get('value_label')
+        if kind and value_label:
+            value_error = voucher_value_error(kind, value_label)
+            if value_error:
+                self.add_error('value_label', value_error)
         return cleaned
 
     def clean_valid_days(self):

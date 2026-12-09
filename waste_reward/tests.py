@@ -24,7 +24,9 @@ from .services import (
     apply_voucher_at_checkout,
     award_verified_pickup,
     get_balance,
+    preview_voucher_at_checkout,
     redeem_voucher,
+    voucher_value_error,
 )
 from .points import membership_progress, membership_tier, points_for_weight
 
@@ -781,6 +783,9 @@ class RewardAdminSecurityTests(WasteRewardTestCase):
         self.client.force_login(self.staff)
 
     def test_voucher_admin_supports_catalog_crud_and_bulk_archive(self):
+        # Katalog bawaan sudah dihapus lewat migration; aksi massal Django
+        # admin hanya tampil bila ada minimal satu voucher.
+        self.make_voucher(code='admin-list-voucher')
         response = self.client.get(reverse('admin:waste_reward_rewardvoucher_changelist'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Aktifkan voucher terpilih')
@@ -1191,3 +1196,99 @@ class VoucherCodeCheckTests(WasteRewardTestCase):
     def test_mitra_only(self):
         self.client.force_login(self.make_user('konsumen-cek', role='consumer'))
         self.assertEqual(self.check('GLV-AB12CD34EF56').status_code, 403)
+
+
+class VoucherValueRuleTests(WasteRewardTestCase):
+    """Label nilai voucher dihitung sama untuk Mitra dan Konsumen."""
+
+    def test_mitra_percent_discount_is_a_percentage_not_rupiah(self):
+        mitra = self.make_user('mitra-percent')
+        voucher = self.make_voucher(code='diskon-persen', value_label='15%')
+        owned = self.make_owned_voucher(mitra, voucher, code='GLV-PERSEN15')
+
+        result = apply_voucher_at_checkout(
+            mitra, owned.code, 'ORDER-PERSEN', subtotal='200000'
+        )
+
+        # Dulu "15%" terbaca Rp15; seharusnya 15% dari Rp200.000.
+        self.assertEqual(result['goods_discount'], Decimal('30000'))
+        self.assertEqual(result['total_due'], Decimal('170000'))
+
+    def test_voucher_for_mitra_and_consumer_gives_the_same_discount(self):
+        mitra = self.make_user('mitra-all-target')
+        consumer = self.make_user('consumer-all-target', role='consumer')
+        voucher = RewardVoucher.objects.create(
+            code='promo-semua',
+            title='Promo semua',
+            kind=RewardVoucher.Kind.DISCOUNT,
+            target=RewardVoucher.Target.ALL,
+            value_label='10%',
+            points_cost=100,
+            minimum_subtotal=50000,
+        )
+        owned = self.make_owned_voucher(mitra, voucher, code='GLV-SEMUA10')
+
+        mitra_quote = preview_voucher_at_checkout(mitra, owned.code, '100000')
+        consumer_quote = preview_voucher_at_checkout(consumer, voucher.code, '100000')
+
+        self.assertEqual(mitra_quote['goods_discount'], Decimal('10000'))
+        self.assertEqual(consumer_quote['goods_discount'], Decimal('10000'))
+
+    def test_value_label_must_match_voucher_kind(self):
+        Kind = RewardVoucher.Kind
+        valid = (
+            (Kind.DISCOUNT, 'Rp 10.000'),
+            (Kind.DISCOUNT, '15%'),
+            (Kind.DISCOUNT, '12,5%'),
+            (Kind.SHIPPING, 's.d. Rp 15.000'),
+            (Kind.WHOLESALE, '10%'),
+        )
+        for kind, label in valid:
+            with self.subTest(kind=kind, label=label):
+                self.assertIsNone(voucher_value_error(kind, label))
+
+        invalid = (
+            (Kind.DISCOUNT, 'Gratis'),
+            (Kind.DISCOUNT, '150%'),
+            (Kind.SHIPPING, '50%'),
+            (Kind.WHOLESALE, 'Rp 20.000'),
+            (Kind.WHOLESALE, '0%'),
+        )
+        for kind, label in invalid:
+            with self.subTest(kind=kind, label=label):
+                self.assertIsNotNone(voucher_value_error(kind, label))
+
+    def test_admin_form_and_api_reject_unusable_value_label(self):
+        staff = User.objects.create_superuser(
+            username='value-admin', email='value@example.test', password='test-password'
+        )
+        self.client.force_login(staff)
+        payload = {
+            'code': 'ongkir-persen',
+            'title': 'Ongkir persen',
+            'kind': RewardVoucher.Kind.SHIPPING,
+            'target': RewardVoucher.Target.MITRA,
+            'value_label': '50%',
+            'points_cost': 100,
+            'minimum_subtotal': 0,
+            'description': '',
+            'valid_days': 30,
+            'is_active': 'on',
+            'sort_order': 1,
+        }
+
+        response = self.client.post(
+            reverse('waste_reward:create_voucher'),
+            payload,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('value_label', response.json()['errors'])
+
+        api_payload = {**payload, 'is_active': True}
+        response = self.client.post(
+            '/api/rewards/admin/vouchers/', api_payload, content_type='application/json'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('value_label', response.json())
+        self.assertFalse(RewardVoucher.objects.filter(code='ongkir-persen').exists())

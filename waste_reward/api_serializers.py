@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import RewardTransaction, RewardVoucher, UserVoucher
+from .services import voucher_value_error
 
 
 class RewardVoucherSerializer(serializers.ModelSerializer):
@@ -62,4 +63,8 @@ class AdminRewardVoucherSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'minimum_subtotal': 'Minimal belanja wajib diisi untuk voucher Konsumen.'})
         if target in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL) and kind != RewardVoucher.Kind.DISCOUNT:
             raise serializers.ValidationError({'kind': 'Voucher Konsumen saat ini hanya mendukung jenis Diskon.'})
+        value_label = attrs.get('value_label', getattr(self.instance, 'value_label', ''))
+        value_error = voucher_value_error(kind, value_label)
+        if value_error:
+            raise serializers.ValidationError({'value_label': value_error})
         return attrs
