@@ -41,6 +41,11 @@ REDEEM_QUERIES = 12
 
 
 class WasteRewardTestCase(TestCase):
+    def setUp(self):
+        super().setUp()
+        # Hitungan rate limit API disimpan di cache; jangan bocor antar test.
+        cache.clear()
+
     def make_user(self, username, role='mitra'):
         user = User.objects.create_user(username=username, password='test-password')
         user.userprofile.role = role
@@ -1352,3 +1357,36 @@ class RewardTextTests(WasteRewardTestCase):
         )
         self.assertIn('minimal 24 produk', response.json()['detail'])
         self.assertEqual(response.json()['voucher']['minimum_subtotal'], 0)
+
+
+class RewardApiThrottleTests(WasteRewardTestCase):
+    """Rate limit API Mitra: tukar 10/menit, cek kode 30/menit per akun."""
+
+    def setUp(self):
+        super().setUp()
+        self.mitra = self.make_user('mitra-throttle')
+        self.client.force_login(self.mitra)
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def test_redeem_is_limited_per_account(self):
+        voucher = self.make_voucher(points_cost=1000)  # poin tidak cukup -> 409
+        url = reverse('waste_reward_api:redeem', args=(voucher.pk,))
+        statuses = [self.client.post(url).status_code for _ in range(11)]
+        self.assertEqual(statuses[:10], [409] * 10)
+        self.assertEqual(statuses[10], 429)
+
+        # Akun lain punya jatah sendiri.
+        self.client.force_login(self.make_user('mitra-throttle-lain'))
+        self.assertEqual(self.client.post(url).status_code, 409)
+
+    def test_voucher_check_is_limited_per_account(self):
+        url = reverse('waste_reward_api:check_voucher')
+        statuses = [
+            self.client.get(url, {'code': 'GLV-ABCDEFGH'}).status_code
+            for _ in range(31)
+        ]
+        self.assertEqual(set(statuses[:30]), {404})
+        self.assertEqual(statuses[30], 429)
