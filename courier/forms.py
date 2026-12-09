@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.forms import SetPasswordForm
 from django.utils import timezone
 
 from .models import CourierProfile, WeightLog
@@ -107,12 +107,11 @@ class CourierPhotoForm(forms.Form):
     profile_photo = forms.ImageField(required=True)
 
 
-class CourierPasswordForm(PasswordChangeForm):
-    """Form Ganti Kata Sandi bawaan Django dengan pesan berbahasa Indonesia."""
+class CourierPasswordForm(SetPasswordForm):
+    """Form ganti kata sandi tanpa meminta kata sandi saat ini."""
 
     error_messages = {
         "password_mismatch": "Kata sandi baru dan konfirmasi tidak sama.",
-        "password_incorrect": "Kata sandi saat ini salah.",
     }
  
     def __init__(self, *args, **kwargs):
@@ -120,13 +119,14 @@ class CourierPasswordForm(PasswordChangeForm):
         for field in self.fields.values():
             field.error_messages["required"] = "Wajib diisi."
 
-    def clean_new_password2(self):
-        password = super().clean_new_password2()
-        if password and password == self.cleaned_data.get("old_password"):
+    def clean(self):
+        cleaned_data = super().clean()
+        password = cleaned_data.get("new_password2")
+        if password and self.user.check_password(password):
             raise forms.ValidationError(
-                "Kata sandi baru harus berbeda dari kata sandi saat ini."
+                {"new_password2": "Kata sandi baru harus berbeda dari kata sandi sebelumnya."}
             )
-        return password
+        return cleaned_data
 
 
 class CommaDecimalField(forms.DecimalField):

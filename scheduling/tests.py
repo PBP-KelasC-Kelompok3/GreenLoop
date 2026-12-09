@@ -177,7 +177,7 @@ class MitraProfileCrudTests(TestCase):
         MitraProfile.objects.create(user=self.mitra, latitude=-6.4, longitude=106.8, location_locked=True)
         response = self.client.post(reverse('create_pickup'), {
             'waste_type': 'FRUIT_VEG',
-            'estimated_weight': '3',
+            'estimated_weight': '5',
             'pickup_date': (timezone.localdate() + timedelta(days=1)).isoformat(),
             'pickup_time_slot': '08:00 - 10:00 WIB',
             'armada': 'Motor Box',
@@ -228,7 +228,7 @@ class MitraProfileCrudTests(TestCase):
         )
         response = self.client.post(reverse('create_pickup'), {
             'waste_type': 'FRUIT_VEG',
-            'estimated_weight': '4.5',
+            'estimated_weight': '5.5',
             'pickup_date': (timezone.localdate() + timedelta(days=1)).isoformat(),
             'pickup_time_slot': '08:00 - 10:00 WIB',
             'armada': 'Motor Box',
@@ -239,7 +239,7 @@ class MitraProfileCrudTests(TestCase):
         self.assertRedirects(response, reverse('mitra_dashboard'))
         pickup = PickupSchedule.objects.get(mitra=self.mitra)
         self.assertEqual(pickup.status, 'PENDING')
-        self.assertEqual(pickup.estimated_weight, 4.5)
+        self.assertEqual(pickup.estimated_weight, 5.5)
 
     def test_mitra_can_update_own_pending_pickup(self):
         pickup = self.make_pending_pickup()

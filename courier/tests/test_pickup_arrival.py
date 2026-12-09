@@ -26,10 +26,23 @@ class PickupArrivalTests(TestCase):
         cache.clear()
         self.osrm = patch("courier.maps._fetch_json", side_effect=offline)
         self.weather = patch("courier.route_views.current_weather", return_value=WEATHER)
+        self.expiry = patch("courier.route_views.expire_missed_pickups", return_value=0)
+        self.state_expiry = patch(
+            "scheduling.pickup_expiry.expire_missed_pickups", return_value=0
+        )
+        self.pickup_window = patch(
+            "courier.route_views.pickup_window_error", return_value=None
+        )
         self.osrm.start()
         self.weather.start()
+        self.expiry.start()
+        self.state_expiry.start()
+        self.pickup_window.start()
         self.addCleanup(self.osrm.stop)
         self.addCleanup(self.weather.stop)
+        self.addCleanup(self.expiry.stop)
+        self.addCleanup(self.state_expiry.stop)
+        self.addCleanup(self.pickup_window.stop)
 
         self.courier = make_approved_courier("arrival_courier")
         self.mitra = make_user("arrival_mitra", role="mitra")

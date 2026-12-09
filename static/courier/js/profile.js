@@ -138,14 +138,11 @@ document.addEventListener("DOMContentLoaded", function () {
             ready = Object.keys(errors).every(function (name) { return !errors[name]; }) &&
                 profileSnapshot(form) !== form.dataset.initialSnapshot;
         } else if (form.dataset.validate === "password") {
-            var oldPassword = form.elements.old_password.value;
             var newPassword = form.elements.new_password1.value;
             var confirmation = form.elements.new_password2.value;
             var errors = {
-                old_password: oldPassword ? "" : "Kata sandi saat ini wajib diisi.",
                 new_password1: !newPassword ? "Kata sandi baru wajib diisi." :
-                    (newPassword.length < 8 ? "Kata sandi minimal 8 karakter." :
-                    (newPassword === oldPassword ? "Kata sandi baru harus berbeda dari kata sandi saat ini." : "")),
+                    (newPassword.length < 8 ? "Kata sandi minimal 8 karakter." : ""),
                 new_password2: !confirmation ? "Konfirmasi kata sandi wajib diisi." :
                     (confirmation === newPassword ? "" : "Kata sandi baru tidak sama.")
             };

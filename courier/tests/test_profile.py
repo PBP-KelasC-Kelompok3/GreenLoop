@@ -21,6 +21,7 @@ from .helpers import PLAIN_STATIC, make_approved_courier, make_user
 
 VALID_PROFILE = {
     "full_name": "Budi Santoso",
+    "username": "budi",
     "email": "budi@greenloop.id",
     "plate_number": "B 1234 KZT",
     "vehicle_type": "pickup_bak",
@@ -134,6 +135,7 @@ class CourierProfileFormTests(TestCase):
         form = CourierProfileForm({}, user=self.user)
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors["full_name"], ["Nama lengkap wajib diisi."])
+        self.assertEqual(form.errors["username"], ["Username wajib diisi."])
         self.assertEqual(form.errors["email"], ["Email wajib diisi."])
         self.assertEqual(form.errors["plate_number"], ["Plat nomor wajib diisi."])
         self.assertEqual(form.errors["vehicle_type"], ["Jenis armada wajib dipilih."])
@@ -209,23 +211,31 @@ class CourierPasswordFormTests(TestCase):
 
     def test_valid(self):
         form = CourierPasswordForm(self.user, {
-            "old_password": "pw12345!",
             "new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD})
         self.assertTrue(form.is_valid())
 
     def test_error_messages_are_indonesian(self):
         form = CourierPasswordForm(self.user, {
-            "old_password": "salah",
             "new_password1": NEW_PASSWORD, "new_password2": "beda-sekali-1"})
         self.assertFalse(form.is_valid())
-        self.assertEqual(form.errors["old_password"], ["Kata sandi saat ini salah."])
         self.assertEqual(form.errors["new_password2"],
                          ["Kata sandi baru dan konfirmasi tidak sama."])
 
     def test_required_message(self):
         form = CourierPasswordForm(self.user, {})
         self.assertFalse(form.is_valid())
-        self.assertEqual(form.errors["old_password"], ["Wajib diisi."])
+        self.assertEqual(set(form.errors), {"new_password1", "new_password2"})
+
+    def test_new_password_must_differ_from_old_password(self):
+        form = CourierPasswordForm(self.user, {
+            "new_password1": "pw12345!",
+            "new_password2": "pw12345!",
+        })
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form.errors["new_password2"],
+            ["Kata sandi baru harus berbeda dari kata sandi sebelumnya."],
+        )
 
 
 # ======================================================================
@@ -400,7 +410,8 @@ class UpdateProfileEndpointTests(TestCase):
 
     def test_success_saves_and_returns_payload(self):
         res = self.client.post(self.url, {
-            "full_name": "Budi Eko", "email": "Baru@GreenLoop.id",
+            "full_name": "Budi Eko", "username": self.user.username,
+            "email": "Baru@GreenLoop.id",
             "plate_number": "d 12 ab", "vehicle_type": "motor_box"})
         self.assertEqual(res.status_code, 200)
         body = res.json()
@@ -421,7 +432,8 @@ class UpdateProfileEndpointTests(TestCase):
 
     def test_invalid_returns_400_with_errors_per_field(self):
         res = self.client.post(self.url, {
-            "full_name": "", "email": "salah", "plate_number": "????",
+            "full_name": "", "username": self.user.username,
+            "email": "salah", "plate_number": "????",
             "vehicle_type": "x"})
         self.assertEqual(res.status_code, 400)
         body = res.json()
@@ -463,8 +475,7 @@ class ChangePasswordEndpointTests(TestCase):
         self.url = reverse("courier:change_password")
 
     def post(self, **overrides):
-        data = {"old_password": "pw12345!",
-                "new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD}
+        data = {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD}
         return self.client.post(self.url, {**data, **overrides})
 
     def test_success_changes_password(self):
@@ -478,13 +489,6 @@ class ChangePasswordEndpointTests(TestCase):
         self.post()
         self.assertEqual(self.client.get(reverse("courier:show_profile")).status_code, 200)
 
-    def test_wrong_old_password(self):
-        res = self.post(old_password="salah")
-        self.assertEqual(res.status_code, 400)
-        self.assertEqual(res.json()["errors"]["old_password"], ["Kata sandi saat ini salah."])
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password("pw12345!"))
-
     def test_confirmation_mismatch(self):
         res = self.post(new_password2="beda-sekali-1")
         self.assertEqual(res.status_code, 400)
@@ -497,11 +501,21 @@ class ChangePasswordEndpointTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("pw12345!"))
 
+    def test_same_password_is_rejected_without_server_error(self):
+        res = self.post(new_password1="pw12345!", new_password2="pw12345!")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(
+            res.json()["errors"]["new_password2"],
+            ["Kata sandi baru harus berbeda dari kata sandi sebelumnya."],
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("pw12345!"))
+
     def test_missing_fields(self):
         res = self.client.post(self.url, {})
         self.assertEqual(res.status_code, 400)
         self.assertEqual(set(res.json()["errors"]),
-                         {"old_password", "new_password1", "new_password2"})
+                         {"new_password1", "new_password2"})
 
     def test_get_is_not_allowed(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)

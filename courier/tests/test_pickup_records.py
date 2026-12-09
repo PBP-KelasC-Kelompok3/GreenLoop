@@ -65,7 +65,7 @@ class PickupRecordTests(RouteTestBase):
     def test_done_stop_cannot_be_restarted_and_record_stays_done(self):
         pk = self.ids()[0]
         self.finish(pk, "2")
-        self.assertEqual(self.start(pk).status_code, 400)
+        self.assertEqual(self.start(pk).status_code, 409)
         self.assertEqual(PickupRecord.objects.get().status, "done")
 
     def test_history_page_shows_real_records_not_samples(self):
