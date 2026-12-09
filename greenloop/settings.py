@@ -256,6 +256,15 @@ STORAGES = {
     },
 }
 
+# PWS rebuilds the application container on deployment, so STATIC_ROOT may not
+# exist when Gunicorn starts. Serve source static files through WhiteNoise's
+# finders in production instead of requiring a post-start collectstatic step.
+if IS_DEPLOYMENT:
+    WHITENOISE_USE_FINDERS = True
+    STORAGES["staticfiles"]["BACKEND"] = (
+        "django.contrib.staticfiles.storage.StaticFilesStorage"
+    )
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
