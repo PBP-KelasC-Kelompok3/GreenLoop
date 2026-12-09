@@ -301,7 +301,7 @@ class DashboardPageTests(RouteTestBase):
             self.assertEqual(res.status_code, 200, key)
             self.assertContains(res, "Kinerja nyata, diperbarui setiap pikap")
         res = self.client.get(self.url, {"periode": "7"})
-        self.assertContains(res, 'class="is-active" aria-current="true">7 Hari')
+        self.assertContains(res, 'class="is-active" aria-current="true">Per Minggu')
 
     def test_empty_state(self):
         res = self.client.get(self.url)

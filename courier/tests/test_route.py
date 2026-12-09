@@ -65,6 +65,11 @@ class RouteTestBase(TestCase):
         for p in (
             patch("courier.maps._fetch_json", side_effect=offline),
             patch("courier.route_views.current_weather", return_value=WEATHER),
+            patch("courier.route_views.expire_missed_pickups", return_value=0),
+            patch("courier.route_views.pickup_window_error", return_value=None),
+            # Route fixtures use 08.00–10.00 for today. Avoid real clock time
+            # expiring them while the test suite is running later in the day.
+            patch("scheduling.pickup_expiry.expire_missed_pickups", return_value=0),
         ):
             p.start()
             self.addCleanup(p.stop)
@@ -249,7 +254,7 @@ class StartPickupTests(RouteTestBase):
         pk = self.ids()[0]
         self.finish(pk, "10")
         res = self.start(pk)
-        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.status_code, 409)
         self.assertFalse(res.json()["ok"])
 
     def test_unknown_stop_404(self):
@@ -319,7 +324,7 @@ class FinishPickupTests(RouteTestBase):
         pk = self.ids()[0]
         self.finish(pk, "10")
         res = self.finish(pk, "10")
-        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.status_code, 409)
         self.assertEqual(WeightLog.objects.count(), 1)
 
     def test_unknown_stop_404(self):
