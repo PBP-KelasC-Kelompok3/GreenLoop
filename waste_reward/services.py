@@ -5,11 +5,11 @@ import re
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from .models import RewardTransaction, RewardVoucher, UserVoucher
-from .points import POINTS_PER_KILOGRAM, points_for_weight
+from .points import points_for_weight
 
 
 # Harus sama dengan aturan pesanan grosir di catalog (cart["count"] >= 24).
@@ -56,6 +56,21 @@ def _require_mitra(user):
 
 def get_balance(user):
     return user.reward_transactions.aggregate(total=Sum('points_delta'))['total'] or 0
+
+
+def get_point_totals(user):
+    """Saldo dan total poin kumulatif dalam SATU query agregasi.
+
+    Pengganti memanggil get_balance() lalu get_lifetime_points() (dua query).
+    """
+    totals = user.reward_transactions.aggregate(
+        balance=Sum('points_delta'),
+        lifetime=Sum(
+            'points_delta',
+            filter=Q(kind=RewardTransaction.Kind.PICKUP, points_delta__gt=0),
+        ),
+    )
+    return totals['balance'] or 0, totals['lifetime'] or 0
 
 
 def get_lifetime_points(user):
@@ -125,7 +140,7 @@ def redeem_voucher(user, voucher_id):
         raise VoucherUnavailable('Voucher tidak tersedia.') from exc
     if voucher.target == RewardVoucher.Target.CONSUMER:
         raise VoucherUnavailable('Voucher ini khusus untuk Konsumen.')
-    balance = get_balance(user)
+    balance, lifetime_points = get_point_totals(user)
     if balance < voucher.points_cost:
         raise InsufficientPoints
 
@@ -145,6 +160,8 @@ def redeem_voucher(user, voucher_id):
         description=f'Tukar voucher {voucher.value_label}',
         source_reference=f'redemption:{user_voucher.pk}',
     )
+    # Penukaran tidak mengubah total poin kumulatif (dasar level).
+    user_voucher.lifetime_points = lifetime_points
     return user_voucher
 
 

@@ -35,9 +35,9 @@ from .points import membership_progress, membership_tier, points_for_weight
 
 User = get_user_model()
 # Batas query API reward (lihat RewardApiQueryTests). Naikkan hanya dengan alasan.
-# +1 query: total poin kumulatif (lifetime_points) untuk level Mitra.
-DASHBOARD_QUERIES = 9
-REDEEM_QUERIES = 12
+# Saldo dan total poin kumulatif dihitung dalam satu agregasi (get_point_totals).
+DASHBOARD_QUERIES = 8
+REDEEM_QUERIES = 11
 
 
 class WasteRewardTestCase(TestCase):
