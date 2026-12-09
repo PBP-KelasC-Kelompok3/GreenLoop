@@ -199,6 +199,7 @@ def _ro_message(body, fallback):
 
 
 def _midtrans_hosts():
+    """Return the Snap frontend host and Midtrans API host for the active env."""
     if settings.MIDTRANS_IS_PRODUCTION:
         return "https://app.midtrans.com", "https://api.midtrans.com"
     return "https://app.sandbox.midtrans.com", "https://api.sandbox.midtrans.com"
@@ -275,7 +276,7 @@ def create_snap_token(order):
     }
     try:
         response = requests.post(
-            _midtrans_hosts()[0] + "/snap/v1/transactions",
+            _midtrans_hosts()[1] + "/snap/v1/transactions",
             json=payload,
             auth=(settings.MIDTRANS_SERVER_KEY, ""),
             headers={"Accept": "application/json"},
@@ -284,6 +285,8 @@ def create_snap_token(order):
         body = response.json()
     except (requests.RequestException, ValueError):
         raise ServiceError("Layanan pembayaran sedang tidak dapat dihubungi.")
+    if not isinstance(body, dict):
+        raise ServiceError("Respons layanan pembayaran tidak valid. Coba lagi sebentar.")
     token = body.get("token")
     if response.status_code not in (200, 201) or not token:
         messages = body.get("error_messages") or []
