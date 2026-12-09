@@ -44,7 +44,7 @@
     </script>
     {% endif %}
     {% block extra_head %}{% endblock extra_head %}
-    {% if user.is_authenticated and user.userprofile.role == 'consumer' %}<link rel="stylesheet" href="{% static 'css/consumer_app.css' %}?v=9-mobile-drawer">{% endif %}
+    {% if user.is_authenticated and user.userprofile.role == 'consumer' %}<link rel="stylesheet" href="{% static 'css/consumer_app.css' %}?v=10-consistent-page-headings">{% endif %}
 </head>
 
 <body class="{% block body_class %}{% endblock body_class %}" data-page="{% if request.resolver_match.url_name == 'home' %}home{% else %}other{% endif %}">

@@ -36,11 +36,17 @@ body:has(.consumer-layout) { min-width: 320px; background: #f4f8f3; }
 .consumer-topbar-label { color: var(--consumer-forest); font-size: 14px; font-weight: 800; }
 .consumer-topbar-label span { margin-left: 10px; color: var(--consumer-muted); font-size: 11px; font-weight: 400; }
 .consumer-content { min-width: 0; padding: 28px clamp(18px,3vw,42px) 48px; }
-.consumer-content > .page-wrap { max-width: none; margin: 0; padding: 0; }
-.consumer-content > .commerce-page.page-wrap { width:100%; max-width:1360px; margin:20px auto 28px; }
+.consumer-content > .page-wrap { box-sizing:border-box; width:100%; max-width:1360px; margin:20px auto 28px; padding:0; }
+.consumer-content > .commerce-page.page-wrap { width:100%; max-width:1360px; margin:20px auto 28px; padding:0; }
 .consumer-content .commerce-page .breadcrumbs { margin-bottom:14px; }
 .consumer-content .commerce-page .page-title-row,.consumer-content .commerce-page .checkout-heading-row { margin-bottom:22px; }
 .consumer-content .commerce-page .catalog-header { gap:22px; }
+.consumer-content .commerce-page .catalog-heading h1,
+.consumer-content .commerce-page .page-title-row h1,
+.consumer-content .commerce-page .checkout-heading-row h1,
+.consumer-welcome h2 { font-size:clamp(28px,3.1vw,40px); font-weight:750; line-height:1.2; letter-spacing:-.045em; }
+.consumer-content .commerce-page .catalog-subtitle,
+.consumer-welcome p { font-size:14px; line-height:1.6; }
 .consumer-content .commerce-page.catalog-page { border-radius:24px; box-shadow:0 10px 28px rgba(20,61,39,.055); }
 .consumer-content .checkout-page .checkout-layout { gap:20px; }
 .consumer-content .checkout-page .checkout-card,.consumer-content .checkout-page .checkout-summary { border-color:#e2eae0; box-shadow:0 8px 22px rgba(20,61,39,.05); }
@@ -48,15 +54,15 @@ body:has(.consumer-layout) { min-width: 320px; background: #f4f8f3; }
 .consumer-bottom-nav { display: none; }
 
 /* Consumer home, laid out from the mobile app's home screen. */
-.consumer-home-panel { max-width: 1280px; margin: 0; padding: 30px 40px 24px; }
+.consumer-home-panel { box-sizing:border-box; width:100%; max-width:none; margin:0; padding:10px 0 24px; }
 .consumer-home-title-row,.consumer-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .consumer-home-title-row { margin-bottom: 18px; }
 .consumer-home-kicker { margin: 0 0 3px; color: var(--consumer-green); font-size: 10px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
 .consumer-home-title-row h1 { margin: 0; color: var(--consumer-forest); font-size: 27px; letter-spacing: -.04em; }
 .consumer-refresh { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid var(--consumer-line); border-radius: 50%; color: var(--consumer-forest); background: #fff; font-size: 24px; line-height: 1; text-decoration: none; }
-.consumer-welcome { margin: 4px 0 20px; }
-.consumer-welcome h2 { margin: 0; color: #20372a; font-size: 22px; letter-spacing: -.035em; }
-.consumer-welcome p { margin: 5px 0 0; color: var(--consumer-muted); font-size: 13px; }
+.consumer-welcome { margin: 0 0 20px; }
+.consumer-welcome h2 { margin: 0; color: #20372a; }
+.consumer-welcome p { margin: 5px 0 0; color: var(--consumer-muted); }
 .consumer-wave { display:inline-block; transform-origin:75% 75%; }
 .consumer-welcome h2:hover .consumer-wave { animation:consumer-wave .55s ease-in-out; }
 @keyframes consumer-wave { 0%,100% { transform:rotate(0); } 25% { transform:rotate(18deg); } 55% { transform:rotate(-9deg); } 80% { transform:rotate(12deg); } }
@@ -118,12 +124,15 @@ body:has(.consumer-layout) { min-width: 320px; background: #f4f8f3; }
   .consumer-layout { display: block; min-height: 100dvh; }
   .consumer-sidebar,.consumer-topbar { display: none; }
   .consumer-content { padding: 14px 15px 100px; }
-  .consumer-content > .commerce-page.page-wrap { margin: 10px auto 20px; }
+  .consumer-content > .page-wrap,.consumer-content > .commerce-page.page-wrap { margin:10px auto 20px; }
   .consumer-content .checkout-page .checkout-summary { position:static; }
   .consumer-home-panel { max-width: 540px; }
   .consumer-home-title-row { margin-bottom: 20px; }
   .consumer-home-title-row h1 { font-size: 21px; }
-  .consumer-welcome h2 { font-size: 20px; }
+  .consumer-content .commerce-page .catalog-heading h1,
+  .consumer-content .commerce-page .page-title-row h1,
+  .consumer-content .commerce-page .checkout-heading-row h1,
+  .consumer-welcome h2 { font-size:clamp(26px,7vw,32px); }
   .consumer-promo-card { min-height: 153px; padding: 18px; border-radius: 20px; }
   .consumer-promo-card h2 { max-width: 310px; font-size: 21px; }
   .consumer-promo-mark { width: 58px; height: 58px; flex-basis: 58px; margin: 0; }
