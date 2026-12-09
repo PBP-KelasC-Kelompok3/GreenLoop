@@ -1,0 +1,24 @@
+<section class="account-deactivation" aria-labelledby="deactivate-account-title">
+    <hr>
+    <h2 id="deactivate-account-title">Nonaktifkan Akun</h2>
+    <p>Akun Anda akan dinonaktifkan sehingga Anda tidak dapat menggunakan akun GreenLoop seperti biasa. Profil dan riwayat transaksi tetap tersimpan.</p>
+    <button type="button" class="btn btn-danger" id="open-deactivation-dialog">Nonaktifkan Akun</button>
+</section>
+
+<dialog class="deactivation-dialog" id="deactivation-dialog" aria-labelledby="deactivation-dialog-title"
+        data-endpoint="{% url 'accounts_api:profile' %}" data-login-url="{% url 'login' %}">
+    <form id="deactivation-form" novalidate>
+        {% csrf_token %}
+        <h2 id="deactivation-dialog-title">Konfirmasi Nonaktifkan Akun</h2>
+        <p>Masukkan password Anda untuk mengonfirmasi penonaktifan akun.</p>
+        <div class="field">
+            <label for="deactivation-password">Password</label>
+            <input id="deactivation-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p class="deactivation-error" id="deactivation-error" role="alert" hidden></p>
+        <div class="deactivation-actions">
+            <button type="button" class="btn btn-outline" id="cancel-deactivation">Batal</button>
+            <button type="submit" class="btn btn-danger" id="confirm-deactivation">Nonaktifkan Akun</button>
+        </div>
+    </form>
+</dialog>

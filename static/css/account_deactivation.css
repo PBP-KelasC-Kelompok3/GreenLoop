@@ -1,0 +1,17 @@
+.account-deactivation { margin-top: 12px; }
+.account-deactivation hr { margin: 24px 0; border: 0; border-top: 1px solid #e7e7e7; }
+.account-deactivation h2, .deactivation-dialog h2 { margin: 0 0 10px; font-size: 1.1rem; color: #174d3a; }
+.account-deactivation p, .deactivation-dialog p { color: #667085; font-size: 14px; line-height: 1.6; }
+.account-deactivation .btn-danger, .deactivation-dialog .btn-danger { border: 1px solid #b42318; background: #b42318; color: #fff; }
+.account-deactivation .btn-danger:hover:not(:disabled), .deactivation-dialog .btn-danger:hover:not(:disabled) { background: #912018; }
+.deactivation-dialog .btn-danger:disabled { cursor: wait; opacity: .7; }
+.deactivation-dialog { width: min(92vw, 440px); border: 0; border-radius: 16px; padding: 26px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.deactivation-dialog::backdrop { background: rgba(14, 30, 22, .58); }
+.deactivation-dialog form { display: grid; gap: 14px; }
+.deactivation-dialog p { margin: 0; }
+.deactivation-dialog .field { display: flex; flex-direction: column; gap: 6px; }
+.deactivation-dialog .field label { font-size: 13px; font-weight: 600; color: #174d3a; }
+.deactivation-dialog .field input { width: 100%; border: 1px solid #cbd5d0; border-radius: 9px; padding: 11px 12px; font: inherit; }
+.deactivation-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.deactivation-error { color: #a3261f !important; }
+.deactivation-error[hidden] { display: none; }

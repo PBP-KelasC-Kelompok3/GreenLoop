@@ -98,6 +98,7 @@ class DeleteAccountAPITests(APITestCase):
             self.client.get(self.url).status_code,
             status.HTTP_403_FORBIDDEN,
         )
+        self.assertNotIn('_auth_user_id', self.client.session)
         self.assertIsNone(authenticate(username='delete_consumer', password=PASSWORD))
 
     def test_mitra_deactivation_preserves_profile_and_pickup(self):
