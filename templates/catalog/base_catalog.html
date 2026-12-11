@@ -23,7 +23,6 @@
 {% if is_mitra %}
 <div class="mitra-commerce-actions">
     <a class="btn btn-outline-success" href="{% url 'katalog:orders' %}"><i class="bi bi-receipt"></i><span>Pesanan</span></a>
-    <a class="btn btn-success" href="{% url 'katalog:cart' %}"><i class="bi bi-cart3"></i><span>Keranjang</span><span id="catalog-cart-count" class="mitra-cart-count">{{ cart_count }}</span></a>
 </div>
 {% endif %}
 {% endblock topbar_action %}

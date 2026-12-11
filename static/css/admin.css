@@ -366,6 +366,48 @@ body[data-page="admin-dashboard"] .admin-main-content .form-control:focus { bord
 .admin-profile-page .admin-profile-edit-card .form-label { color:#405447; font-size:12px; }
 .admin-profile-page .admin-profile-edit-card .form-control { min-height:42px; border-radius:11px; }
 .admin-profile-page .admin-profile-edit-card .btn-success { min-height:42px; padding-inline:18px; border-radius:11px; font-weight:700; }
+.admin-profile-page { max-width:1240px; margin:0 auto; padding:8px 0 28px; color:#203d2c; }
+.admin-profile-heading { display:flex; align-items:center; gap:15px; margin:0 0 24px; }
+.admin-profile-heading-icon { display:grid; width:54px; height:54px; flex:none; place-items:center; border:1px solid #dcebd8; border-radius:18px; color:#206540; background:linear-gradient(145deg,#f4faef,#e6f3e0); font-size:24px; }
+.admin-profile-heading h1 { margin:0; color:#193f2c; font-size:clamp(24px,3vw,31px); font-weight:750; letter-spacing:-.035em; }
+.admin-profile-heading p:last-child { margin:4px 0 0; color:#718174; font-size:13px; }
+.admin-profile-layout { display:grid; grid-template-columns:minmax(260px,.78fr) minmax(0,1.35fr); align-items:start; gap:20px; }
+.admin-profile-summary,.admin-profile-edit-card { min-width:0; overflow:hidden; border:1px solid #e2ebe0; border-radius:20px; background:#fff; box-shadow:0 10px 28px rgba(25,65,40,.06); }
+.admin-profile-summary-hero { display:flex; align-items:center; gap:14px; min-height:153px; padding:24px; color:#fff; background:radial-gradient(circle at 100% 0,rgba(183,221,126,.22),transparent 43%),linear-gradient(125deg,#123f2b,#1c6642); }
+.admin-profile-avatar { display:grid; width:58px; height:58px; flex:none; place-items:center; border:1px solid rgba(255,255,255,.65); border-radius:19px; color:#17472f; background:linear-gradient(145deg,#eff8d9,#c5e58f); font-size:28px; }
+.admin-profile-eyebrow { color:#d3eaa8; font-size:9px; font-weight:800; letter-spacing:.13em; }
+.admin-profile-summary-hero h2 { max-width:100%; margin:4px 0 9px; overflow-wrap:anywhere; color:#fff; font-size:19px; font-weight:750; }
+.admin-profile-role { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border:1px solid rgba(255,255,255,.2); border-radius:999px; color:#edf7df; background:rgba(255,255,255,.1); font-size:10px; font-weight:700; }
+.admin-profile-summary-details { padding:9px 23px 3px; }
+.admin-profile-summary-details > div { display:grid; grid-template-columns:76px minmax(0,1fr); gap:10px; padding:13px 0; border-bottom:1px solid #edf1eb; }
+.admin-profile-summary-details > div:last-child { border:0; }
+.admin-profile-summary-details span { color:#849184; font-size:11px; }
+.admin-profile-summary-details strong { overflow-wrap:anywhere; color:#294a34; font-size:12px; font-weight:650; text-align:right; }
+.admin-profile-summary-note { display:flex; align-items:flex-start; gap:8px; margin:0; padding:14px 23px 19px; color:#819081; background:#fbfdf9; font-size:10px; line-height:1.5; }
+.admin-profile-summary-note i { color:#6c9a62; }
+.admin-profile-edit-card { padding:25px clamp(20px,3vw,32px); }
+.admin-profile-section-heading { display:flex; align-items:center; gap:12px; margin-bottom:23px; }
+.admin-profile-section-icon { display:grid; width:42px; height:42px; flex:none; place-items:center; border-radius:14px; color:#267249; background:#edf6e9; font-size:18px; }
+.admin-profile-section-heading h2 { margin:0; color:#1d472e; font-size:17px; font-weight:750; }
+.admin-profile-section-heading p { margin:4px 0 0; color:#879286; font-size:11px; }
+.admin-profile-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px 16px; }
+.admin-profile-field { min-width:0; }
+.admin-profile-page .admin-profile-field .form-label { display:block; margin-bottom:7px; color:#405747; font-size:11px; font-weight:700; }
+.admin-profile-page .admin-profile-field .form-control { min-height:46px; border:1px solid #dce7d9; border-radius:12px; padding:10px 13px; color:#263c2e; background:#fcfefb; font-size:13px; box-shadow:none; }
+.admin-profile-page .admin-profile-field .form-control:focus { border-color:#72aa79; background:#fff; box-shadow:0 0 0 4px rgba(60,135,77,.11); }
+.admin-profile-form-actions { display:flex; justify-content:flex-end; margin-top:22px; padding-top:18px; border-top:1px solid #edf1eb; }
+.admin-profile-page .admin-profile-form-actions .btn-success { display:inline-flex; min-height:44px; align-items:center; gap:8px; padding:0 19px; border:0; border-radius:12px; color:#fff; background:linear-gradient(135deg,#20804d,#17643d); box-shadow:0 5px 12px rgba(28,105,62,.16); font-size:12px; font-weight:750; }
+.admin-profile-page .admin-profile-form-actions .btn-success:hover { background:linear-gradient(135deg,#176b40,#105631); }
+.admin-profile-danger-card { display:flex; align-items:flex-start; gap:15px; margin-top:20px; padding:20px 23px; border:1px solid #f0d9d5; border-radius:18px; background:linear-gradient(115deg,#fffafa,#fff); box-shadow:0 7px 20px rgba(120,40,30,.035); }
+.admin-profile-danger-icon { display:grid; width:40px; height:40px; flex:none; place-items:center; border-radius:13px; color:#a63b30; background:#fff0ed; font-size:17px; }
+.admin-profile-danger-content { min-width:0; flex:1; }
+.admin-profile-danger-card .account-deactivation { margin:0; }
+.admin-profile-danger-card .account-deactivation hr { display:none; }
+.admin-profile-danger-card .account-deactivation h2 { margin:1px 0 5px; color:#87372f; font-size:14px; font-weight:750; }
+.admin-profile-danger-card .account-deactivation p { max-width:760px; margin:0 0 13px; color:#7a7775; font-size:11px; }
+.admin-profile-danger-card .account-deactivation .btn-danger { min-height:38px; padding:7px 13px; border-radius:10px; font-size:11px; font-weight:700; }
+@media (max-width:900px) { .admin-profile-layout { grid-template-columns:minmax(0,1fr); } .admin-profile-summary-hero { min-height:130px; } }
+@media (max-width:560px) { .admin-profile-page { padding-top:2px; } .admin-profile-heading { align-items:flex-start; gap:11px; margin-bottom:17px; } .admin-profile-heading-icon { width:45px; height:45px; border-radius:15px; font-size:20px; } .admin-profile-heading p:last-child { max-width:280px; font-size:11px; } .admin-profile-layout { gap:14px; } .admin-profile-edit-card { padding:20px 17px; border-radius:17px; } .admin-profile-form-grid { grid-template-columns:minmax(0,1fr); gap:13px; } .admin-profile-form-actions { margin-top:17px; } .admin-profile-page .admin-profile-form-actions .btn-success { width:100%; justify-content:center; } .admin-profile-danger-card { gap:10px; margin-top:14px; padding:16px 13px; } .admin-profile-danger-icon { width:34px; height:34px; border-radius:11px; } }
 @media (max-width:900px) {
   .admin-order-details { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .admin-order-shipping { grid-column:1/-1; }

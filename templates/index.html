@@ -100,7 +100,7 @@
 
 {% if is_consumer %}
 <section class="consumer-home-panel" aria-labelledby="consumer-home-title">
-    <div class="consumer-welcome"><h2>Halo, {{ user.first_name|default:"konsumen" }}! <span class="consumer-wave" aria-label="Hai">&#128075;</span></h2><p>Senang kamu kembali. Yuk, pilih produk ramah lingkungan hari ini.</p></div>
+    <div class="consumer-welcome"><h2>Halo, {{ user.get_full_name|default:user.username|capfirst }}! <span class="consumer-wave" aria-label="Hai">&#128075;</span></h2><p>Senang kamu kembali. Yuk, pilih produk ramah lingkungan hari ini.</p></div>
     <section class="consumer-promo-card" aria-label="Pilihan ramah lingkungan"><div><span>Pilihan ramah lingkungan</span><h2>Kebutuhan bersih, dampak lebih baik.</h2><a href="{% url 'katalog:katalog_page' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8zM9 8a3 3 0 0 1 6 0"/></svg>Jelajahi katalog</a></div><span class="consumer-promo-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 4C11 4 5 7 5 14a6 6 0 0 0 6 6c7 0 9-8 9-16ZM4 21c2-4 5-7 10-10"/></svg></span></section>
     <div class="consumer-summary-grid">
         <a class="consumer-summary-card" href="{% url 'katalog:orders' %}"><span class="consumer-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg></span><span><strong>{{ running_order_count }}</strong><small>Pesanan berjalan</small></span></a>

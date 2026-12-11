@@ -241,6 +241,24 @@ async function loadShippingOptions(destinationId) {
     } catch (error) { container.innerHTML = `<p class="shipping-error">${error.message}</p>`; }
 }
 function showCheckoutError(message) { document.getElementById('checkoutError').textContent = message; }
+async function readCheckoutResponse(response) {
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) return response.json();
+
+    // Django may return an HTML login, CSRF, or server error page. Avoid
+    // throwing a confusing "Unexpected token '<'" JSON parsing error.
+    if (response.redirected && /\/login(?:\/|\?|$)/.test(new URL(response.url).pathname + new URL(response.url).search)) {
+        window.location.href = response.url;
+        throw new Error('Sesi login berakhir. Mengalihkan ke halaman masuk...');
+    }
+    if (response.status === 403) {
+        throw new Error('Permintaan ditolak. Muat ulang halaman checkout lalu coba lagi.');
+    }
+    if (response.status >= 500) {
+        throw new Error('Server sedang bermasalah saat membuat pesanan. Coba lagi beberapa saat.');
+    }
+    throw new Error(`Server mengirim respons yang tidak dikenali (HTTP ${response.status}). Muat ulang checkout lalu coba lagi.`);
+}
 checkoutForm.addEventListener('submit', async event => {
     event.preventDefault();
     const fulfillment = checkoutForm.querySelector('[name="fulfillment_method"]:checked').value;
@@ -254,7 +272,7 @@ checkoutForm.addEventListener('submit', async event => {
     showCheckoutError('Membuat pesanan dan menyiapkan pembayaran…');
     try {
         const response = await fetch("{% url 'katalog:create_order' %}", {method:'POST',headers:{'X-CSRFToken':csrf},body:new FormData(checkoutForm)});
-        const data = await response.json();
+        const data = await readCheckoutResponse(response);
         if (!response.ok) throw new Error(data.error || 'Pesanan gagal dibuat.');
         document.getElementById('checkoutTotal').textContent = 'Rp ' + Number(data.total_amount).toLocaleString('id-ID');
         if (!window.snap) { window.location.href = data.order_url; return; }

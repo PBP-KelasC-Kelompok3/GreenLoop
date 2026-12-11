@@ -229,7 +229,7 @@
               <button class="queue-item text-start w-100 border-0 {% if forloop.first %}active{% endif %}" id="tab-pickup-{{ pickup.id }}" data-bs-toggle="pill" data-bs-target="#content-pickup-{{ pickup.id }}" type="button" role="tab">
                 <div class="d-flex align-items-center gap-2">
                   {% if pickup.waste_photo %}
-                    <img src="{{ pickup.waste_photo.url }}" class="queue-thumb" alt="Foto">
+                    <img src="{% url 'admin_pickup_photo' pickup.id %}" class="queue-thumb" alt="Foto">
                   {% else %}
                     <div class="queue-thumb bg-secondary text-white d-flex align-items-center justify-content-center" style="width: 50px; height: 50px; border-radius: 8px;">
                       <i class="bi bi-image"></i>
@@ -276,7 +276,7 @@
                     <div class="position-relative mb-3">
                       {% if pickup.waste_photo %}
                         <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal{{ pickup.id }}">
-                          <img src="{{ pickup.waste_photo.url }}" class="main-preview-img shadow-sm" alt="Bukti Limbah" style="cursor: zoom-in;">
+                          <img src="{% url 'admin_pickup_photo' pickup.id %}" class="main-preview-img shadow-sm" alt="Bukti Limbah" style="cursor: zoom-in;">
                         </a>
                         <div class="position-absolute bottom-0 end-0 m-2 bg-dark bg-opacity-75 text-white px-2 py-1 rounded small" style="font-size: 11px;">
                           <i class="bi bi-zoom-in me-1"></i> Klik untuk memperbesar
@@ -412,7 +412,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <div class="modal-body text-center bg-white p-4">
-            <img src="{{ pickup.waste_photo.url }}" class="img-fluid rounded-3 shadow-sm" alt="Foto Besar" style="max-height: 75vh; object-fit: contain;">
+            <img src="{% url 'admin_pickup_photo' pickup.id %}" class="img-fluid rounded-3 shadow-sm" alt="Foto Besar" style="max-height: 75vh; object-fit: contain;">
           </div>
           <div class="modal-footer border-0 bg-light">
             <button type="button" class="btn btn-secondary px-4 rounded-pill" data-bs-dismiss="modal">Tutup</button>
