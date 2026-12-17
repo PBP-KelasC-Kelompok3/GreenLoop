@@ -882,6 +882,7 @@ def create_order(request):
                 user=request.user,
                 product=locked_products[first["product"].pk],
                 legacy_product_name=locked_products[first["product"].pk].name,
+                legacy_quantity=cart["count"],
                 subtotal=cart["subtotal"],
                 shipping_cost=selected["cost"],
                 total_amount=cart["subtotal"] + selected["cost"],

@@ -112,6 +112,9 @@ class Order(models.Model):
     legacy_product_name = models.CharField(
         max_length=255, blank=True, default="", db_column="product_name",
     )
+    legacy_quantity = models.PositiveIntegerField(
+        default=1, db_column="quantity",
+    )
     subtotal = models.PositiveIntegerField(default=0)
     shipping_cost = models.PositiveIntegerField(default=0)
     goods_discount = models.PositiveIntegerField(default=0)
