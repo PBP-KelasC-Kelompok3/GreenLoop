@@ -216,6 +216,12 @@ body:has(.consumer-layout) { min-width: 320px; background: #f4f8f3; }
 .consumer-profile-page .consumer-profile-form input:focus { border-color:#55a36e; outline:0; background:#fff; box-shadow:0 0 0 4px rgba(69,154,97,.11); }
 .consumer-profile-page .consumer-profile-form .field-error { margin:0; color:#b5423b; font-size:10px; }
 .consumer-profile-page .consumer-profile-form .btn { display:inline-flex; width:auto; min-width:178px; min-height:44px; justify-content:center; align-items:center; margin-top:17px; border-radius:12px; box-shadow:0 7px 16px rgba(22,125,79,.14); }
+.consumer-profile-page .account-deactivation { margin:0 20px 24px; padding:20px; border:1px solid #f0d8d4; border-radius:18px; background:linear-gradient(145deg,#fffdfc,#fff7f5); }
+.consumer-profile-page .account-deactivation hr { display:none; }
+.consumer-profile-page .account-deactivation h2 { display:flex; align-items:center; gap:9px; margin:0 0 7px; color:#87372f; font-size:14px; font-weight:750; }
+.consumer-profile-page .account-deactivation h2::before { display:grid; width:27px; height:27px; flex:none; place-items:center; border-radius:9px; color:#a3261f; background:#fde9e6; content:'!'; font-size:16px; font-weight:800; }
+.consumer-profile-page .account-deactivation p { max-width:620px; margin:0 0 14px 36px; color:#77716f; font-size:11px; line-height:1.65; }
+.consumer-profile-page .account-deactivation .btn-danger { min-height:40px; margin-left:36px; padding:8px 14px; border-radius:11px; font-size:11px; font-weight:750; box-shadow:0 5px 12px rgba(180,35,24,.12); }
 @media (max-width:600px) {
   .consumer-profile-page .profile-card { padding:0; border-radius:20px; }
   .consumer-profile-page .consumer-profile-hero { min-height:160px; flex-wrap:wrap; gap:12px; padding:22px 18px; }
@@ -231,4 +237,7 @@ body:has(.consumer-layout) { min-width: 320px; background: #f4f8f3; }
   .consumer-profile-page .consumer-profile-edit-card { margin:0 12px 14px; padding:16px 13px; }
   .consumer-profile-form-grid { grid-template-columns:1fr; gap:12px; }
   .consumer-profile-page .consumer-profile-form .btn { width:100%; }
+  .consumer-profile-page .account-deactivation { margin:0 12px 16px; padding:16px 13px; border-radius:15px; }
+  .consumer-profile-page .account-deactivation p { margin-left:0; }
+  .consumer-profile-page .account-deactivation .btn-danger { width:auto; margin-left:0; }
 }

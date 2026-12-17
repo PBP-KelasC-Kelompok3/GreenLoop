@@ -520,20 +520,20 @@ def order_tracking(request, order_id):
     packed = order.status in ("PACKED", "COURIER_BOOKED", "SHIPPED", "DELIVERED", "READY_FOR_PICKUP", "PICKED_UP")
     if is_pickup:
         steps = [
-            ("Pesanan dibuat", True, "bi-bag-check"),
-            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
-            ("Pesanan dikemas", packed, "bi-box-seam"),
-            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "bi-shop-window"),
-            ("Sudah diambil", order.status == "PICKED_UP", "bi-check2-all"),
+            ("Pesanan dibuat", True, "bag"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "payment"),
+            ("Pesanan dikemas", packed, "package"),
+            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "store"),
+            ("Sudah diambil", order.status == "PICKED_UP", "check"),
         ]
     else:
         steps = [
-            ("Pesanan dibuat", True, "bi-bag-check"),
-            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
-            ("Pesanan dikemas", packed, "bi-box-seam"),
-            ("Pengiriman diatur", order.status in ("COURIER_BOOKED", "SHIPPED", "DELIVERED"), "bi-truck"),
-            ("Dipindai dan dijemput ekspedisi", order.status in ("SHIPPED", "DELIVERED"), "bi-upc-scan"),
-            ("Pesanan diterima", order.status == "DELIVERED", "bi-house-check"),
+            ("Pesanan dibuat", True, "bag"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "payment"),
+            ("Pesanan dikemas", packed, "package"),
+            ("Pengiriman diatur", order.status in ("COURIER_BOOKED", "SHIPPED", "DELIVERED"), "truck"),
+            ("Dipindai dan dijemput ekspedisi", order.status in ("SHIPPED", "DELIVERED"), "scan"),
+            ("Pesanan diterima", order.status == "DELIVERED", "home"),
         ]
     current_index = next((index for index, (_, complete, _) in enumerate(steps) if not complete), len(steps) - 1)
     steps = [

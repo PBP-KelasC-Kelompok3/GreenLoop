@@ -853,6 +853,8 @@
 .tracking-meta span { color: var(--muted); font-size: 11px; }
 .tracking-meta strong { color: var(--forest); font-size: 12px; overflow-wrap: anywhere; }
 .tracking-timeline { margin: 0; padding: 0; list-style: none; }
+.tracking-icon-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.timeline-icon { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tracking-timeline li { position: relative; display: flex; gap: 14px; min-height: 78px; color: #9aa99d; animation:tracking-step-enter .42s both; }
 .tracking-timeline li:nth-child(2) { animation-delay:.06s; }
 .tracking-timeline li:nth-child(3) { animation-delay:.12s; }

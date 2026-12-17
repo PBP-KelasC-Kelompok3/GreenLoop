@@ -1,23 +1,23 @@
-{% extends base_template %}
+﻿{% extends base_template %}
 {% load static %}
 
 {% block extra_head %}
 {{ block.super }}
 {% if not is_mitra %}
-<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=11-mobile-controls">
+<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=12-tracking-icons">
 {% endif %}
 <script src="{{ snap_js_url }}" data-client-key="{{ midtrans_client_key }}"></script>
 {% endblock extra_head %}
 
 {% block extra_css %}
-{% if is_mitra %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=11-mobile-controls">{% endif %}
+{% if is_mitra %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}?v=12-tracking-icons">{% endif %}
 {% endblock extra_css %}
 
 {% block header_title %}
 {% if is_mitra %}{% if request.resolver_match.url_name == 'cart' %}Keranjang Belanja{% elif request.resolver_match.url_name == 'checkout' %}Checkout{% elif request.resolver_match.url_name == 'orders' or request.resolver_match.url_name == 'order_tracking' %}Pesanan Mitra{% elif request.resolver_match.url_name == 'product_detail' %}Detail Produk{% else %}Belanja Produk{% endif %}{% endif %}
 {% endblock header_title %}
 {% block header_subtitle %}
-{% if is_mitra %}Harga khusus Mitra B2B · belanja produk GreenLoop dan pantau pesananmu.{% endif %}
+{% if is_mitra %}Harga khusus Mitra B2B Â· belanja produk GreenLoop dan pantau pesananmu.{% endif %}
 {% endblock header_subtitle %}
 {% block topbar_action %}
 {% if is_mitra %}
@@ -26,4 +26,3 @@
 </div>
 {% endif %}
 {% endblock topbar_action %}
-
