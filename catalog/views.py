@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from datetime import time
 from functools import wraps
 
 from django.contrib import messages
@@ -301,6 +302,16 @@ def checkout_page(request):
         request,
         **cart,
         form=CheckoutForm(),
+        checkout_config={
+            "subtotal": cart["subtotal"],
+            "count": cart["count"],
+            "isMitra": _user_is_mitra(request.user),
+            "geocodeUrl": reverse("katalog:geocode_address"),
+            "promotionsUrl": reverse("katalog:promotions_api"),
+            "searchDestinationsUrl": reverse("katalog:search_destinations"),
+            "calculateShippingUrl": reverse("katalog:calculate_shipping"),
+            "createOrderUrl": reverse("katalog:create_order"),
+        },
         vouchers=UserVoucher.objects.filter(
             user=request.user,
             used_at__isnull=True,
@@ -825,8 +836,12 @@ def create_order(request):
         return JsonResponse({"error": "Pilih cara menerima pesanan."}, status=400)
 
     if fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
-        if not data.get("pickup_date") or data["pickup_date"] < timezone.localdate():
+        now = timezone.localtime()
+        today = now.date()
+        if not data.get("pickup_date") or data["pickup_date"] < today:
             return JsonResponse({"error": "Pilih tanggal pengambilan hari ini atau setelahnya."}, status=400)
+        if data["pickup_date"] == today and now.time() >= time(17, 0):
+            return JsonResponse({"error": "Jadwal pengambilan hari ini sudah lewat. Pilih jadwal hari lain; pengambilan di pabrik tersedia pukul 08.00–17.00 WIB."}, status=400)
         if data["pickup_date"].weekday() == 6:
             return JsonResponse({"error": "Pengambilan di pabrik tidak tersedia hari Minggu."}, status=400)
         selected = {
@@ -866,6 +881,7 @@ def create_order(request):
             order = Order.objects.create(
                 user=request.user,
                 product=locked_products[first["product"].pk],
+                legacy_product_name=locked_products[first["product"].pk].name,
                 subtotal=cart["subtotal"],
                 shipping_cost=selected["cost"],
                 total_amount=cart["subtotal"] + selected["cost"],
