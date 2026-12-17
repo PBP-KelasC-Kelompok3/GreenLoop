@@ -1,5 +1,7 @@
 import json
+import logging
 import re
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -32,6 +34,25 @@ from .services import (
     track_waybill,
     valid_notification_signature,
 )
+
+checkout_logger = logging.getLogger('catalog.checkout')
+
+
+def _log_checkout_errors(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except Exception:
+            checkout_logger.exception(
+                'Unhandled checkout error for user_id=%s',
+                getattr(getattr(request, 'user', None), 'pk', None),
+            )
+            return JsonResponse(
+                {'error': 'Terjadi kesalahan server saat membuat pesanan. Silakan coba lagi.'},
+                status=500,
+            )
+    return wrapped
 
 
 def is_mitra(role):
@@ -788,6 +809,7 @@ def calculate_shipping_api(request):
 
 @login_required
 @require_POST
+@_log_checkout_errors
 def create_order(request):
     if not _can_shop(request.user):
         return HttpResponseForbidden("Admin tidak dapat membuat pesanan. Masuk sebagai konsumen atau Mitra.")
