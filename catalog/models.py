@@ -115,6 +115,9 @@ class Order(models.Model):
     legacy_quantity = models.PositiveIntegerField(
         default=1, db_column="quantity",
     )
+    legacy_unit_price = models.PositiveIntegerField(
+        default=0, db_column="unit_price",
+    )
     subtotal = models.PositiveIntegerField(default=0)
     shipping_cost = models.PositiveIntegerField(default=0)
     goods_discount = models.PositiveIntegerField(default=0)
