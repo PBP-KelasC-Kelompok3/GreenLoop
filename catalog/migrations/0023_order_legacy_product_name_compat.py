@@ -1,6 +1,6 @@
 from django.db import migrations, models
 
-from catalog.migration_compat import EnsureFields
+from catalog.migration_compat import AddFieldIfMissing
 
 
 class Migration(migrations.Migration):
@@ -9,21 +9,14 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                EnsureFields(("catalog", "Order"), ("legacy_product_name",)),
-            ],
-            state_operations=[
-                migrations.AddField(
-                    model_name="order",
-                    name="legacy_product_name",
-                    field=models.CharField(
-                        blank=True,
-                        db_column="product_name",
-                        default="",
-                        max_length=255,
-                    ),
-                ),
-            ],
+        AddFieldIfMissing(
+            "order",
+            "legacy_product_name",
+            models.CharField(
+                blank=True,
+                db_column="product_name",
+                default="",
+                max_length=255,
+            ),
         ),
     ]

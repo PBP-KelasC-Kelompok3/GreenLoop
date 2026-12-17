@@ -4,8 +4,8 @@
 {% block extra_head %}{{ block.super }}<meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>{% endblock extra_head %}
 {% block content %}
 <div class="commerce-page checkout-page page-wrap">
-    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{% if is_mitra %}{% url 'mitra_dashboard' %}{% else %}{% url 'home' %}{% endif %}">{% if is_mitra %}Dashboard Mitra{% else %}Beranda{% endif %}</a><span>â€º</span><a href="{% url 'katalog:cart' %}">Keranjang</a><span>â€º</span><span aria-current="page">Checkout</span></nav>
-    <div class="checkout-heading-row"><div><p class="catalog-kicker">Langkah terakhir</p><h1>Checkout</h1></div><ol class="checkout-steps"><li class="step-done"><span>âœ“</span> Keranjang</li><li class="step-active"><span>2</span> Pengiriman</li><li><span>3</span> Pembayaran</li><li><span>4</span> Selesai</li></ol></div>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{% if is_mitra %}{% url 'mitra_dashboard' %}{% else %}{% url 'home' %}{% endif %}">{% if is_mitra %}Dashboard Mitra{% else %}Beranda{% endif %}</a><span>&rsaquo;</span><a href="{% url 'katalog:cart' %}">Keranjang</a><span>&rsaquo;</span><span aria-current="page">Checkout</span></nav>
+    <div class="checkout-heading-row"><div><p class="catalog-kicker">Langkah terakhir</p><h1>Checkout</h1></div><ol class="checkout-steps"><li class="step-done"><span>&#10003;</span> Keranjang</li><li class="step-active"><span>2</span> Pengiriman</li><li><span>3</span> Pembayaran</li><li><span>4</span> Selesai</li></ol></div>
     <form id="checkoutForm" class="checkout-layout">
         {% csrf_token %}
         <div class="checkout-main">
@@ -13,7 +13,7 @@
                 <div class="checkout-card-heading"><span class="checkout-icon">&#128666;</span><div><h2>Cara menerima pesanan</h2><p>Pilih pengiriman kurir atau ambil sendiri di pabrik.</p></div></div>
                 <div class="fulfillment-choice-row">
                     <label><input type="radio" name="fulfillment_method" value="courier" checked><span><strong>Kirim dengan kurir</strong><small>Ongkir dihitung dari layanan yang tersedia untuk tujuan.</small></span></label>
-                    <label><input type="radio" name="fulfillment_method" value="self_pickup"><span><strong>Ambil sendiri di pabrik</strong><small>Gratis ongkir. Jadwal pengambilan Senin-Sabtu, pukul 08.00â€“17.00 WIB.</small></span></label>
+                    <label><input type="radio" name="fulfillment_method" value="self_pickup"><span><strong>Ambil sendiri di pabrik</strong><small>Gratis ongkir. Jadwal pengambilan Senin-Sabtu, pukul 08.00-17.00 WIB.</small></span></label>
                 </div>
                 <div id="selfPickupFields" hidden><label class="field-label" for="pickupDate">Tanggal pengambilan</label><input class="form-input" id="pickupDate" type="date" name="pickup_date" min="{% now 'Y-m-d' %}"><small>Pengambilan tersedia Senin-Sabtu.</small></div>
             </section>
@@ -26,7 +26,7 @@
             </section>
             <div id="courierCheckoutFields">
             <section class="checkout-card">
-                <div class="checkout-card-heading"><span class="checkout-icon">âŒ–</span><div><h2>Alamat Pengiriman</h2><p>Masukkan nama, nomor WhatsApp, dan alamat tujuan.</p></div></div>
+                <div class="checkout-card-heading"><span class="checkout-icon">&#8982;</span><div><h2>Alamat Pengiriman</h2><p>Masukkan nama, nomor WhatsApp, dan alamat tujuan.</p></div></div>
                 <div class="checkout-fields">
                     <label class="field-full">Alamat lengkap, nomor rumah, dan patokan<textarea class="form-input" name="shipping_address" rows="3" required autocomplete="street-address" placeholder="Jalan, nomor rumah, RT/RW, patokan"></textarea></label>
                     <input type="hidden" name="delivery_latitude" id="deliveryLatitude">
@@ -48,7 +48,7 @@
                 <button class="btn btn-outline pin-confirm-button" id="confirmDeliveryPin" type="button" disabled>Gunakan titik ini</button>
             </section>
             <section class="checkout-card">
-                <div class="checkout-card-heading"><span class="checkout-icon">â–±</span><div><h2>Pilih Kurir Pengiriman</h2><p>Ongkir dihitung otomatis berdasarkan tujuan dan berat {{ weight_grams }} g.</p></div><span class="api-pill">RajaOngkir</span></div>
+                <div class="checkout-card-heading"><span class="checkout-icon">&#9633;</span><div><h2>Pilih Kurir Pengiriman</h2><p>Ongkir dihitung otomatis berdasarkan tujuan dan berat {{ weight_grams }} g.</p></div><span class="api-pill">RajaOngkir</span></div>
                 <div id="shippingOptions" class="shipping-options"><p class="shipping-placeholder">Pilih tujuan pengiriman untuk melihat pilihan kurir.</p></div>
                 <input type="hidden" name="courier_code" id="courierCode">
                 <input type="hidden" name="courier_service" id="courierService">
@@ -58,7 +58,7 @@
         <aside class="summary-card checkout-summary">
             <h2>Ringkasan Pesanan</h2>
             <div class="checkout-order-items">
-                {% for line in items %}<div class="checkout-order-item"><span class="checkout-item-qty">{{ line.quantity }}Ã—</span><div><strong>{{ line.product.name }}</strong><small>Rp {{ line.unit_price|floatformat:0 }} / pcs</small></div><b>Rp {{ line.line_total|floatformat:0 }}</b></div>{% endfor %}
+                {% for line in items %}<div class="checkout-order-item"><span class="checkout-item-qty">{{ line.quantity }}&times;</span><div><strong>{{ line.product.name }}</strong><small>Rp {{ line.unit_price|floatformat:0 }} / pcs</small></div><b>Rp {{ line.line_total|floatformat:0 }}</b></div>{% endfor %}
             </div>
             <label class="voucher-picker" for="promotionCode">Promo Belanja
                 <select id="promotionCode" name="promotion_code"><option value="">Memuat promo...</option></select>

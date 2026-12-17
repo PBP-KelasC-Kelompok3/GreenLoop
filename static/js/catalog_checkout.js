@@ -131,7 +131,7 @@ async function chooseDestination(id, label) {
 }
 async function loadShippingOptions(destinationId) {
     const container = document.getElementById('shippingOptions');
-    container.innerHTML = '<p class="shipping-placeholder">Menghitung pilihan ongkirâ€¦</p>';
+    container.innerHTML = '<p class="shipping-placeholder">Menghitung pilihan ongkir...</p>';
     try {
         const response = await fetch(checkoutConfig.calculateShippingUrl, {
             method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
@@ -185,7 +185,7 @@ checkoutForm.addEventListener('submit', async event => {
     } else if (!document.getElementById('destinationId').value || !selectedShipping || !pinSaved) { showCheckoutError('Pilih tujuan, titik alamat, dan layanan kurir terlebih dahulu.'); return; }
     const button = document.getElementById('createOrderButton');
     button.disabled = true;
-    showCheckoutError('Membuat pesanan dan menyiapkan pembayaranâ€¦');
+    showCheckoutError('Membuat pesanan dan menyiapkan pembayaran...');
     try {
         const response = await fetch(checkoutConfig.createOrderUrl, {method:'POST',headers:{'X-CSRFToken':csrf},body:new FormData(checkoutForm)});
         const data = await readCheckoutResponse(response);
@@ -356,7 +356,7 @@ document.getElementById('pinSearchButton').addEventListener('click', async () =>
     if (query.length < 3) { showCheckoutError('Ketik nama jalan atau alamat yang lebih lengkap.'); return; }
     const button = document.getElementById('pinSearchButton');
     button.disabled = true;
-    document.getElementById('pinAddressPreview').textContent = 'Sedang mencari lokasiâ€¦';
+    document.getElementById('pinAddressPreview').textContent = 'Sedang mencari lokasi...';
     try { await geocodeAddress(query); showCheckoutError(''); }
     catch (error) {
         document.getElementById('pinAddressPreview').textContent = error.message;

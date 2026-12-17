@@ -841,7 +841,7 @@ def create_order(request):
         if not data.get("pickup_date") or data["pickup_date"] < today:
             return JsonResponse({"error": "Pilih tanggal pengambilan hari ini atau setelahnya."}, status=400)
         if data["pickup_date"] == today and now.time() >= time(17, 0):
-            return JsonResponse({"error": "Jadwal pengambilan hari ini sudah lewat. Pilih jadwal hari lain; pengambilan di pabrik tersedia pukul 08.00–17.00 WIB."}, status=400)
+            return JsonResponse({"error": "Jadwal pengambilan hari ini sudah lewat. Pilih jadwal hari lain; pengambilan di pabrik tersedia pukul 08.00-17.00 WIB."}, status=400)
         if data["pickup_date"].weekday() == 6:
             return JsonResponse({"error": "Pengambilan di pabrik tidak tersedia hari Minggu."}, status=400)
         selected = {
