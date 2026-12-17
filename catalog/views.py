@@ -870,6 +870,7 @@ def create_order(request):
             return JsonResponse({"error": "Pilihan ongkir berubah. Hitung ulang ongkir lalu pilih kurir."}, status=400)
 
     locked_products = {}
+    factory_address = "Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425"
     try:
         with transaction.atomic():
             for line in cart["items"]:
@@ -884,6 +885,11 @@ def create_order(request):
                 legacy_product_name=locked_products[first["product"].pk].name,
                 legacy_quantity=cart["count"],
                 legacy_unit_price=_unit_price(request.user, locked_products[first["product"].pk]),
+                legacy_address=(
+                    data.get("shipping_address", "").strip()
+                    if fulfillment_method == Order.FulfillmentMethod.COURIER
+                    else factory_address
+                )[:255],
                 subtotal=cart["subtotal"],
                 shipping_cost=selected["cost"],
                 total_amount=cart["subtotal"] + selected["cost"],
@@ -893,7 +899,7 @@ def create_order(request):
                 delivery_latitude=data.get("delivery_latitude") if fulfillment_method == Order.FulfillmentMethod.COURIER else None,
                 delivery_longitude=data.get("delivery_longitude") if fulfillment_method == Order.FulfillmentMethod.COURIER else None,
                 destination_id=data.get("destination_id", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "",
-                destination_label=data.get("destination_label", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425",
+                destination_label=data.get("destination_label", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else factory_address,
                 courier_code=selected["courier_code"],
                 courier_name=selected["courier_name"],
                 courier_service=selected["service"],
