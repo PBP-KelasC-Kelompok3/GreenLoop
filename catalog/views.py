@@ -1,5 +1,6 @@
 import json
 import logging
+import mimetypes
 import re
 from datetime import time
 from functools import wraps
@@ -10,7 +11,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Avg, Count, F, FloatField, IntegerField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -549,6 +550,22 @@ def order_tracking(request, order_id):
 
 
 @require_GET
+def product_image(request, product_id):
+    """Serve public catalog images on deployments without a MEDIA web server."""
+    product = get_object_or_404(Product, pk=product_id)
+    if not product.image:
+        raise Http404("Foto produk tidak tersedia.")
+    try:
+        image = product.image.open("rb")
+    except (OSError, ValueError):
+        raise Http404("File foto produk tidak ditemukan.")
+    content_type = mimetypes.guess_type(product.image.name)[0] or "application/octet-stream"
+    response = FileResponse(image, content_type=content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
+
+@require_GET
 def get_products(request):
     search = request.GET.get("search", "").strip()
     sort = request.GET.get("sort", "popular")
@@ -610,7 +627,7 @@ def get_products(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": product.image.url if product.image else None,
+            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.image else None),
             "price": _unit_price(request.user, product),
             "stock": product.stock,
             "weight_grams": product.weight_grams,
@@ -657,7 +674,7 @@ def get_cart(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": request.build_absolute_uri(product.image.url) if product.image else None,
+            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.image else None),
             "unit_price": line["unit_price"],
             "quantity": line["quantity"],
             "line_total": line["line_total"],
@@ -840,7 +857,7 @@ def create_order(request):
         today = now.date()
         if not data.get("pickup_date") or data["pickup_date"] < today:
             return JsonResponse({"error": "Pilih tanggal pengambilan hari ini atau setelahnya."}, status=400)
-        if data["pickup_date"] == today and now.time() >= time(17, 0):
+        if data["pickup_date"] == today and not (time(8, 0) <= now.time() <= time(17, 0)):
             return JsonResponse({"error": "Jadwal pengambilan hari ini sudah lewat. Pilih jadwal hari lain; pengambilan di pabrik tersedia pukul 08.00-17.00 WIB."}, status=400)
         if data["pickup_date"].weekday() == 6:
             return JsonResponse({"error": "Pengambilan di pabrik tidak tersedia hari Minggu."}, status=400)
