@@ -45,10 +45,50 @@ urlpatterns = [
         ),
         name="toggle_duty",
     ),
-    path("dashboard/", api_views.dashboard, name="dashboard"),
-    path("history/", api_views.history, name="history"),
-    path("recap/", api_views.recap, name="recap"),
-    path("profile/", api_views.profile, name="profile"),
+    path(
+        "dashboard/",
+        drf_legacy_view(
+            api_views.dashboard,
+            ["GET"],
+            permissions=[IsAuthenticated, IsCourierUser],
+        ),
+        name="dashboard",
+    ),
+    path(
+        "history/",
+        drf_legacy_view(
+            api_views.history,
+            ["GET"],
+            permissions=[IsAuthenticated, IsCourierUser],
+        ),
+        name="history",
+    ),
+    path(
+        "recap/",
+        drf_legacy_view(
+            api_views.recap,
+            ["GET"],
+            permissions=[IsAuthenticated, IsCourierUser],
+        ),
+        name="recap",
+    ),
+    path(
+        "profile/",
+        drf_legacy_view(
+            api_views.profile,
+            ["GET", "PATCH"],
+            permissions=[IsAuthenticated, IsCourierUser],
+        ),
+        name="profile",
+    ),
     path("profile/photo/", api_views.profile_photo, name="profile_photo"),
-    path("profile/password/", api_views.password, name="password"),
+    path(
+        "profile/password/",
+        drf_legacy_view(
+            api_views.password,
+            ["POST"],
+            permissions=[IsAuthenticated, IsCourierUser],
+        ),
+        name="password",
+    ),
 ]

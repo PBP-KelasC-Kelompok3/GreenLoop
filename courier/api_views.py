@@ -37,11 +37,8 @@ def _weight_item(log):
     }
 
 
-@api_view(["GET"])
-@authentication_classes([LocalSessionAuthentication])
-@permission_classes([IsAuthenticated, IsCourierUser])
 def recap(request):
-    filters = parse_filters(request.query_params, timezone.localdate())
+    filters = parse_filters(request.GET, timezone.localdate())
     # Rekap hanya menampilkan timbangan yang dibuat saat pickup kurir selesai.
     queryset = apply_filters(
         WeightLog.objects.filter(
@@ -53,7 +50,7 @@ def recap(request):
     )
     summary = summarize(queryset)
     try:
-        page = max(1, int(request.query_params.get("page", 1) or 1))
+        page = max(1, int(request.GET.get("page", 1) or 1))
     except (TypeError, ValueError):
         page = 1
     page_size = 8
@@ -77,15 +74,12 @@ def recap(request):
     })
 
 
-@api_view(["GET"])
-@authentication_classes([LocalSessionAuthentication])
-@permission_classes([IsAuthenticated, IsCourierUser])
 def history(request):
     valid = {"scheduled", "ongoing", "done", "cancelled"}
-    selected = request.query_params.get("filter", "all").lower()
+    selected = request.GET.get("filter", "all").lower()
     if selected != "all" and selected not in valid:
         selected = "all"
-    selected_date = request.query_params.get("tanggal", "").strip()
+    selected_date = request.GET.get("tanggal", "").strip()
     rows = get_pickup_history(request.user)
     counts = {key: 0 for key in PICKUP_STATUS}
     for row in rows:
@@ -98,9 +92,6 @@ def history(request):
         "counts": counts, "items": rows})
 
 
-@api_view(["GET", "PATCH"])
-@authentication_classes([LocalSessionAuthentication])
-@permission_classes([IsAuthenticated, IsCourierUser])
 def profile(request):
     courier, _ = CourierProfile.objects.get_or_create(user=request.user)
     if request.method == "PATCH":
@@ -135,9 +126,6 @@ def profile_photo(request):
     return JsonResponse({"ok": True, "photo_url": courier.profile_photo.url})
 
 
-@api_view(["POST"])
-@authentication_classes([LocalSessionAuthentication])
-@permission_classes([IsAuthenticated, IsCourierUser])
 def password(request):
     form = CourierPasswordForm(request.user, _parse_body(request))
     if not form.is_valid():
@@ -148,10 +136,7 @@ def password(request):
     return JsonResponse({"ok": True, "message": "Kata sandi berhasil diganti."})
 
 
-@api_view(["GET"])
-@authentication_classes([LocalSessionAuthentication])
-@permission_classes([IsAuthenticated, IsCourierUser])
 def dashboard(request):
     from .dashboard import build_dashboard
-    period = request.query_params.get("periode", "")
+    period = request.GET.get("periode", "")
     return JsonResponse({"ok": True, **build_dashboard(request.user, period)})
