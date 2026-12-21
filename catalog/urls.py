@@ -1,4 +1,4 @@
-﻿from django.urls import path
+from django.urls import path
 from rest_framework.permissions import IsAuthenticated
 
 from accounts.permissions import IsConsumerOrMitraUser, IsGreenLoopAdmin
@@ -13,6 +13,7 @@ urlpatterns = [
     path('preview/', views.catalog_preview, name='catalog_preview'),
     path('preview/produk/<int:product_id>/', views.product_detail_preview, name='product_detail_preview'),
     path('produk/<int:product_id>/', views.product_detail, name='product_detail'),
+    path('produk/<int:product_id>/foto/', views.product_image, name='product_image'),
     path('admin/produk/', views.admin_products_page, name='admin_products'),
     path('admin/produk/add/', views.add_admin_product, name='add_admin_product'),
     path('admin/produk/<int:product_id>/update/', views.update_admin_product, name='update_admin_product'),

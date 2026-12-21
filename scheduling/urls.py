@@ -11,6 +11,7 @@ urlpatterns = [
 
     # Dashboard Admin & Update Status
     path('admin-panel/', views.admin_dashboard, name='admin_dashboard'),
+    path('admin-panel/pickup/<int:pickup_id>/foto/', views.admin_pickup_photo, name='admin_pickup_photo'),
     
     # 1. Untuk tombol link instan (Proses / Tolak) - Butuh 2 argumen (id & status)
     path('admin-panel/update-status/<int:pickup_id>/<str:new_status>/', views.update_pickup_status, name='update_pickup_status'),

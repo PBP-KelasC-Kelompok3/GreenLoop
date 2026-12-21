@@ -107,6 +107,20 @@ class Order(models.Model):
     order_id = models.CharField(max_length=100, unique=True, default=uuid.uuid4)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True)
+    # Keep compatibility with existing deployments whose catalog_order table
+    # still has this required legacy column. Current line items live in OrderItem.
+    legacy_product_name = models.CharField(
+        max_length=255, blank=True, default="", db_column="product_name",
+    )
+    legacy_quantity = models.PositiveIntegerField(
+        default=1, db_column="quantity",
+    )
+    legacy_unit_price = models.PositiveIntegerField(
+        default=0, db_column="unit_price",
+    )
+    legacy_address = models.CharField(
+        max_length=255, default="", db_column="address",
+    )
     subtotal = models.PositiveIntegerField(default=0)
     shipping_cost = models.PositiveIntegerField(default=0)
     goods_discount = models.PositiveIntegerField(default=0)

@@ -99,3 +99,48 @@ class EnsureFields(Operation):
 
     def describe(self):
         return f"Ensure {', '.join(self.field_names)} columns exist on {self.model_key[1]}"
+
+
+class AddFieldIfMissing(Operation):
+    """Add a model field while preserving a matching column in legacy schemas."""
+
+    reduces_to_sql = False
+    reversible = True
+
+    def __init__(self, model_name, name, field):
+        self.model_name = model_name
+        self.name = name
+        self.field = field
+
+    def deconstruct(self):
+        return (self.__class__.__name__, [self.model_name, self.name, self.field], {})
+
+    def state_forwards(self, app_label, state):
+        state.add_field(
+            app_label, self.model_name, self.name, self.field,
+            preserve_default=True,
+        )
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        model = to_state.apps.get_model(app_label, self.model_name)
+        connection = schema_editor.connection
+        table = model._meta.db_table
+        if table not in connection.introspection.table_names():
+            schema_editor.create_model(model)
+            return
+
+        with connection.cursor() as cursor:
+            columns = {
+                column.name
+                for column in connection.introspection.get_table_description(cursor, table)
+            }
+        field = model._meta.get_field(self.name)
+        if field.column not in columns:
+            schema_editor.add_field(model, field)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        # Keep the field/column on rollback to avoid removing legacy data.
+        pass
+
+    def describe(self):
+        return f"Add {self.name} to {self.model_name} if its database column is missing"

@@ -3,57 +3,68 @@
 {% block title %}Profil Admin | Dashboard Admin{% endblock title %}
 {% block admin_content %}
 <div class="admin-profile-page">
-<div class="admin-orders-heading d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
-  <div><p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">Dashboard Admin</p><h3 class="fw-bold text-dark mb-1">Profil Admin</h3><p class="text-muted small mb-0">Informasi dan pengaturan akun yang sedang mengelola GreenLoop.</p></div>
-</div>
-<section class="card border-0 shadow-sm rounded-4 p-4 bg-white admin-profile-card mb-4">
-  <h5 class="fw-bold mb-3">Informasi Akun</h5>
-  <dl>
-    <div><dt>Username</dt><dd>{{ user.username }}</dd></div>
-    <div><dt>Email</dt><dd>{{ user.email|default:"Belum diisi" }}</dd></div>
-    <div><dt>Nama</dt><dd>{{ user.get_full_name|default:"Belum diisi" }}</dd></div>
-    <div><dt>Role</dt><dd><span class="badge bg-success-subtle text-success rounded-pill">{{ role_display }}</span></dd></div>
-  </dl>
-</section>
-<section class="card border-0 shadow-sm rounded-4 p-4 bg-white admin-profile-edit-card">
-  <h5 class="fw-bold mb-3">Edit Informasi Akun</h5>
-  <form method="post" novalidate>
-    {% csrf_token %}
-    <div class="row g-3">
-      <div class="col-md-6">
-        <label class="form-label fw-semibold" for="{{ form.username.id_for_label }}">Username</label>
-        <input type="text" class="form-control" name="username" id="{{ form.username.id_for_label }}" value="{{ form.username.value|default:'' }}" required>
-        {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>{% endif %}
+  <header class="admin-profile-heading">
+    <span class="admin-profile-heading-icon"><i class="bi bi-person-gear" aria-hidden="true"></i></span>
+    <div><p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">PENGATURAN AKUN</p><h1>Profil Admin</h1><p>Kelola informasi akun yang digunakan untuk mengelola GreenLoop.</p></div>
+  </header>
+
+  <div class="admin-profile-layout">
+    <section class="admin-profile-summary" aria-labelledby="admin-profile-summary-title">
+      <div class="admin-profile-summary-hero">
+        <span class="admin-profile-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+        <div><span class="admin-profile-eyebrow">AKUN GREENLOOP</span><h2>{{ user.get_full_name|default:user.username }}</h2><span class="admin-profile-role"><i class="bi bi-shield-check" aria-hidden="true"></i>{{ role_display }}</span></div>
       </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold" for="{{ form.email.id_for_label }}">Email</label>
-        <input type="email" class="form-control" name="email" id="{{ form.email.id_for_label }}" value="{{ form.email.value|default:'' }}" required>
-        {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>{% endif %}
+      <div class="admin-profile-summary-details" id="admin-profile-summary-title">
+        <div><span>Username</span><strong>{{ user.username }}</strong></div>
+        <div><span>Email</span><strong>{{ user.email|default:"Belum diisi" }}</strong></div>
+        <div><span>Nama</span><strong>{{ user.get_full_name|default:"Belum diisi" }}</strong></div>
       </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold" for="{{ form.first_name.id_for_label }}">Nama Depan</label>
-        <input type="text" class="form-control" name="first_name" id="{{ form.first_name.id_for_label }}" value="{{ form.first_name.value|default:'' }}">
-        {% if form.first_name.errors %}<div class="text-danger small mt-1">{{ form.first_name.errors.0 }}</div>{% endif %}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold" for="{{ form.last_name.id_for_label }}">Nama Belakang</label>
-        <input type="text" class="form-control" name="last_name" id="{{ form.last_name.id_for_label }}" value="{{ form.last_name.value|default:'' }}">
-        {% if form.last_name.errors %}<div class="text-danger small mt-1">{{ form.last_name.errors.0 }}</div>{% endif %}
-      </div>
+      <p class="admin-profile-summary-note"><i class="bi bi-lock-fill" aria-hidden="true"></i>Informasi akun hanya dapat diubah oleh pemilik akun.</p>
+    </section>
+
+    <section class="admin-profile-edit-card" aria-labelledby="admin-profile-edit-title">
+      <div class="admin-profile-section-heading"><span class="admin-profile-section-icon"><i class="bi bi-pencil-square" aria-hidden="true"></i></span><div><h2 id="admin-profile-edit-title">Edit informasi akun</h2><p>Perbarui detail akun admin Anda.</p></div></div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="admin-profile-form-grid">
+          <div class="admin-profile-field">
+            <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
+            <input type="text" class="form-control" name="username" id="{{ form.username.id_for_label }}" value="{{ form.username.value|default:'' }}" autocomplete="username" required>
+            {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="admin-profile-field">
+            <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
+            <input type="email" class="form-control" name="email" id="{{ form.email.id_for_label }}" value="{{ form.email.value|default:'' }}" autocomplete="email" required>
+            {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="admin-profile-field">
+            <label class="form-label" for="{{ form.first_name.id_for_label }}">Nama depan</label>
+            <input type="text" class="form-control" name="first_name" id="{{ form.first_name.id_for_label }}" value="{{ form.first_name.value|default:'' }}" autocomplete="given-name">
+            {% if form.first_name.errors %}<div class="text-danger small mt-1">{{ form.first_name.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="admin-profile-field">
+            <label class="form-label" for="{{ form.last_name.id_for_label }}">Nama belakang</label>
+            <input type="text" class="form-control" name="last_name" id="{{ form.last_name.id_for_label }}" value="{{ form.last_name.value|default:'' }}" autocomplete="family-name">
+            {% if form.last_name.errors %}<div class="text-danger small mt-1">{{ form.last_name.errors.0 }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="admin-profile-form-actions"><button type="submit" class="btn btn-success"><i class="bi bi-check2-circle" aria-hidden="true"></i>Simpan perubahan</button></div>
+      </form>
+    </section>
+  </div>
+
+  <section class="admin-profile-danger-card" aria-label="Pengaturan penonaktifan akun">
+    <span class="admin-profile-danger-icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+    <div class="admin-profile-danger-content">
+      {% include 'accounts/_deactivation_section.html' %}
     </div>
-    <div class="mt-3">
-      <button type="submit" class="btn btn-success rounded-3 px-4">Simpan Perubahan</button>
-    </div>
-  </form>
-</section>
-<section class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-  {% include 'accounts/_deactivation_section.html' %}
-</section>
+  </section>
 </div>
 {% endblock admin_content %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/account_deactivation.css' %}">
+<link rel="stylesheet" href="{% static 'css/admin.css' %}?v=12-profile-refresh">
 {% endblock extra_head %}
 
 {% block extra_js %}

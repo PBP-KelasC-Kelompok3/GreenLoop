@@ -1,5 +1,6 @@
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import can_manage_greenloop
@@ -21,7 +22,9 @@ def _admin_pickup_payload(request, pickup):
         ]
     photo_url = None
     if pickup.waste_photo:
-        photo_url = request.build_absolute_uri(pickup.waste_photo.url)
+        photo_url = request.build_absolute_uri(
+            reverse('admin_pickup_photo', args=[pickup.pk])
+        )
     courier_name = None
     if assignment is not None:
         courier = assignment.courier

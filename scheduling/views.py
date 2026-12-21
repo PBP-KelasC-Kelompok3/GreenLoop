@@ -11,8 +11,9 @@ from django.core.paginator import Paginator
 from django.utils import timezone
 from datetime import timedelta
 import json
+import mimetypes
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 from waste_reward.services import get_balance, get_lifetime_points
@@ -313,6 +314,23 @@ def delete_pickup(request, pickup_id):
         )
     messages.success(request, 'Pengajuan penjemputan berhasil dihapus.')
     return redirect('pickup_history')
+
+
+@login_required
+def admin_pickup_photo(request, pickup_id):
+    if not _can_manage_pickups(request.user):
+        raise PermissionDenied
+    pickup = get_object_or_404(PickupSchedule, pk=pickup_id)
+    if not pickup.waste_photo:
+        raise Http404('Foto pickup tidak tersedia.')
+    try:
+        photo = pickup.waste_photo.open('rb')
+    except (OSError, ValueError):
+        raise Http404('File foto pickup tidak ditemukan.')
+    content_type = mimetypes.guess_type(pickup.waste_photo.name)[0] or 'application/octet-stream'
+    response = FileResponse(photo, content_type=content_type)
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @login_required

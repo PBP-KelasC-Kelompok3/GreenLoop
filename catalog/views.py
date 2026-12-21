@@ -1,5 +1,9 @@
 import json
+import logging
+import mimetypes
 import re
+from datetime import time
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -7,7 +11,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Avg, Count, F, FloatField, IntegerField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -32,6 +36,25 @@ from .services import (
     track_waybill,
     valid_notification_signature,
 )
+
+checkout_logger = logging.getLogger('catalog.checkout')
+
+
+def _log_checkout_errors(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except Exception:
+            checkout_logger.exception(
+                'Unhandled checkout error for user_id=%s',
+                getattr(getattr(request, 'user', None), 'pk', None),
+            )
+            return JsonResponse(
+                {'error': 'Terjadi kesalahan server saat membuat pesanan. Silakan coba lagi.'},
+                status=500,
+            )
+    return wrapped
 
 
 def is_mitra(role):
@@ -280,6 +303,16 @@ def checkout_page(request):
         request,
         **cart,
         form=CheckoutForm(),
+        checkout_config={
+            "subtotal": cart["subtotal"],
+            "count": cart["count"],
+            "isMitra": _user_is_mitra(request.user),
+            "geocodeUrl": reverse("katalog:geocode_address"),
+            "promotionsUrl": reverse("katalog:promotions_api"),
+            "searchDestinationsUrl": reverse("katalog:search_destinations"),
+            "calculateShippingUrl": reverse("katalog:calculate_shipping"),
+            "createOrderUrl": reverse("katalog:create_order"),
+        },
         vouchers=UserVoucher.objects.filter(
             user=request.user,
             used_at__isnull=True,
@@ -488,20 +521,20 @@ def order_tracking(request, order_id):
     packed = order.status in ("PACKED", "COURIER_BOOKED", "SHIPPED", "DELIVERED", "READY_FOR_PICKUP", "PICKED_UP")
     if is_pickup:
         steps = [
-            ("Pesanan dibuat", True, "bi-bag-check"),
-            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
-            ("Pesanan dikemas", packed, "bi-box-seam"),
-            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "bi-shop-window"),
-            ("Sudah diambil", order.status == "PICKED_UP", "bi-check2-all"),
+            ("Pesanan dibuat", True, "bag"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "payment"),
+            ("Pesanan dikemas", packed, "package"),
+            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "store"),
+            ("Sudah diambil", order.status == "PICKED_UP", "check"),
         ]
     else:
         steps = [
-            ("Pesanan dibuat", True, "bi-bag-check"),
-            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "bi-credit-card-2-front"),
-            ("Pesanan dikemas", packed, "bi-box-seam"),
-            ("Pengiriman diatur", order.status in ("COURIER_BOOKED", "SHIPPED", "DELIVERED"), "bi-truck"),
-            ("Dipindai dan dijemput ekspedisi", order.status in ("SHIPPED", "DELIVERED"), "bi-upc-scan"),
-            ("Pesanan diterima", order.status == "DELIVERED", "bi-house-check"),
+            ("Pesanan dibuat", True, "bag"),
+            ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "payment"),
+            ("Pesanan dikemas", packed, "package"),
+            ("Pengiriman diatur", order.status in ("COURIER_BOOKED", "SHIPPED", "DELIVERED"), "truck"),
+            ("Dipindai dan dijemput ekspedisi", order.status in ("SHIPPED", "DELIVERED"), "scan"),
+            ("Pesanan diterima", order.status == "DELIVERED", "home"),
         ]
     current_index = next((index for index, (_, complete, _) in enumerate(steps) if not complete), len(steps) - 1)
     steps = [
@@ -515,6 +548,22 @@ def order_tracking(request, order_id):
         show_payment_celebration=(request.GET.get("celebration") == "1" and order.payment_status == Order.PaymentStatus.PAID),
     ))
 
+
+@require_GET
+def product_image(request, product_id):
+    """Serve public catalog images on deployments without a MEDIA web server."""
+    product = get_object_or_404(Product, pk=product_id)
+    if not product.image:
+        raise Http404("Foto produk tidak tersedia.")
+    try:
+        image = product.image.open("rb")
+    except (OSError, ValueError):
+        raise Http404("File foto produk tidak ditemukan.")
+    content_type = mimetypes.guess_type(product.image.name)[0] or "application/octet-stream"
+    response = FileResponse(image, content_type=content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 @require_GET
 def get_products(request):
@@ -578,7 +627,7 @@ def get_products(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": product.image.url if product.image else None,
+            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.image else None),
             "price": _unit_price(request.user, product),
             "stock": product.stock,
             "weight_grams": product.weight_grams,
@@ -625,7 +674,7 @@ def get_cart(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": request.build_absolute_uri(product.image.url) if product.image else None,
+            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.image else None),
             "unit_price": line["unit_price"],
             "quantity": line["quantity"],
             "line_total": line["line_total"],
@@ -788,6 +837,7 @@ def calculate_shipping_api(request):
 
 @login_required
 @require_POST
+@_log_checkout_errors
 def create_order(request):
     if not _can_shop(request.user):
         return HttpResponseForbidden("Admin tidak dapat membuat pesanan. Masuk sebagai konsumen atau Mitra.")
@@ -803,8 +853,12 @@ def create_order(request):
         return JsonResponse({"error": "Pilih cara menerima pesanan."}, status=400)
 
     if fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
-        if not data.get("pickup_date") or data["pickup_date"] < timezone.localdate():
+        now = timezone.localtime()
+        today = now.date()
+        if not data.get("pickup_date") or data["pickup_date"] < today:
             return JsonResponse({"error": "Pilih tanggal pengambilan hari ini atau setelahnya."}, status=400)
+        if data["pickup_date"] == today and not (time(8, 0) <= now.time() <= time(17, 0)):
+            return JsonResponse({"error": "Jadwal pengambilan hari ini sudah lewat. Pilih jadwal hari lain; pengambilan di pabrik tersedia pukul 08.00-17.00 WIB."}, status=400)
         if data["pickup_date"].weekday() == 6:
             return JsonResponse({"error": "Pengambilan di pabrik tidak tersedia hari Minggu."}, status=400)
         selected = {
@@ -833,6 +887,7 @@ def create_order(request):
             return JsonResponse({"error": "Pilihan ongkir berubah. Hitung ulang ongkir lalu pilih kurir."}, status=400)
 
     locked_products = {}
+    factory_address = "Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425"
     try:
         with transaction.atomic():
             for line in cart["items"]:
@@ -844,6 +899,14 @@ def create_order(request):
             order = Order.objects.create(
                 user=request.user,
                 product=locked_products[first["product"].pk],
+                legacy_product_name=locked_products[first["product"].pk].name,
+                legacy_quantity=cart["count"],
+                legacy_unit_price=_unit_price(request.user, locked_products[first["product"].pk]),
+                legacy_address=(
+                    data.get("shipping_address", "").strip()
+                    if fulfillment_method == Order.FulfillmentMethod.COURIER
+                    else factory_address
+                )[:255],
                 subtotal=cart["subtotal"],
                 shipping_cost=selected["cost"],
                 total_amount=cart["subtotal"] + selected["cost"],
@@ -853,7 +916,7 @@ def create_order(request):
                 delivery_latitude=data.get("delivery_latitude") if fulfillment_method == Order.FulfillmentMethod.COURIER else None,
                 delivery_longitude=data.get("delivery_longitude") if fulfillment_method == Order.FulfillmentMethod.COURIER else None,
                 destination_id=data.get("destination_id", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "",
-                destination_label=data.get("destination_label", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else "Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425",
+                destination_label=data.get("destination_label", "") if fulfillment_method == Order.FulfillmentMethod.COURIER else factory_address,
                 courier_code=selected["courier_code"],
                 courier_name=selected["courier_name"],
                 courier_service=selected["service"],
