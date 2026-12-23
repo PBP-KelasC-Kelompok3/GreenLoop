@@ -2,6 +2,7 @@
 from decimal import Decimal, ROUND_DOWN
 
 
+# Tarif dasar (level Bronze). Level lebih tinggi memakai POINTS_PER_KG_BY_TIER.
 POINTS_PER_KILOGRAM = 5
 WEIGHT_PRECISION_KG = Decimal("0.1")
 MEMBERSHIP_THRESHOLDS = {
@@ -10,6 +11,13 @@ MEMBERSHIP_THRESHOLDS = {
     "Gold": 3000,
     "Platinum": 5000,
 }
+# Benefit level: tarif poin per kilogram naik satu poin setiap naik level.
+POINTS_PER_KG_BY_TIER = {
+    "Bronze": POINTS_PER_KILOGRAM,
+    "Silver": 6,
+    "Gold": 7,
+    "Platinum": 8,
+}
 NEXT_MEMBERSHIP_TIER = {
     "Bronze": "Silver",
     "Silver": "Gold",
@@ -17,10 +25,10 @@ NEXT_MEMBERSHIP_TIER = {
 }
 
 
-def points_for_weight(weight_kg):
+def points_for_weight(weight_kg, points_per_kg=POINTS_PER_KILOGRAM):
     """Hitung poin utuh dengan membulatkan berat dan hasil poin ke bawah."""
     weight = Decimal(str(weight_kg)).quantize(WEIGHT_PRECISION_KG, rounding=ROUND_DOWN)
-    return int((weight * POINTS_PER_KILOGRAM).to_integral_value(rounding=ROUND_DOWN))
+    return int((weight * points_per_kg).to_integral_value(rounding=ROUND_DOWN))
 
 
 def membership_tier(total_earned_points):
@@ -33,6 +41,28 @@ def membership_tier(total_earned_points):
     if points >= MEMBERSHIP_THRESHOLDS["Silver"]:
         return "Silver"
     return "Bronze"
+
+
+def points_per_kg_for(total_earned_points):
+    """Tarif poin per kilogram untuk level Mitra saat ini."""
+    return POINTS_PER_KG_BY_TIER[membership_tier(total_earned_points)]
+
+
+def tier_reached(current_tier, required_tier):
+    """True bila level Mitra sama dengan atau di atas level yang disyaratkan."""
+    return MEMBERSHIP_THRESHOLDS[current_tier] >= MEMBERSHIP_THRESHOLDS[required_tier]
+
+
+def tier_benefits():
+    """Daftar level beserta syarat dan tarif poinnya, urut dari terendah."""
+    return [
+        {
+            "tier": tier,
+            "threshold": threshold,
+            "points_per_kg": POINTS_PER_KG_BY_TIER[tier],
+        }
+        for tier, threshold in MEMBERSHIP_THRESHOLDS.items()
+    ]
 
 
 def membership_progress(total_earned_points):

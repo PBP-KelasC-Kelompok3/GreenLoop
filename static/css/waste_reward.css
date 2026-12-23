@@ -130,6 +130,16 @@
 .conversion-example { margin: 12px 0 4px; color: var(--reward-green); font-size: 13px; font-weight: 600; }
 .conversion-note { margin: 0; color: var(--reward-muted); font-size: 12px; line-height: 1.5; }
 
+.tier-section { margin-top: 27px; }
+.tier-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tier-card { padding: 14px 16px; border: 1px solid var(--reward-border); border-radius: 14px; background: #fff; }
+.tier-card-current { border-color: var(--reward-green); box-shadow: inset 0 0 0 1px var(--reward-green); }
+.tier-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; color: var(--reward-forest); }
+.tier-card-heading span { padding: 3px 9px; border-radius: 12px; color: #fff; background: var(--reward-green); font-size: 10px; font-weight: 700; }
+.tier-rate { margin: 4px 0; color: var(--reward-muted); font-size: 12px; }
+.tier-rate strong { color: var(--reward-green); font-size: 24px; }
+.tier-card small { color: var(--reward-muted); font-size: 11px; }
+
 .voucher-section { margin-top: 27px; }
 .section-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
 .section-heading-row p,
@@ -142,6 +152,9 @@
 .voucher-kind { display: flex; align-items: center; gap: 8px; color: var(--reward-green); font-size: 12px; }
 .voucher-card-featured .voucher-kind { color: #c9d8cc; }
 .voucher-value > strong { display: block; margin-top: 4px; font-size: 21px; line-height: 1.3; overflow-wrap: anywhere; }
+.voucher-tier { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 9px; border-radius: 12px; color: var(--reward-forest); background: var(--reward-lime); font-size: 10px; font-weight: 700; }
+.voucher-card-locked .voucher-tier { background: #dfe5dc; }
+.voucher-card-locked .voucher-value > strong { opacity: .65; }
 .voucher-action-row { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; }
 .voucher-action-row > div { display: grid; gap: 4px; }
 .voucher-action-row > div strong { color: var(--reward-forest); font-size: 13px; }
@@ -178,6 +191,7 @@
 .empty-state { color: var(--reward-muted); }
 
 @media (max-width: 980px) {
+    .tier-grid,
     .voucher-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .balance-rules-grid { grid-template-columns: 1fr; }
 }

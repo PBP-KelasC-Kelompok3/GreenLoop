@@ -7,7 +7,7 @@ Modul Waste & Reward mengelola saldo Waste Points mitra B2B, katalog voucher, ri
 | Area | Perilaku |
 |---|---|
 | Pickup menjadi poin | Pickup yang berstatus `COMPLETED` dan memiliki `actual_weight` membuat transaksi kredit dengan referensi pickup yang stabil. Penyimpanan ulang pickup tidak menggandakan poin. |
-| Saldo dan tier | Saldo dihitung dari ledger `RewardTransaction`; tier Bronze, Silver, Gold, dan Platinum dihitung dari saldo. |
+| Saldo dan tier | Saldo dihitung dari ledger `RewardTransaction`; tier Bronze, Silver, Gold, dan Platinum dihitung dari total poin yang pernah didapat, jadi penukaran voucher tidak menurunkan tier. |
 | Katalog voucher | Voucher aktif dapat ditukar mitra. Admin dapat menambah/mengubah voucher dan mengarsipkan voucher dengan aksi massal; voucher tidak dihapus permanen. |
 | Voucher milik mitra | Kode voucher unik, kedaluwarsa, terikat ke akun pemilik, dan hanya dapat dipakai satu kali. |
 | Checkout | Katalog memvalidasi ulang voucher, harga, stok, ongkir, dan jenis order di server sebelum menyimpan pesanan. |
@@ -34,9 +34,23 @@ sequenceDiagram
     Shop->>Reward: Validasi kepemilikan, masa berlaku, dan pemakaian
 ```
 
+## Benefit tier
+
+| Tier | Total poin terkumpul | Tarif setoran | Voucher yang bisa ditukar |
+|---|---|---|---|
+| Bronze | 0 | 5 poin/kg | Semua level |
+| Silver | 1.000 | 6 poin/kg | + voucher "Silver ke atas" |
+| Gold | 3.000 | 7 poin/kg | + voucher "Gold ke atas" |
+| Platinum | 5.000 | 8 poin/kg | + voucher "Khusus Platinum" |
+
+- Tarif diambil dari tier **sebelum** setoran dicatat. Setoran yang membuat mitra naik tier masih memakai tarif lama; tarif baru berlaku mulai setoran berikutnya.
+- Poin yang sudah tercatat tidak dihitung ulang. Poin bonus ikut dihitung ke total poin untuk tier berikutnya.
+- Voucher eksklusif diatur admin lewat kolom **Level minimal Mitra** (`RewardVoucher.min_tier`), hanya untuk voucher Khusus Mitra. Mitra di bawah level itu melihat voucher terkunci, dan server menolak penukarannya.
+- Tarif dan ambang ada di `points.py` (`POINTS_PER_KG_BY_TIER`, `MEMBERSHIP_THRESHOLDS`).
+
 ## Aturan poin dan saldo
 
-- Konversi: 5 poin per kilogram. Berat dibulatkan ke bawah sampai 0,1 kg sebelum perhitungan; hasil poin juga bilangan bulat dengan pembulatan ke bawah.
+- Konversi: 5 sampai 8 poin per kilogram sesuai tier. Berat dibulatkan ke bawah sampai 0,1 kg sebelum perhitungan; hasil poin juga bilangan bulat dengan pembulatan ke bawah.
 - Berat aktual positif yang dibulatkan ke 0,0 kg tetap tercatat sebagai pickup, tetapi menghasilkan 0 poin.
 - Hanya role `mitra` yang dapat memperoleh atau menukar poin. Dashboard dan endpoint mitra lain menerima 403; pengguna anonim diarahkan ke login.
 - Referensi pickup harus stabil dan unik. Pemanggilan ulang untuk pickup yang sama mengembalikan transaksi yang sama.

@@ -18,7 +18,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 from waste_reward.services import get_balance, get_lifetime_points
 from waste_reward.models import RewardTransaction
-from waste_reward.points import POINTS_PER_KILOGRAM, membership_progress, membership_tier
+from waste_reward.points import POINTS_PER_KG_BY_TIER, membership_progress, membership_tier
 from greenloop.impact import estimate_co2e_avoided
 from accounts.permissions import can_manage_greenloop
 from .schedule_rules import (
@@ -116,7 +116,8 @@ def mitra_dashboard(request):
     next_tier = membership['next_tier'] if not membership['is_max_level'] else 'Max Level'
     target_points = membership['next_threshold']
     points_needed = membership['points_to_next']
-    kg_needed = round(points_needed / POINTS_PER_KILOGRAM, 1)
+    points_per_kg = POINTS_PER_KG_BY_TIER[current_tier]
+    kg_needed = round(points_needed / points_per_kg, 1)
     level_progress_pct = membership['progress']
 
     # 8. Agregasi Grafik 8 Minggu Terakhir
@@ -144,7 +145,7 @@ def mitra_dashboard(request):
         'user_points': calculated_points,
         'user_points_display': f'{calculated_points:,}'.replace(',', '.'),
         'membership_points_display': f'{lifetime_points:,}'.replace(',', '.'),
-        'points_per_kg': POINTS_PER_KILOGRAM,
+        'points_per_kg': points_per_kg,
         'weekly_labels': json.dumps(weekly_labels),
         'weekly_data': json.dumps(weekly_data),
         'title': 'Dashboard Mitra',

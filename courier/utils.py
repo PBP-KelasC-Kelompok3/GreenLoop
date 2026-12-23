@@ -53,13 +53,16 @@ def get_courier_stats(user):
 
     from .models import WeightLog, points_for
 
-    weights = list(
-        WeightLog.objects.filter(courier=user).values_list("weight_kg", flat=True)
+    rows = list(
+        WeightLog.objects.filter(courier=user).values_list(
+            "weight_kg", "pickup_schedule__points",
+        )
     )
+    weights = [weight for weight, _ in rows]
     return {
         "pickups_done": len(weights),
         "total_kg": sum(weights, Decimal("0")),
-        "points": sum(points_for(w) for w in weights),
+        "points": sum(points_for(weight, awarded) for weight, awarded in rows),
     }
 
 

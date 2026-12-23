@@ -98,7 +98,7 @@ def build_recap_context(request):
 
     # Membaca filter dari URL, lalu mengambil data milik kurir yang login
     filters = parse_filters(request.GET, today)
-    queryset = apply_filters(WeightLog.objects.all(), request.user, filters)
+    queryset = apply_filters(WeightLog.objects.select_related("pickup_schedule"), request.user, filters)
 
     # Membagi data per halaman; get_page aman untuk nomor halaman yang salah
     paginator = Paginator(queryset, RECAP_PAGE_SIZE)

@@ -174,7 +174,8 @@ def build_route_payload(request):
                 "photoNote": s.photo_note,
                 "photoUrl": request.build_absolute_uri(s.photo_url) if s.photo_url else "",
                 "actualKg": kg_text(s.actual_kg) if s.actual_kg is not None else None,
-                "points": points_for(s.actual_kg) if s.actual_kg is not None else None,
+                "points": points_for(s.actual_kg, s.points) if s.actual_kg is not None else None,
+                "pointsPerKg": s.points_per_kg,
             }
             for i, s in enumerate(order, start=1)
         ],
@@ -369,7 +370,7 @@ def finish_pickup(request, pk):
 
     return JsonResponse({
         "ok": True,
-        "message": f"{stop.name} selesai: {kg_text(weight)} kg · +{points_for(weight)} Waste Points",
+        "message": f"{stop.name} selesai: {kg_text(weight)} kg · +{reward_transaction.points_delta} Waste Points",
         "plan": build_route_payload(request),
     })
 
