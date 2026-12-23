@@ -103,6 +103,9 @@ if IS_DEPLOYMENT and any(
 
 CORS_ALLOW_CREDENTIALS = True
 
+# Username akun demo (dipisah koma). Kosong = mode demo mati. Lihat scheduling/demo_mode.py.
+DEMO_ACCOUNTS = frozenset(_env_list("DEMO_ACCOUNTS"))
+
 # Cookies remain host-only. Their names and HttpOnly behavior are unchanged.
 SESSION_COOKIE_SECURE = IS_DEPLOYMENT
 SESSION_COOKIE_HTTPONLY = True

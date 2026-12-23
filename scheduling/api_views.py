@@ -5,6 +5,7 @@ from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_http_methods
 
+from .demo_mode import is_demo_user
 from .forms import PickupScheduleForm
 from .models import MitraProfile, PickupSchedule
 from .schedule_rules import validate_pickup_window
@@ -77,7 +78,7 @@ def pickups(request):
         rows = PickupSchedule.objects.filter(mitra=request.user).order_by('-pickup_date', '-created_at')
         return JsonResponse({'results': [_pickup_payload(item, request) for item in rows]})
 
-    form = PickupScheduleForm(request.POST, request.FILES)
+    form = PickupScheduleForm(request.POST, request.FILES, mitra=request.user)
     if not form.is_valid():
         return JsonResponse(
             {
@@ -137,7 +138,7 @@ def reschedule_pickup(request, pickup_id):
 
     post_data = request.POST.copy()
     post_data.setdefault('notes', pickup.notes or '')
-    form = PickupScheduleForm(post_data, request.FILES, instance=pickup)
+    form = PickupScheduleForm(post_data, request.FILES, instance=pickup, mitra=request.user)
     if not form.is_valid():
         return JsonResponse(
             {
@@ -151,6 +152,7 @@ def reschedule_pickup(request, pickup_id):
         validate_pickup_window(
             form.cleaned_data['pickup_date'],
             form.cleaned_data['pickup_time_slot'],
+            demo=is_demo_user(request.user),
         )
     except ValidationError as error:
         return JsonResponse({'detail': error.messages[0]}, status=400)

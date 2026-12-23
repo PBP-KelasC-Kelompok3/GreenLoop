@@ -7,6 +7,7 @@ from rest_framework import serializers
 from courier.forms import PLATE_RE
 from courier.maps import in_depok
 from courier.models import CourierProfile
+from scheduling.demo_mode import is_demo_user
 from scheduling.forms import MitraProfileForm
 from scheduling.models import MitraProfile
 
@@ -55,13 +56,18 @@ class UserProfileReadSerializer(serializers.ModelSerializer):
     """Read-only representation of a user's profile and associated account."""
 
     user = ProfileUserSerializer(read_only=True)
+    is_demo = serializers.SerializerMethodField()
     mitra_profile = serializers.SerializerMethodField()
     courier_profile = serializers.SerializerMethodField()
 
     class Meta:
         model = UserProfile
-        fields = ('user', 'role', 'mitra_profile', 'courier_profile')
+        fields = ('user', 'role', 'is_demo', 'mitra_profile', 'courier_profile')
         read_only_fields = fields
+
+    def get_is_demo(self, obj):
+        """Akun demo boleh memilih slot pickup hari ini kapan saja."""
+        return is_demo_user(obj.user)
 
     def get_mitra_profile(self, obj):
         if obj.role != 'mitra':

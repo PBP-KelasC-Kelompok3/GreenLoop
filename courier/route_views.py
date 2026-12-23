@@ -170,6 +170,7 @@ def build_route_payload(request):
                 "lat": s.latitude,
                 "lng": s.longitude,
                 "status": statuses[s.pk],
+                "isDemo": s.is_demo,
                 "statusLabel": UI_LABELS[statuses[s.pk]],
                 "photoNote": s.photo_note,
                 "photoUrl": request.build_absolute_uri(s.photo_url) if s.photo_url else "",
@@ -320,14 +321,15 @@ def finish_pickup(request, pk):
     if stop.status != STATUS_ON_THE_WAY:
         return _error("Mulai perjalanan terlebih dahulu sebelum menyelesaikan pikap.")
 
-    origin, _ = read_origin(request)
-    if origin is None:
-        return _error("Aktifkan izin lokasi dan coba lagi saat berada di lokasi mitra.")
-    distance = haversine_m(origin, (stop.latitude, stop.longitude))
-    if distance > ARRIVAL_RADIUS_M:
-        return _error(
-            f"Kamu masih sekitar {int(round(distance))} m dari mitra. Pikap hanya bisa diselesaikan dalam radius {ARRIVAL_RADIUS_M} m."
-        )
+    if not stop.is_demo:
+        origin, _ = read_origin(request)
+        if origin is None:
+            return _error("Aktifkan izin lokasi dan coba lagi saat berada di lokasi mitra.")
+        distance = haversine_m(origin, (stop.latitude, stop.longitude))
+        if distance > ARRIVAL_RADIUS_M:
+            return _error(
+                f"Kamu masih sekitar {int(round(distance))} m dari mitra. Pikap hanya bisa diselesaikan dalam radius {ARRIVAL_RADIUS_M} m."
+            )
 
     raw = (request.POST.get("weight_kg") or "").strip()
     if not WEIGHT_PATTERN.match(raw):

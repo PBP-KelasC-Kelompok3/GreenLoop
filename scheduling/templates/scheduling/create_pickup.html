@@ -185,6 +185,7 @@
   var form       = document.getElementById('pickup-form');
   var serverToday = '{{ schedule_today|default:"" }}';
   var serverNowMinutes = Number('{{ schedule_now_minutes|default:0 }}');
+  var demoMode = {{ demo_mode|yesno:'true,false' }};   // akun demo: semua slot hari ini boleh dipilih
   var bookingLeadMinutes = 60;
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -227,7 +228,7 @@
       btn.type = 'button';
       btn.textContent = d;
       btn.className = 'pk-day';
-      var off = date < today || date.getDay() === 0;
+      var off = date < today || (!demoMode && date.getDay() === 0);
       if (off) btn.disabled = true;
       if (selected && iso(date) === iso(selected)) btn.classList.add('is-selected');
       if (iso(date) === iso(today)) btn.classList.add('is-today');
@@ -265,7 +266,7 @@
       var dateValue = selected ? iso(selected) : '';
       var available = dateValue && (
         dateValue > serverToday ||
-        (dateValue === serverToday && slotStartMinutes >= serverNowMinutes + bookingLeadMinutes)
+        (dateValue === serverToday && (demoMode || slotStartMinutes >= serverNowMinutes + bookingLeadMinutes))
       );
       if (!available) return;
       availableCount++;
@@ -281,7 +282,7 @@
       var selectedOption = Array.prototype.find.call(slotSelect.options, function (opt) {
         return opt.value === slotSelect.value;
       });
-      if (!selectedOption || !selected || (iso(selected) === serverToday &&
+      if (!selectedOption || !selected || (!demoMode && iso(selected) === serverToday &&
           (+selectedOption.value.slice(0, 2) * 60 + +selectedOption.value.slice(3, 5)) < serverNowMinutes + bookingLeadMinutes)) {
         slotSelect.value = '';
       }

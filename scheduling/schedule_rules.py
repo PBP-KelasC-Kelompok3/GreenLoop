@@ -15,8 +15,11 @@ BOOKING_LEAD_TIME = timedelta(hours=1)
 MOTOR_BOX_MAX_WEIGHT_KG = 20
 
 
-def validate_pickup_window(pickup_date, time_slot, *, now=None):
-    """Tolak jadwal lampau atau yang diminta kurang dari 1 jam sebelumnya."""
+def validate_pickup_window(pickup_date, time_slot, *, now=None, demo=False):
+    """Tolak jadwal lampau atau yang diminta kurang dari 1 jam sebelumnya.
+
+    Untuk akun demo, semua slot hari ini boleh dipilih walau jamnya sudah lewat.
+    """
     if not pickup_date or not time_slot:
         raise ValidationError("Pilih tanggal dan slot waktu penjemputan.")
 
@@ -29,6 +32,9 @@ def validate_pickup_window(pickup_date, time_slot, *, now=None):
     now = now or timezone.localtime()
     if pickup_date < timezone.localdate(now):
         raise ValidationError("Tanggal penjemputan tidak boleh sudah lewat.")
+
+    if demo:
+        return
 
     slot_start = timezone.make_aware(
         datetime.combine(pickup_date, start_time),

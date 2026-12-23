@@ -25,6 +25,7 @@ class Stop:
     status: str = STATUS_APPROVED
     finished_at: datetime = None
     actual_kg: Decimal = None
+    is_demo: bool = False
 
     @property
     def slot_text(self):
@@ -53,6 +54,7 @@ def estimate_for(base_kg, vehicle):
 def _today_stops(user, today, vehicle=None):
     """Pickup hari ini yang memang ditugaskan kepada kurir ini."""
     from .models import CourierAssignment, PickupRecord
+    from scheduling.demo_mode import is_demo_pickup
     from scheduling.pickup_expiry import expire_missed_pickups
 
     expire_missed_pickups()
@@ -118,6 +120,7 @@ def _today_stops(user, today, vehicle=None):
             status=status,
             finished_at=record.finished_at if record else None,
             actual_kg=pickup.actual_weight,
+            is_demo=is_demo_pickup(pickup),
         ))
     return stops
 
