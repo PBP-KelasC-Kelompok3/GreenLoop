@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -40,6 +41,7 @@ class ReadProfileAPITests(APITestCase):
                     'email': 'owner@example.com',
                     'first_name': '',
                     'last_name': '',
+                    'date_joined': timezone.localtime(self.user.date_joined).isoformat(),
                 },
                 'role': 'mitra',
                 'mitra_profile': None,
@@ -92,7 +94,7 @@ class ReadProfileAPITests(APITestCase):
         )
         self.assertEqual(
             set(response.json()['user'].keys()),
-            {'id', 'username', 'email', 'first_name', 'last_name'},
+            {'id', 'username', 'email', 'first_name', 'last_name', 'date_joined'},
         )
 
         update_response = self.client.patch(
