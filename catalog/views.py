@@ -19,6 +19,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import can_manage_greenloop
+from media_storage.links import absolute_media_url
 from waste_reward.models import UserVoucher
 from waste_reward.services import VoucherUnavailable, apply_voucher_at_checkout
 
@@ -627,7 +628,7 @@ def get_products(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.has_photo else None),
+            "image_url": (absolute_media_url(request, reverse("katalog:product_image", args=[product.pk])) if product.has_photo else None),
             "price": _unit_price(request.user, product),
             "stock": product.stock,
             "weight_grams": product.weight_grams,
@@ -674,7 +675,7 @@ def get_cart(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.has_photo else None),
+            "image_url": (absolute_media_url(request, reverse("katalog:product_image", args=[product.pk])) if product.has_photo else None),
             "unit_price": line["unit_price"],
             "quantity": line["quantity"],
             "line_total": line["line_total"],
