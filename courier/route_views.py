@@ -26,6 +26,7 @@ from .maps import (
 )
 from .models import CourierAssignment, POINTS_PER_KG, CourierProfile, PickupRecord, WeightLog, points_for
 from .dispatch import dispatch_pending_pickups
+from media_storage.links import absolute_media_url
 from scheduling.models import PickupSchedule
 from scheduling.pickup_expiry import expire_missed_pickups, pickup_window_error
 from .route_plan import build_live_plan
@@ -173,7 +174,7 @@ def build_route_payload(request):
                 "isDemo": s.is_demo,
                 "statusLabel": UI_LABELS[statuses[s.pk]],
                 "photoNote": s.photo_note,
-                "photoUrl": request.build_absolute_uri(s.photo_url) if s.photo_url else "",
+                "photoUrl": absolute_media_url(request, s.photo_url) if s.photo_url else "",
                 "actualKg": kg_text(s.actual_kg) if s.actual_kg is not None else None,
                 "points": points_for(s.actual_kg, s.points) if s.actual_kg is not None else None,
                 "pointsPerKg": s.points_per_kg,

@@ -5,6 +5,8 @@ from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_http_methods
 
+from media_storage.links import absolute_media_url
+
 from .demo_mode import is_demo_user
 from .forms import PickupScheduleForm
 from .models import MitraProfile, PickupSchedule
@@ -33,7 +35,7 @@ def _pickup_payload(pickup, request=None):
         ),
         'certificate_url': pickup.certificate.url if pickup.certificate else None,
         'photo_url': (
-            request.build_absolute_uri(pickup.waste_photo.url)
+            absolute_media_url(request, pickup.waste_photo.url)
             if request is not None and pickup.waste_photo
             else None
         ),

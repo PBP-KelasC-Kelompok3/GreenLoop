@@ -122,7 +122,7 @@ def profile_photo(request):
     courier.profile_photo = form.cleaned_data["profile_photo"]
     courier.save(update_fields=["profile_photo"])
     if previous and previous.name != courier.profile_photo.name:
-        previous.delete(save=False)
+        previous.storage.delete(previous.name)
     return JsonResponse({"ok": True, "photo_url": courier.profile_photo.url})
 
 

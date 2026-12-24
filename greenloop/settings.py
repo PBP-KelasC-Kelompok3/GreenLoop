@@ -144,6 +144,7 @@ INSTALLED_APPS = [
     'courier',
     'waste_reward.apps.WasteRewardConfig',
     'catalog',
+    'media_storage.apps.MediaStorageConfig',
     'corsheaders',
 
 ]
@@ -252,8 +253,9 @@ STATICFILES_DIRS = [
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 STORAGES = {
+    # Disk container PWS dibuat ulang setiap deploy, jadi unggahan disimpan di database.
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": "media_storage.storage.DatabaseMediaStorage",
     },
     'staticfiles': {
         'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',

@@ -228,7 +228,7 @@ def update_profile_photo(request):
     profile.profile_photo = form.cleaned_data["profile_photo"]
     profile.save(update_fields=["profile_photo"])
     if previous_photo and previous_photo.name != profile.profile_photo.name:
-        previous_photo.delete(save=False)
+        previous_photo.storage.delete(previous_photo.name)
 
     return JsonResponse({"ok": True, "photo_url": profile.profile_photo.url})
 
