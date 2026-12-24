@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
+from scheduling.demo_mode import is_demo_pickup, is_demo_user
 from scheduling.models import MitraProfile, PickupSchedule
 
 from .maps import haversine_m, in_depok
@@ -67,12 +68,16 @@ def _eligible_profiles():
 
 
 def _candidate_load(profile, pickup):
+    statuses = ROUTE_PICKUP_STATUSES
+    if is_demo_pickup(pickup):
+        # Demo bisa diulang: pickup demo yang sudah selesai tidak memakan kuota rute.
+        statuses = ("SCHEDULED", "IN_PROGRESS")
     assignments = list(
         CourierAssignment.objects.filter(
             courier=profile.user,
             pickup_schedule__pickup_date=pickup.pickup_date,
             pickup_schedule__pickup_time_slot=pickup.pickup_time_slot,
-            pickup_schedule__status__in=ROUTE_PICKUP_STATUSES,
+            pickup_schedule__status__in=statuses,
         ).exclude(pickup_schedule_id=pickup.pk)
         .select_related("pickup_schedule__mitra")
     )
@@ -116,7 +121,12 @@ def _choose_courier(pickup):
     if estimated_weight > max(VEHICLE_CAPACITY_KG.values()):
         return None, "over_capacity"
 
-    couriers = _eligible_profiles()
+    # Pickup demo hanya untuk kurir demo, dan kurir demo tidak menerima pickup asli.
+    demo = is_demo_pickup(pickup)
+    couriers = [
+        courier for courier in _eligible_profiles()
+        if is_demo_user(courier.user) == demo
+    ]
     if not couriers:
         return None, "no_available_courier"
 

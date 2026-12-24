@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from .demo_mode import is_demo_user
 from .models import PickupSchedule, MitraProfile
 from .forms import MitraProfileForm, PickupScheduleForm
 from django.db.models import Sum
@@ -164,7 +165,7 @@ def mitra_dashboard(request):
 @mitra_required
 def create_pickup(request):
     if request.method == 'POST':
-        form = PickupScheduleForm(request.POST, request.FILES)
+        form = PickupScheduleForm(request.POST, request.FILES, mitra=request.user)
         if form.is_valid():
             from courier.maps import in_depok
             location = MitraProfile.objects.filter(user=request.user).first()
@@ -220,11 +221,12 @@ def create_pickup(request):
                 status=422,
             )
     else:
-        form = PickupScheduleForm()
+        form = PickupScheduleForm(mitra=request.user)
         
     local_now = timezone.localtime()
     context = {
         'form': form,
+        'demo_mode': is_demo_user(request.user),
         'pickup_slots': PICKUP_TIME_SLOTS,
         'motor_box_max_weight': MOTOR_BOX_MAX_WEIGHT_KG,
         'schedule_today': timezone.localdate().isoformat(),
@@ -260,7 +262,7 @@ def edit_pickup(request, pickup_id):
     try:
       if time_slot not in valid_slots:
         raise ValidationError('Slot waktu penjemputan tidak valid.')
-      validate_pickup_window(pickup_date, time_slot)
+      validate_pickup_window(pickup_date, time_slot, demo=is_demo_user(request.user))
     except ValidationError as error:
       if request.headers.get('HX-Request') == 'true':
         return _ajax_feedback(request, error.messages[0], level='error', status=422)

@@ -363,11 +363,13 @@
         var distance = userPos && isInsideDepok(userPos.lat, userPos.lng)
             ? meters(userPos, { lat: finishStop.lat, lng: finishStop.lng })
             : null;
-        var arrived = finishStop.status === "active" && distance !== null && distance <= ARRIVAL_RADIUS_M;
+        var arrived = finishStop.status === "active" && (finishStop.isDemo || (distance !== null && distance <= ARRIVAL_RADIUS_M));
         finishButton.disabled = !arrived;
 
         if (finishStop.status !== "active") {
             arrivalNote.textContent = "Mulai perjalanan terlebih dahulu; pikap baru bisa diselesaikan setelah tiba di lokasi.";
+        } else if (finishStop.isDemo) {
+            arrivalNote.textContent = "Mode demo: pikap bisa diselesaikan tanpa verifikasi lokasi.";
         } else if (distance === null) {
             arrivalNote.textContent = "Aktifkan izin lokasi agar kedatangan di lokasi mitra bisa diverifikasi.";
         } else if (arrived) {

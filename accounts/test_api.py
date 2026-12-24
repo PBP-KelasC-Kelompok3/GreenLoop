@@ -42,6 +42,7 @@ class ReadProfileAPITests(APITestCase):
                     'last_name': '',
                 },
                 'role': 'mitra',
+                'is_demo': False,
                 'mitra_profile': None,
                 'courier_profile': None,
             },
@@ -88,7 +89,7 @@ class ReadProfileAPITests(APITestCase):
         self.assertEqual(response['Content-Type'], 'application/json')
         self.assertEqual(
             set(response.json().keys()),
-            {'user', 'role', 'mitra_profile', 'courier_profile'},
+            {'user', 'role', 'is_demo', 'mitra_profile', 'courier_profile'},
         )
         self.assertEqual(
             set(response.json()['user'].keys()),
