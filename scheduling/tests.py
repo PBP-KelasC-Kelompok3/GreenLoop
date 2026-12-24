@@ -208,6 +208,16 @@ class MitraProfileCrudTests(TestCase):
         )
         self.assertContains(response, 'Halaman 2 dari 2')
 
+    def test_pickup_history_shows_wib_once(self):
+        pickup = self.make_pending_pickup()
+        pickup.pickup_time_slot = '08:00 - 10:00 WIB'
+        pickup.save(update_fields=['pickup_time_slot'])
+
+        response = self.client.get(reverse('pickup_history'))
+
+        self.assertContains(response, '08:00 - 10:00 WIB')
+        self.assertNotContains(response, 'WIB WIB')
+
     def make_pending_pickup(self, mitra=None, status='PENDING'):
         return PickupSchedule.objects.create(
             mitra=mitra or self.mitra,

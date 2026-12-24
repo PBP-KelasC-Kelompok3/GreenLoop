@@ -16,6 +16,11 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def has_photo(self):
+        """Foto dianggap ada hanya jika berkasnya masih tersimpan di server."""
+        return bool(self.image) and self.image.storage.exists(self.image.name)
+
 
 class ProductFavorite(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='product_favorites')

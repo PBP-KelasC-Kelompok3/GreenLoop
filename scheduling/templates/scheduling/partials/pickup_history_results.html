@@ -20,7 +20,7 @@
                 </span>
                 <div class="mobile-pickup-main">
                   <strong>PK-{{ pickup.pk|stringformat:"04d" }}</strong>
-                  <small>{{ pickup.pickup_date|date:"j M" }} · {{ pickup.pickup_time_slot }} WIB</small>
+                  <small>{{ pickup.pickup_date|date:"j M" }} · {{ pickup.pickup_time_slot }}</small>
                 </div>
                 {% if pickup.status == 'COMPLETED' %}<span class="mobile-pickup-points">+{{ pickup.points }}<small>poin</small></span>{% endif %}
                 <span class="mobile-pickup-status">
