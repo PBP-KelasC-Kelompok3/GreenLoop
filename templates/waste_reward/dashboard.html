@@ -5,7 +5,7 @@
 {% block header_title %}Waste &amp; Reward{% endblock header_title %}
 {% block header_subtitle %}Pantau poin dari setoran terverifikasi dan tukarkan dengan voucher GreenLoop.{% endblock header_subtitle %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/waste_reward.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/waste_reward.css' %}?v=5">
 {% endblock extra_css %}
 {% block topbar_search %}
 <form class="reward-search" method="get" role="search">
@@ -46,9 +46,25 @@
                     <span class="equation-equals" aria-hidden="true">=</span>
                     <div class="equation-piece points-piece"><i class="bi bi-gift" aria-hidden="true"></i><strong>{{ points_per_kg }} poin</strong></div>
                 </div>
-                <p class="conversion-example">Setiap 1 kg limbah terverifikasi mendapat {{ points_per_kg }} poin.</p>
+                <p class="conversion-example">Setiap 1 kg limbah terverifikasi mendapat {{ points_per_kg }} poin di level {{ level }}.</p>
                 <p class="conversion-note">Berat limbah organik yang layak disetor akan ditimbang kurir. Poin masuk ke saldo setelah verifikasi.</p>
             </article>
+        </section>
+
+        <section class="tier-section" aria-labelledby="tier-heading">
+            <div class="section-heading-row">
+                <div><h2 id="tier-heading">Benefit Tiap Level</h2><p>Makin tinggi level, makin banyak poin per kilogram dan voucher yang terbuka.</p></div>
+                <span class="reward-section-note">Tarif baru berlaku mulai setoran berikutnya</span>
+            </div>
+            <ol class="tier-grid">
+                {% for benefit in tier_benefits %}
+                    <li class="tier-card{% if benefit.is_current %} tier-card-current{% endif %}"{% if benefit.is_current %} aria-current="true"{% endif %}>
+                        <div class="tier-card-heading"><strong>{{ benefit.tier }}</strong>{% if benefit.is_current %}<span>Levelmu</span>{% endif %}</div>
+                        <p class="tier-rate"><strong>{{ benefit.points_per_kg }}</strong> poin / kg</p>
+                        <small>Mulai {{ benefit.threshold }} poin terkumpul</small>
+                    </li>
+                {% endfor %}
+            </ol>
         </section>
 
         <section class="voucher-section" id="available-vouchers" aria-labelledby="voucher-heading">
@@ -58,16 +74,17 @@
             </div>
             <div class="voucher-grid">
                 {% for voucher in vouchers %}
-                    <article class="voucher-card{% if voucher.kind == 'wholesale' %} voucher-card-featured{% endif %}">
+                    <article class="voucher-card{% if voucher.tier_locked %} voucher-card-locked{% endif %}{% if voucher.kind == 'wholesale' %} voucher-card-featured{% endif %}">
                         <div class="voucher-value">
                             <span class="voucher-kind"><img src="{% if voucher.kind == 'wholesale' %}{% static 'img/waste_reward/icon_ticket_featured.svg' %}{% else %}{% static 'img/waste_reward/icon_ticket.svg' %}{% endif %}" alt="">{{ voucher.get_kind_display }}</span>
                             <strong>{{ voucher.value_label }}</strong>
+                            {% if voucher.min_tier != 'Bronze' %}<span class="voucher-tier"><i class="bi bi-{% if voucher.tier_locked %}lock-fill{% else %}star-fill{% endif %}" aria-hidden="true"></i>{{ voucher.get_min_tier_display }}</span>{% endif %}
                         </div>
                         <div class="voucher-action-row">
                             <div><strong>{{ voucher.points_cost_display }} poin</strong><small>Berlaku {{ voucher.valid_days }} hari</small></div>
-                            <form method="post" action="{% url 'waste_reward:redeem' voucher.id %}" data-redeem-form data-points-cost="{{ voucher.points_cost }}">
+                            <form method="post" action="{% url 'waste_reward:redeem' voucher.id %}" data-redeem-form data-points-cost="{{ voucher.points_cost }}"{% if voucher.tier_locked %} data-tier-locked="{{ voucher.min_tier }}"{% endif %}>
                                 {% csrf_token %}
-                                <button type="submit" {% if not voucher.can_redeem %}disabled title="Poin belum cukup"{% endif %}>Tukar</button>
+                                <button type="submit" {% if voucher.tier_locked %}disabled title="Terbuka di level {{ voucher.min_tier }}"{% elif not voucher.can_redeem %}disabled title="Poin belum cukup"{% endif %}>{% if voucher.tier_locked %}Terkunci{% else %}Tukar{% endif %}</button>
                             </form>
                         </div>
                     </article>
@@ -148,5 +165,5 @@
 {% endblock content %}
 
 {% block extra_js %}
-<script src="{% static 'js/waste_reward.js' %}" defer></script>
+<script src="{% static 'js/waste_reward.js' %}?v=2" defer></script>
 {% endblock extra_js %}

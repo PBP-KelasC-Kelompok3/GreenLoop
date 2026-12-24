@@ -1,21 +1,30 @@
 from rest_framework import serializers
 
 from .models import RewardTransaction, RewardVoucher, UserVoucher
-from .services import voucher_value_error
+from .points import tier_reached
+from .services import voucher_tier_error, voucher_value_error
 
 
 class RewardVoucherSerializer(serializers.ModelSerializer):
     can_redeem = serializers.SerializerMethodField()
+    tier_locked = serializers.SerializerMethodField()
 
     class Meta:
         model = RewardVoucher
         fields = (
             'id', 'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
-            'minimum_subtotal', 'description', 'valid_days', 'can_redeem',
+            'minimum_subtotal', 'description', 'valid_days', 'min_tier',
+            'tier_locked', 'can_redeem',
         )
 
     def get_can_redeem(self, obj):
-        return int(self.context.get('balance', 0)) >= obj.points_cost
+        return (
+            not self.get_tier_locked(obj)
+            and int(self.context.get('balance', 0)) >= obj.points_cost
+        )
+
+    def get_tier_locked(self, obj):
+        return not tier_reached(self.context.get('tier', 'Bronze'), obj.min_tier)
 
 
 class UserVoucherSerializer(serializers.ModelSerializer):
@@ -48,7 +57,7 @@ class AdminRewardVoucherSerializer(serializers.ModelSerializer):
     class Meta:
         model = RewardVoucher
         fields = (
-            'id', 'code', 'title', 'kind', 'target', 'value_label', 'points_cost',
+            'id', 'code', 'title', 'kind', 'target', 'min_tier', 'value_label', 'points_cost',
             'minimum_subtotal', 'description', 'valid_days', 'is_active', 'sort_order',
         )
 
@@ -66,6 +75,10 @@ class AdminRewardVoucherSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'minimum_subtotal': 'Minimal belanja wajib diisi untuk voucher Konsumen.'})
         if target in (RewardVoucher.Target.CONSUMER, RewardVoucher.Target.ALL) and kind != RewardVoucher.Kind.DISCOUNT:
             raise serializers.ValidationError({'kind': 'Voucher Konsumen saat ini hanya mendukung jenis Diskon.'})
+        min_tier = attrs.get('min_tier', getattr(self.instance, 'min_tier', RewardVoucher.MinTier.BRONZE))
+        tier_error = voucher_tier_error(target, min_tier)
+        if tier_error:
+            raise serializers.ValidationError({'min_tier': tier_error})
         value_label = attrs.get('value_label', getattr(self.instance, 'value_label', ''))
         value_error = voucher_value_error(kind, value_label)
         if value_error:

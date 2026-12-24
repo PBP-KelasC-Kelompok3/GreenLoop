@@ -13,7 +13,9 @@ from django.utils.timezone import now
 from django.views.decorators.http import require_POST, require_http_methods
 
 from accounts.permissions import can_manage_greenloop
-from .points import POINTS_PER_KILOGRAM, membership_progress
+from .points import (
+    POINTS_PER_KG_BY_TIER, membership_progress, tier_benefits, tier_reached,
+)
 
 from .forms import RewardVoucherForm
 from .models import RewardTransaction, RewardVoucher, UserVoucher
@@ -94,6 +96,8 @@ def _voucher_json(voucher):
         'kind_display': voucher.get_kind_display(),
         'target': voucher.target,
         'target_display': voucher.get_target_display(),
+        'min_tier': voucher.min_tier,
+        'min_tier_display': voucher.get_min_tier_display(),
         'value_label': voucher.value_label,
         'points_cost': voucher.points_cost,
         'description': voucher.description,
@@ -181,7 +185,8 @@ def dashboard(request):
 
     vouchers = list(vouchers_query)
     for voucher in vouchers:
-        voucher.can_redeem = balance >= voucher.points_cost
+        voucher.tier_locked = not tier_reached(level, voucher.min_tier)
+        voucher.can_redeem = not voucher.tier_locked and balance >= voucher.points_cost
         voucher.points_cost_display = _format_points(voucher.points_cost)
 
     transaction_kind = request.GET.get('kind', '')
@@ -222,7 +227,12 @@ def dashboard(request):
         'balance_value': balance,
         'balance': _format_points(balance),
         'membership_points': _format_points(lifetime_points),
-        'points_per_kg': POINTS_PER_KILOGRAM,
+        'points_per_kg': POINTS_PER_KG_BY_TIER[level],
+        'tier_benefits': [
+            {**benefit, 'threshold': _format_points(benefit['threshold']),
+             'is_current': benefit['tier'] == level}
+            for benefit in tier_benefits()
+        ],
         'level': level,
         'next_level': next_level,
         'next_threshold': _format_points(next_threshold),

@@ -16,6 +16,12 @@ class RewardVoucher(models.Model):
         SHIPPING = 'shipping', 'Gratis ongkir'
         WHOLESALE = 'wholesale', 'Diskon grosir B2B'
 
+    class MinTier(models.TextChoices):
+        BRONZE = 'Bronze', 'Semua level'
+        SILVER = 'Silver', 'Silver ke atas'
+        GOLD = 'Gold', 'Gold ke atas'
+        PLATINUM = 'Platinum', 'Khusus Platinum'
+
     code = models.SlugField(max_length=40, unique=True)
     title = models.CharField(max_length=100)
     kind = models.CharField(max_length=16, choices=Kind.choices)
@@ -23,6 +29,12 @@ class RewardVoucher(models.Model):
         max_length=8,
         choices=Target.choices,
         default=Target.MITRA,
+    )
+    min_tier = models.CharField(
+        'Level minimal Mitra',
+        max_length=8,
+        choices=MinTier.choices,
+        default=MinTier.BRONZE,
     )
     value_label = models.CharField(max_length=40)
     points_cost = models.PositiveIntegerField(default=0)

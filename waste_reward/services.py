@@ -9,7 +9,10 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from .models import RewardTransaction, RewardVoucher, UserVoucher
-from .points import points_for_weight
+from .points import (
+    POINTS_PER_KILOGRAM, membership_tier, points_for_weight, points_per_kg_for,
+    tier_reached,
+)
 
 
 # Harus sama dengan aturan pesanan grosir di catalog (cart["count"] >= 24).
@@ -21,7 +24,7 @@ def format_rupiah(amount):
     return 'Rp' + f'{int(amount):,}'.replace(',', '.')
 
 
-def pickup_description(weight_kg, pickup_reference):
+def pickup_description(weight_kg, pickup_reference, points_per_kg=POINTS_PER_KILOGRAM):
     """Teks riwayat poin untuk Mitra, tanpa referensi internal database."""
     kg = f'{weight_kg:.1f}'
     if kg.endswith('.0'):
@@ -30,6 +33,8 @@ def pickup_description(weight_kg, pickup_reference):
     match = re.fullmatch(r'scheduling\.pickupschedule:(\d+)', str(pickup_reference))
     if match:
         text += f' · Pikap #{match.group(1)}'
+    if points_per_kg > POINTS_PER_KILOGRAM:
+        text += f' · bonus level {points_per_kg} poin/kg'
     return text
 
 
@@ -39,6 +44,10 @@ class InsufficientPoints(Exception):
 
 class VoucherUnavailable(Exception):
     """Raised when a member voucher is missing, expired, or already used."""
+
+
+class TierRequired(VoucherUnavailable):
+    """Raised when a voucher is reserved for a higher membership tier."""
 
 
 def _require_mitra(user):
@@ -81,6 +90,20 @@ def get_lifetime_points(user):
     ).aggregate(total=Sum('points_delta'))['total'] or 0
 
 
+def get_points_per_kg_by_user(user_ids):
+    """Tarif poin per kilogram untuk banyak Mitra dalam satu query."""
+    user_ids = set(user_ids)
+    lifetime = dict(
+        RewardTransaction.objects.filter(
+            user_id__in=user_ids,
+            kind=RewardTransaction.Kind.PICKUP,
+            points_delta__gt=0,
+        ).order_by().values('user_id').annotate(total=Sum('points_delta'))
+        .values_list('user_id', 'total')
+    )
+    return {user_id: points_per_kg_for(lifetime.get(user_id, 0)) for user_id in user_ids}
+
+
 @transaction.atomic
 def award_verified_pickup(user, kilograms, pickup_reference):
     """Award points for a verified pickup; a stable reference makes retries safe."""
@@ -111,15 +134,18 @@ def award_verified_pickup(user, kilograms, pickup_reference):
             raise ValueError('Referensi penjemputan sudah digunakan mitra lain.')
         return existing
 
-    points = points_for_weight(weight)
-    balance = get_balance(user) + points
+    # Tarif mengikuti level SEBELUM setoran ini; kenaikan level berlaku mulai
+    # setoran berikutnya dan poin lama tidak dihitung ulang.
+    balance, lifetime_points = get_point_totals(user)
+    points_per_kg = points_per_kg_for(lifetime_points)
+    points = points_for_weight(weight, points_per_kg)
     return RewardTransaction.objects.create(
         user=user,
         kind=RewardTransaction.Kind.PICKUP,
         points_delta=points,
-        balance_after=balance,
+        balance_after=balance + points,
         weight_kg=weight,
-        description=pickup_description(weight, pickup_reference),
+        description=pickup_description(weight, pickup_reference, points_per_kg),
         source_reference=pickup_reference,
     )
 
@@ -141,6 +167,8 @@ def redeem_voucher(user, voucher_id):
     if voucher.target == RewardVoucher.Target.CONSUMER:
         raise VoucherUnavailable('Voucher ini khusus untuk Konsumen.')
     balance, lifetime_points = get_point_totals(user)
+    if not tier_reached(membership_tier(lifetime_points), voucher.min_tier):
+        raise TierRequired(f'Voucher ini terbuka mulai level {voucher.min_tier}.')
     if balance < voucher.points_cost:
         raise InsufficientPoints
 
@@ -236,6 +264,13 @@ def voucher_value_error(kind, value_label):
             _label_amount(label)
     except ValueError as error:
         return str(error)
+    return None
+
+
+def voucher_tier_error(target, min_tier):
+    """Level hanya dimiliki Mitra, jadi syarat level hanya untuk voucher Mitra."""
+    if min_tier != RewardVoucher.MinTier.BRONZE and target != RewardVoucher.Target.MITRA:
+        return 'Syarat level hanya bisa dipakai untuk voucher Khusus Mitra.'
     return None
 
 

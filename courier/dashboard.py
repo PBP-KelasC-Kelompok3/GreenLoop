@@ -207,7 +207,7 @@ def build_dashboard(user, range_key, today=None, now=None):
     done = list(PickupRecord.objects.filter(
         courier=user, status=PickupRecord.Status.DONE, actual_kg__isnull=False,
         date__gte=prev_start, date__lte=end,
-    ))
+    ).select_related("pickup_schedule"))
     current = [r for r in done if start <= r.date <= end]
     previous = [r for r in done if prev_start <= r.date <= prev_end]
 
@@ -216,7 +216,10 @@ def build_dashboard(user, range_key, today=None, now=None):
         return {
             "kg": kg,
             "pickups": len(rows),
-            "points": sum(points_for(r.actual_kg) for r in rows),
+            "points": sum(
+                points_for(r.actual_kg, r.pickup_schedule.points if r.pickup_schedule else None)
+                for r in rows
+            ),
             "partners": len({r.partner_name for r in rows}),
         }
 

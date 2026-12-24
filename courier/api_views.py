@@ -33,7 +33,7 @@ def _weight_item(log):
         "collected_at": log.collected_at.isoformat(),
         "weight_kg": float(log.weight_kg),
         "notes": log.notes,
-        "points": points_for(log.weight_kg),
+        "points": log.points,
     }
 
 
@@ -41,7 +41,7 @@ def recap(request):
     filters = parse_filters(request.GET, timezone.localdate())
     # Rekap hanya menampilkan timbangan yang dibuat saat pickup kurir selesai.
     queryset = apply_filters(
-        WeightLog.objects.filter(
+        WeightLog.objects.select_related("pickup_schedule").filter(
             pickup_schedule__status="COMPLETED",
             pickup_schedule__courier_assignment__courier=request.user,
         ),

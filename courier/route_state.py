@@ -4,6 +4,7 @@ from datetime import datetime, time
 from decimal import Decimal
 from .maps import STATUS_APPROVED, STATUS_DONE, STATUS_ON_THE_WAY, in_depok
 from .utils import MONTHS_ID
+from waste_reward.points import POINTS_PER_KILOGRAM
 
 DAYS_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 
@@ -22,6 +23,8 @@ class Stop:
     longitude: float
     photo_note: str
     photo_url: str = ""
+    points: int = None
+    points_per_kg: int = POINTS_PER_KILOGRAM
     status: str = STATUS_APPROVED
     finished_at: datetime = None
     actual_kg: Decimal = None
@@ -56,6 +59,7 @@ def _today_stops(user, today, vehicle=None):
     from .models import CourierAssignment, PickupRecord
     from scheduling.demo_mode import is_demo_pickup
     from scheduling.pickup_expiry import expire_missed_pickups
+    from waste_reward.services import get_points_per_kg_by_user
 
     expire_missed_pickups()
 
@@ -71,6 +75,7 @@ def _today_stops(user, today, vehicle=None):
         profile.user_id: profile
         for profile in MitraProfile.objects.filter(user_id__in=[p.mitra_id for p in pickups])
     }
+    points_per_kg = get_points_per_kg_by_user(p.mitra_id for p in pickups)
     records = {
         record.pickup_schedule_id: record
         for record in PickupRecord.objects.filter(
@@ -117,6 +122,8 @@ def _today_stops(user, today, vehicle=None):
             vehicle or pickup.armada, profile.latitude, profile.longitude,
             pickup.notes or "",
             photo_url=pickup.waste_photo.url if pickup.waste_photo else "",
+            points=pickup.points,
+            points_per_kg=points_per_kg[pickup.mitra_id],
             status=status,
             finished_at=record.finished_at if record else None,
             actual_kg=pickup.actual_weight,

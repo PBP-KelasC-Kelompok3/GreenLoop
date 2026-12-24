@@ -59,6 +59,7 @@
         cell(row, 'code').textContent = voucher.code;
         cell(row, 'kind').textContent = voucher.kind_display;
         cell(row, 'target').textContent = voucher.target_display;
+        cell(row, 'tier').textContent = voucher.min_tier_display;
         cell(row, 'cost').textContent = `${number(voucher.points_cost)} poin`;
         cell(row, 'days').textContent = `${voucher.valid_days} hari`;
         cell(row, 'status').innerHTML = `<span class="badge ${voucher.is_active ? 'text-bg-success' : 'text-bg-secondary'}">${voucher.is_active ? 'Aktif' : 'Diarsipkan'}</span>`;
@@ -90,6 +91,7 @@
         titleCell.append(title, code);
         addCell('kind', voucher.kind_display);
         addCell('target', voucher.target_display);
+        addCell('tier', voucher.min_tier_display);
         addCell('cost', `${number(voucher.points_cost)} poin`);
         addCell('days', `${voucher.valid_days} hari`);
         addCell(null, '0');

@@ -67,8 +67,8 @@
     }
 
     // Waste Points mengikuti ledger: berat dicatat per 0,1 kg dan poin dibulatkan ke bawah.
-    function pointsFor(tenths) {
-        return Math.floor((tenths * plan.pointsPerKg) / 10);
+    function pointsFor(tenths, pointsPerKg) {
+        return Math.floor((tenths * pointsPerKg) / 10);
     }
 
     // "58,6" / "58.6" -> 586 (persepuluhan); null bila bukan angka dengan maksimal satu desimal
@@ -270,7 +270,7 @@
             error.hidden = true;
             var tenths = parseTenths(input.value);
             points.textContent = tenths && tenths > 0
-                ? "= " + pointsFor(tenths) + " Waste Points untuk mitra (" + formatKg(tenths) + " × " + plan.pointsPerKg + ")"
+                ? "= " + pointsFor(tenths, s.pointsPerKg) + " Waste Points untuk mitra (" + formatKg(tenths) + " × " + s.pointsPerKg + ")"
                 : "Isi berat untuk melihat Waste Points.";
         });
 

@@ -10,11 +10,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from courier.dashboard import build_dashboard
 from courier.maps import RoutingError, estimate_route
 from courier.models import CourierAssignment, CourierProfile, PickupRecord, WeightLog
+from courier.recap import summarize
 from courier.route_state import get_today_stops
 from courier.utils import get_courier_stats
 from scheduling.models import MitraProfile, PickupSchedule
+from waste_reward.models import RewardTransaction
 
 from .helpers import PLAIN_STATIC, make_approved_courier, make_user
 
@@ -287,6 +290,26 @@ class FinishPickupTests(RouteTestBase):
         data = self.finish(self.ids()[0], "58.6").json()
         self.assertIn("58,6 kg", data["message"])
         self.assertIn("+293 Waste Points", data["message"])
+
+    def test_points_follow_the_mitra_level_everywhere(self):
+        pk, other = self.ids()[:2]
+        mitra = PickupSchedule.objects.get(pk=pk).mitra
+        RewardTransaction.objects.create(
+            user=mitra, kind="pickup", points_delta=1000, balance_after=1000,
+            weight_kg=Decimal("200.0"), description="Setoran lama",
+        )
+        rates = {s["id"]: s["pointsPerKg"] for s in self.payload()[1]["stops"]}
+        self.assertEqual((rates[pk], rates[other]), (6, 5))
+
+        data = self.finish(pk, "10").json()
+
+        self.assertIn("+60 Waste Points", data["message"])
+        self.assertEqual({s["id"]: s for s in data["plan"]["stops"]}[pk]["points"], 60)
+        self.assertEqual(WeightLog.objects.get(courier=self.user).points, 60)
+        self.assertEqual(get_courier_stats(self.user)["points"], 60)
+        self.assertEqual(summarize(WeightLog.objects.filter(courier=self.user))["points"], 60)
+        kpis = build_dashboard(self.user, "month", today=timezone.localdate())["kpis"]
+        self.assertEqual({k["key"]: k["value"] for k in kpis}["points"], "60")
 
     def test_next_stop_becomes_target(self):
         pk = self.ids()[0]

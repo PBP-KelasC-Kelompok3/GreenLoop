@@ -9,9 +9,13 @@ from waste_reward.points import POINTS_PER_KILOGRAM, points_for_weight
 POINTS_PER_KG = POINTS_PER_KILOGRAM
 
 
-def points_for(weight_kg):
-    """Gunakan konversi Waste Points yang sama dengan saldo ledger mitra."""
-    return points_for_weight(weight_kg)
+def points_for(weight_kg, awarded=None):
+    """Poin yang benar-benar masuk ke ledger mitra untuk satu pikap.
+
+    Tarif mengikuti level mitra saat pikap selesai, jadi `awarded`
+    (PickupSchedule.points) dipakai bila ada; selain itu tarif dasar.
+    """
+    return awarded or points_for_weight(weight_kg)
 
 class CourierProfile(models.Model):
     """Data tambahan khusus kurir (satu kurir = satu profil)."""
@@ -98,10 +102,11 @@ class WeightLog(models.Model):
     def __str__(self):
         return f"{self.partner_name} {self.weight_kg} kg ({self.collected_at})"
 
-    # Poin tidak disimpan di database, selalu dihitung dari berat
+    # Poin mengikuti pikap terkait; catatan tanpa pikap memakai tarif dasar
     @property
     def points(self):
-        return points_for(self.weight_kg)
+        pickup = self.pickup_schedule
+        return points_for(self.weight_kg, pickup.points if pickup else None)
 
 
 class PickupRecord(models.Model):
