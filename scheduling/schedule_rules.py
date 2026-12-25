@@ -18,7 +18,7 @@ MOTOR_BOX_MAX_WEIGHT_KG = 20
 def validate_pickup_window(pickup_date, time_slot, *, now=None, demo=False):
     """Tolak jadwal lampau atau yang diminta kurang dari 1 jam sebelumnya.
 
-    Untuk akun demo, semua slot hari ini boleh dipilih walau jamnya sudah lewat.
+    Selama mode demo, semua slot hari ini boleh dipilih walau jamnya sudah lewat.
     """
     if not pickup_date or not time_slot:
         raise ValidationError("Pilih tanggal dan slot waktu penjemputan.")

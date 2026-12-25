@@ -37,6 +37,15 @@ urlpatterns = [
         name="finish_pickup",
     ),
     path(
+        "route/demo/take/",
+        drf_legacy_view(
+            route_views.demo_take_pickup,
+            ["POST"],
+            permissions=[IsAuthenticated, IsCourierUser],
+        ),
+        name="demo_take_pickup",
+    ),
+    path(
         "duty/",
         drf_legacy_view(
             route_views.toggle_duty,

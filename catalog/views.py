@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import can_manage_greenloop
 from media_storage.links import absolute_media_url
+from scheduling.demo_mode import demo_mode_enabled
 from waste_reward.models import UserVoucher
 from waste_reward.services import VoucherUnavailable, apply_voucher_at_checkout
 
@@ -323,6 +324,15 @@ def checkout_page(request):
     ))
 
 
+def _delivery_simulation_enabled():
+    return settings.DEBUG or demo_mode_enabled()
+
+
+def _payment_simulation_enabled():
+    """Hanya di mode demo dengan Midtrans sandbox; uang sungguhan tidak pernah disimulasikan."""
+    return demo_mode_enabled() and not settings.MIDTRANS_IS_PRODUCTION
+
+
 @login_required
 def admin_orders_page(request):
     if not _is_catalog_admin(request.user):
@@ -344,7 +354,7 @@ def admin_orders_page(request):
             order.next_admin_status = ""
         order.next_admin_label = dict(Order.STATUS_CHOICES).get(order.next_admin_status, "")
     return render(request, "catalog/admin_orders.html", _page_context(
-        request, orders=orders, allow_delivery_simulation=settings.DEBUG,
+        request, orders=orders, allow_delivery_simulation=_delivery_simulation_enabled(),
     ))
 
 
@@ -379,26 +389,25 @@ def admin_orders_api(request):
 @login_required
 @require_POST
 def simulate_admin_order_delivery_api(request, order_id):
-    """Mark a courier order delivered for the local coursework simulation."""
+    """Mark a courier order delivered without a real carrier scan (demo mode)."""
     if not _is_catalog_admin(request.user):
         return HttpResponseForbidden("Hanya Admin yang dapat menjalankan simulasi pengiriman.")
-    if not settings.DEBUG:
-        return JsonResponse({"detail": "Simulasi pengiriman hanya aktif di lingkungan proyek."}, status=403)
+    if not _delivery_simulation_enabled():
+        return JsonResponse({"detail": "Simulasi pengiriman hanya aktif di mode demo."}, status=403)
 
     order = get_object_or_404(Order, order_id=order_id)
     if order.payment_status != Order.PaymentStatus.PAID:
         return JsonResponse({"detail": "Pesanan harus sudah dibayar sebelum status pengiriman disimulasikan."}, status=409)
     if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
         return JsonResponse({"detail": "Pesanan ambil sendiri tidak memiliki status ekspedisi."}, status=409)
-    if not order.tracking_number:
-        return JsonResponse({"detail": "Masukkan nomor resi simulasi terlebih dahulu."}, status=409)
     if order.status not in {"COURIER_BOOKED", "SHIPPED", "DELIVERED"}:
         return JsonResponse({"detail": "Pesanan belum siap diserahkan ke ekspedisi."}, status=409)
 
     if order.status != "DELIVERED" or not order.tracking_simulated:
         order.status = "DELIVERED"
         order.tracking_simulated = True
-        order.save(update_fields=["status", "tracking_simulated"])
+        order.tracking_number = order.tracking_number or f"DEMO-{order.pk:06d}"
+        order.save(update_fields=["status", "tracking_simulated", "tracking_number"])
     return JsonResponse({
         "detail": "Simulasi selesai: pesanan ditandai terkirim dan diterima.",
         "status": order.status,
@@ -547,6 +556,7 @@ def order_tracking(request, order_id):
         request,
         order=order,
         steps=steps,
+        allow_payment_simulation=_payment_simulation_enabled(),
         show_payment_celebration=(request.GET.get("celebration") == "1" and order.payment_status == Order.PaymentStatus.PAID),
     ))
 
@@ -1196,6 +1206,25 @@ def refresh_order_payment(request, order_id):
 
 @login_required
 @require_POST
+def simulate_order_payment(request, order_id):
+    """Tandai pesanan milik pembeli lunas tanpa membuka Midtrans (mode demo)."""
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+    if not _payment_simulation_enabled():
+        return JsonResponse({"error": "Simulasi pembayaran hanya aktif di mode demo."}, status=403)
+    with transaction.atomic():
+        order = get_object_or_404(
+            Order.objects.select_for_update(), order_id=order_id, user=request.user,
+        )
+        if order.payment_status == Order.PaymentStatus.PENDING and order.status == "PENDING":
+            _apply_payment_status(order, {"transaction_status": "settlement"})
+    if order.payment_status != Order.PaymentStatus.PAID:
+        return JsonResponse({"error": "Pesanan ini sudah tidak bisa dibayar."}, status=409)
+    return JsonResponse({"payment_status": order.payment_status, "status": order.status})
+
+
+@login_required
+@require_POST
 def cancel_order(request, order_id):
     """Pembeli membatalkan pesanan yang belum dibayar; stok dan voucher dikembalikan."""
     if not _can_shop(request.user):
@@ -1276,8 +1305,14 @@ def get_orders(request):
     if not _can_shop(request.user):
         return HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
     orders = Order.objects.filter(user=request.user).prefetch_related("items").order_by("-created_at")
+    can_simulate_payment = _payment_simulation_enabled()
     data = [{
         "order_id": order.order_id,
+        "can_simulate_payment": (
+            can_simulate_payment
+            and order.payment_status == Order.PaymentStatus.PENDING
+            and order.status == "PENDING"
+        ),
         "amount": order.total_amount,
         "status": order.get_status_display(),
         "status_code": order.status,

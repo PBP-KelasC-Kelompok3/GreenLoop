@@ -67,7 +67,7 @@
           {% else %}<input type="hidden" name="tracking_number" value="{{ order.tracking_number }}">{% endif %}
           <div class="admin-order-actions">
             <button class="btn btn-success" type="submit"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Simpan</button>
-            {% if allow_delivery_simulation and order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' and order.tracking_number %}<button class="btn btn-outline-primary" type="button" data-simulate-delivery="{% url 'katalog:api_admin_simulate_order_delivery' order.order_id %}"><i class="bi bi-truck me-1" aria-hidden="true"></i>Simulasikan terkirim</button>{% endif %}
+            {% if allow_delivery_simulation and order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' %}<button class="btn btn-outline-primary" type="button" data-simulate-delivery="{% url 'katalog:api_admin_simulate_order_delivery' order.order_id %}"><i class="bi bi-truck me-1" aria-hidden="true"></i>Simulasikan Terkirim (Mode Demo)</button>{% endif %}
           </div>
         </form>
       </article>
@@ -82,7 +82,7 @@
 {% block extra_js %}
 {% if allow_delivery_simulation %}<script>
 document.querySelectorAll('[data-simulate-delivery]').forEach(button => button.addEventListener('click', async () => {
-  if (!confirm('Tandai pesanan ini terkirim dan diterima dalam simulasi proyek?')) return;
+  if (!confirm('Tandai pesanan ini terkirim dan diterima tanpa scan ekspedisi (mode demo)?')) return;
   button.disabled = true;
   try {
     const csrf = button.closest('form').querySelector('[name=csrfmiddlewaretoken]').value;

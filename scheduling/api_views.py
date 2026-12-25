@@ -7,7 +7,7 @@ from django.views.decorators.http import require_http_methods
 
 from media_storage.links import absolute_media_url
 
-from .demo_mode import is_demo_user
+from .demo_mode import demo_mode_enabled
 from .forms import PickupScheduleForm
 from .models import MitraProfile, PickupSchedule
 from .schedule_rules import validate_pickup_window
@@ -80,7 +80,7 @@ def pickups(request):
         rows = PickupSchedule.objects.filter(mitra=request.user).order_by('-pickup_date', '-created_at')
         return JsonResponse({'results': [_pickup_payload(item, request) for item in rows]})
 
-    form = PickupScheduleForm(request.POST, request.FILES, mitra=request.user)
+    form = PickupScheduleForm(request.POST, request.FILES)
     if not form.is_valid():
         return JsonResponse(
             {
@@ -96,8 +96,8 @@ def pickups(request):
             {'detail': 'Lengkapi titik lokasi usaha di Profil Mitra sebelum mengajukan pickup.'},
             status=400,
         )
-    from courier.maps import in_depok
-    if not in_depok(location.latitude, location.longitude):
+    from courier.maps import in_service_area
+    if not in_service_area(location.latitude, location.longitude):
         return JsonResponse(
             {'detail': 'Titik lokasi usaha harus berada di dalam Kota Depok.'},
             status=400,
@@ -140,7 +140,7 @@ def reschedule_pickup(request, pickup_id):
 
     post_data = request.POST.copy()
     post_data.setdefault('notes', pickup.notes or '')
-    form = PickupScheduleForm(post_data, request.FILES, instance=pickup, mitra=request.user)
+    form = PickupScheduleForm(post_data, request.FILES, instance=pickup)
     if not form.is_valid():
         return JsonResponse(
             {
@@ -154,7 +154,7 @@ def reschedule_pickup(request, pickup_id):
         validate_pickup_window(
             form.cleaned_data['pickup_date'],
             form.cleaned_data['pickup_time_slot'],
-            demo=is_demo_user(request.user),
+            demo=demo_mode_enabled(),
         )
     except ValidationError as error:
         return JsonResponse({'detail': error.messages[0]}, status=400)

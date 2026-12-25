@@ -1,6 +1,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
-from .demo_mode import is_demo_user
+from .demo_mode import demo_mode_enabled
 from .models import MitraProfile, PickupSchedule
 from .schedule_rules import (
     MOTOR_BOX_MAX_WEIGHT_KG,
@@ -59,9 +59,8 @@ class PickupScheduleForm(forms.ModelForm):
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Catatan lokasi atau instruksi khusus...'}),
         }
 
-    def __init__(self, *args, mitra=None, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.demo = mitra is not None and is_demo_user(mitra)
         self.fields['waste_photo'].required = self.instance.pk is None
  
     def clean_waste_photo(self):
@@ -92,7 +91,7 @@ class PickupScheduleForm(forms.ModelForm):
         time_slot = cleaned_data.get('pickup_time_slot')
         if pickup_date and time_slot:
             try:
-                validate_pickup_window(pickup_date, time_slot, demo=self.demo)
+                validate_pickup_window(pickup_date, time_slot, demo=demo_mode_enabled())
             except ValidationError as error:
                 self.add_error('pickup_time_slot', error)
         return cleaned_data

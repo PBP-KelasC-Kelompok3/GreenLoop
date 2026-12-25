@@ -14,7 +14,7 @@
     <a href="{% url 'profile' %}" class="menu-item{% if request.resolver_match.url_name == 'profile' %} active{% endif %}"><i class="bi bi-person"></i><span>Profil Admin</span></a>
   </nav>
   <div class="sidebar-bottom">
-    <div class="pilot-card"><p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> Area Pilot: Kota Depok</p><p>Layanan penjemputan khusus wilayah Kota Depok.</p></div>
+    <div class="pilot-card"><p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> {% if demo_mode %}Mode Demo Aktif{% else %}Area Pilot: Kota Depok{% endif %}</p><p>{% if demo_mode %}Titik penjemputan boleh di mana saja.{% else %}Layanan penjemputan khusus wilayah Kota Depok.{% endif %}</p></div>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="logout"><i class="bi bi-box-arrow-right"></i><span>Keluar</span></button></form>
   </div>
 </aside>
@@ -29,6 +29,6 @@
       <a href="{% url 'waste_reward:admin_vouchers' %}" class="menu-item{% if request.resolver_match.url_name == 'admin_vouchers' %} active{% endif %}"><i class="bi bi-gift"></i><span>Voucher Reward</span></a>
       <a href="{% url 'profile' %}" class="menu-item{% if request.resolver_match.url_name == 'profile' %} active{% endif %}"><i class="bi bi-person"></i><span>Profil Admin</span></a>
     </nav>
-    <div class="sidebar-bottom"><div class="pilot-card"><p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> Area Pilot: Kota Depok</p><p>Layanan penjemputan khusus wilayah Kota Depok.</p></div><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="logout"><i class="bi bi-box-arrow-right"></i><span>Keluar</span></button></form></div>
+    <div class="sidebar-bottom"><div class="pilot-card"><p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> {% if demo_mode %}Mode Demo Aktif{% else %}Area Pilot: Kota Depok{% endif %}</p><p>{% if demo_mode %}Titik penjemputan boleh di mana saja.{% else %}Layanan penjemputan khusus wilayah Kota Depok.{% endif %}</p></div><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="logout"><i class="bi bi-box-arrow-right"></i><span>Keluar</span></button></form></div>
   </div>
 </div>

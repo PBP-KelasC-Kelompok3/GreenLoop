@@ -6,7 +6,7 @@ from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from catalog.models import CartItem, Product
+from catalog.models import CartItem, Order, Product
 
 
 class EmptyCatalogTests(TestCase):
@@ -81,3 +81,37 @@ class CatalogPageChromeTests(TestCase):
             with self.subTest(page=name):
                 response = self.client.get(reverse(name))
                 self.assertContains(response, reverse("waste_reward:admin_vouchers"))
+
+
+@override_settings(DEBUG=False)
+class DeliverySimulationTests(TestCase):
+    """Server live berjalan dengan DEBUG=False, jadi simulasi bergantung pada mode demo."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.order = Order.objects.create(
+            user=User.objects.create_user("pembeli"), total_amount=20000,
+            status="COURIER_BOOKED", payment_status="PAID",
+        )
+        self.client.force_login(User.objects.create_superuser("bos"))
+        self.url = reverse("katalog:api_admin_simulate_order_delivery", args=[self.order.order_id])
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_mode_delivers_an_order_without_a_waybill(self):
+        page = self.client.get(reverse("katalog:admin_orders"))
+        self.assertContains(page, "Simulasikan Terkirim (Mode Demo)")
+        self.assertEqual(self.client.post(self.url).status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "DELIVERED")
+        self.assertTrue(self.order.tracking_number.startswith("DEMO-"))
+
+    @override_settings(DEMO_MODE=True)
+    def test_unpaid_order_is_not_delivered(self):
+        Order.objects.filter(pk=self.order.pk).update(payment_status="PENDING")
+        self.assertEqual(self.client.post(self.url).status_code, 409)
+
+    @override_settings(DEMO_MODE=False)
+    def test_simulation_is_refused_outside_demo_mode(self):
+        page = self.client.get(reverse("katalog:admin_orders"))
+        self.assertNotContains(page, "Mode Demo")
+        self.assertEqual(self.client.post(self.url).status_code, 403)

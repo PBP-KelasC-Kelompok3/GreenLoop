@@ -5,7 +5,7 @@ from datetime import datetime
 from django.db import transaction
 from django.utils import timezone
 
-from .demo_mode import is_demo_pickup
+from .demo_mode import demo_mode_enabled
 
 
 ACTIVE_STATUSES = ("PENDING", "APPROVED", "SCHEDULED", "IN_PROGRESS")
@@ -33,7 +33,7 @@ def pickup_slot_bounds(pickup):
 
 def pickup_window_error(pickup, *, now=None, action="memulai"):
     """Return an Indonesian validation message when action is outside its booked slot."""
-    if is_demo_pickup(pickup):
+    if demo_mode_enabled():
         return None
     bounds = pickup_slot_bounds(pickup)
     if bounds is None:
@@ -82,8 +82,8 @@ def expire_missed_pickups(*, now=None, mitra=None):
             bounds = pickup_slot_bounds(pickup)
             if pickup.pickup_date >= timezone.localdate(now) and (bounds is None or now < bounds[1]):
                 continue
-            # Pickup demo hari ini tetap aktif walau slotnya sudah lewat.
-            if is_demo_pickup(pickup) and pickup.pickup_date >= timezone.localdate(now):
+            # Selama mode demo, pickup hari ini tetap aktif walau slotnya sudah lewat.
+            if demo_mode_enabled() and pickup.pickup_date >= timezone.localdate(now):
                 continue
 
             assignment = getattr(pickup, "courier_assignment", None)

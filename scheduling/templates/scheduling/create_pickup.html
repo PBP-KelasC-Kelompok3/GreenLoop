@@ -185,7 +185,7 @@
   var form       = document.getElementById('pickup-form');
   var serverToday = '{{ schedule_today|default:"" }}';
   var serverNowMinutes = Number('{{ schedule_now_minutes|default:0 }}');
-  var demoMode = {{ demo_mode|yesno:'true,false' }};   // akun demo: semua slot hari ini boleh dipilih
+  var demoMode = {{ demo_mode|yesno:'true,false' }};   // mode demo: semua slot hari ini boleh dipilih
   var bookingLeadMinutes = 60;
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }

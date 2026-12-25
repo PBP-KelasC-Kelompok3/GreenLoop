@@ -107,8 +107,8 @@
     <div>
       <!-- Info Area Pilot -->
       <div class="p-3 bg-light rounded-3 mb-3 border">
-        <div class="fw-bold text-dark mb-1 small"><i class="bi bi-geo-alt-fill text-success me-1"></i> Area Pilot: Kota Depok</div>
-        <div class="text-muted" style="font-size: 11px;">Layanan penjemputan saat ini khusus wilayah Kota Depok.</div>
+        <div class="fw-bold text-dark mb-1 small"><i class="bi bi-geo-alt-fill text-success me-1"></i> {% if demo_mode %}Mode Demo Aktif{% else %}Area Pilot: Kota Depok{% endif %}</div>
+        <div class="text-muted" style="font-size: 11px;">{% if demo_mode %}Titik penjemputan boleh di mana saja.{% else %}Layanan penjemputan saat ini khusus wilayah Kota Depok.{% endif %}</div>
       </div>
       
       <!-- Logout Button -->

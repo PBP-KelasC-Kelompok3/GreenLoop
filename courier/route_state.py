@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from datetime import datetime, time
 from decimal import Decimal
-from .maps import STATUS_APPROVED, STATUS_DONE, STATUS_ON_THE_WAY, in_depok
+from .maps import STATUS_APPROVED, STATUS_DONE, STATUS_ON_THE_WAY, in_service_area
 from .utils import MONTHS_ID
 from waste_reward.points import POINTS_PER_KILOGRAM
 
@@ -29,6 +29,7 @@ class Stop:
     finished_at: datetime = None
     actual_kg: Decimal = None
     is_demo: bool = False
+    day_label: str = ""  # terisi bila jadwalnya bukan hari ini
 
     @property
     def slot_text(self):
@@ -57,16 +58,19 @@ def estimate_for(base_kg, vehicle):
 def _today_stops(user, today, vehicle=None):
     """Pickup hari ini yang memang ditugaskan kepada kurir ini."""
     from .models import CourierAssignment, PickupRecord
-    from scheduling.demo_mode import is_demo_pickup
+    from scheduling.demo_mode import demo_mode_enabled
     from scheduling.pickup_expiry import expire_missed_pickups
     from waste_reward.services import get_points_per_kg_by_user
 
     expire_missed_pickups()
+    demo = demo_mode_enabled()
+    # Selama mode demo, pickup untuk hari berikutnya juga bisa langsung dijalankan.
+    dates = {"pickup_schedule__pickup_date__gte" if demo else "pickup_schedule__pickup_date": today}
 
     assignments = list(CourierAssignment.objects.filter(
         courier=user,
-        pickup_schedule__pickup_date=today,
         pickup_schedule__status__in=("SCHEDULED", "IN_PROGRESS", "COMPLETED"),
+        **dates,
     ).select_related("pickup_schedule__mitra")
       .order_by("pickup_schedule__pickup_date", "pickup_schedule__pickup_time_slot", "pickup_schedule_id"))
     pickups = [assignment.pickup_schedule for assignment in assignments]
@@ -89,7 +93,7 @@ def _today_stops(user, today, vehicle=None):
             not profile
             or profile.latitude is None
             or profile.longitude is None
-            or not in_depok(profile.latitude, profile.longitude)
+            or not in_service_area(profile.latitude, profile.longitude)
         ):
             continue
         record = records.get(pickup.pk)
@@ -127,7 +131,10 @@ def _today_stops(user, today, vehicle=None):
             status=status,
             finished_at=record.finished_at if record else None,
             actual_kg=pickup.actual_weight,
-            is_demo=is_demo_pickup(pickup),
+            is_demo=demo,
+            day_label="" if pickup.pickup_date == today else (
+                f"{pickup.pickup_date.day} {MONTHS_ID[pickup.pickup_date.month - 1]}"
+            ),
         ))
     return stops
 

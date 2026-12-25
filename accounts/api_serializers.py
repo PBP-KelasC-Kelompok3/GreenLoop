@@ -5,9 +5,9 @@ from django.contrib.auth.models import User
 from rest_framework import serializers
 
 from courier.forms import PLATE_RE
-from courier.maps import in_depok
+from courier.maps import in_service_area
 from courier.models import CourierProfile
-from scheduling.demo_mode import is_demo_user
+from scheduling.demo_mode import demo_mode_enabled
 from scheduling.forms import MitraProfileForm
 from scheduling.models import MitraProfile
 
@@ -67,7 +67,7 @@ class UserProfileReadSerializer(serializers.ModelSerializer):
 
     def get_is_demo(self, obj):
         """Akun demo boleh memilih slot pickup hari ini kapan saja."""
-        return is_demo_user(obj.user)
+        return demo_mode_enabled()
 
     def get_mitra_profile(self, obj):
         if obj.role != 'mitra':
@@ -201,6 +201,8 @@ class UserProfileUpdateSerializer(serializers.Serializer):
                     'location_locked': ['Status kunci lokasi tidak dapat dibuka kembali.']
                 })
 
+            # Mode demo membuka kunci supaya titik bisa dipindah berkali-kali, seperti di web.
+            address_locked = profile.location_locked and not demo_mode_enabled()
             has_latitude = 'latitude' in attrs
             has_longitude = 'longitude' in attrs
             if has_latitude != has_longitude:
@@ -219,12 +221,15 @@ class UserProfileUpdateSerializer(serializers.Serializer):
                 if (
                     not (math.isfinite(latitude) and math.isfinite(longitude))
                     or not (-90 <= latitude <= 90 and -180 <= longitude <= 180)
-                    or not in_depok(latitude, longitude)
+                    or not in_service_area(latitude, longitude)
                 ):
                     raise serializers.ValidationError({
-                        'latitude': ['Pilih titik lokasi di dalam Kota Depok.']
+                        'latitude': [
+                            'Titik lokasi tidak valid.' if demo_mode_enabled()
+                            else 'Pilih titik lokasi di dalam Kota Depok.'
+                        ]
                     })
-                if profile.location_locked and (
+                if address_locked and (
                     profile.latitude is None
                     or profile.longitude is None
                     or not math.isclose(
@@ -247,7 +252,7 @@ class UserProfileUpdateSerializer(serializers.Serializer):
                     'latitude': ['Pilih titik lokasi di dalam Kota Depok sebelum mengunci lokasi.']
                 })
 
-            if profile.location_locked:
+            if address_locked:
                 address_errors = {}
                 for field in self.MITRA_ADDRESS_FIELDS:
                     if field not in attrs:
@@ -304,7 +309,7 @@ class UserProfileUpdateSerializer(serializers.Serializer):
             profile = (
                 self._mitra_form.save(commit=False)
                 if form_fields
-                else self._mitra_profile
+                else instance.user.profile
             )
             for field in location_fields | other_fields:
                 setattr(profile, field, validated_data[field])
