@@ -28,6 +28,7 @@ from .models import CartItem, CheckoutPromotion, Order, OrderItem, OrderReview, 
 from .services import (
     ServiceError,
     calculate_shipping as get_shipping_options,
+    cancel_payment,
     create_snap_token,
     fetch_transaction_status,
     geocode_address,
@@ -979,8 +980,12 @@ def create_order(request):
                 product.stock -= line["quantity"]
                 product.save(update_fields=["stock"])
             OrderItem.objects.bulk_create(order_items)
-            order.snap_token = create_snap_token(order)
-            order.save(update_fields=["snap_token"])
+            if order.total_amount > 0:
+                order.snap_token = create_snap_token(order)
+                order.save(update_fields=["snap_token"])
+            else:
+                # Midtrans menolak transaksi Rp0; voucher sudah menutup seluruh tagihan.
+                _apply_payment_status(order, {"transaction_status": "settlement"})
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=502)
     except (VoucherUnavailable, ValueError) as error:
@@ -1006,7 +1011,8 @@ def create_order(request):
         "order_url": reverse("katalog:order_tracking", args=[order.order_id]),
         "refresh_payment_url": reverse("katalog:refresh_order_payment", args=[order.order_id]),
         "snap_token": order.snap_token,
-        "snap_url": snap_redirect_url(order.snap_token),
+        "snap_url": snap_redirect_url(order.snap_token) if order.snap_token else "",
+        "paid": order.payment_status == Order.PaymentStatus.PAID,
         "total_amount": order.total_amount,
     }, status=201)
 
@@ -1185,6 +1191,29 @@ def refresh_order_payment(request, order_id):
         with transaction.atomic():
             order = Order.objects.select_for_update().get(pk=order.pk)
             _apply_payment_status(order, payload)
+    return JsonResponse({"payment_status": order.payment_status, "status": order.status})
+
+
+@login_required
+@require_POST
+def cancel_order(request, order_id):
+    """Pembeli membatalkan pesanan yang belum dibayar; stok dan voucher dikembalikan."""
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+    order = get_object_or_404(Order, order_id=order_id, user=request.user)
+    if order.payment_status == Order.PaymentStatus.PENDING and order.status == "PENDING":
+        try:
+            payload = cancel_payment(order)
+        except ServiceError as error:
+            return JsonResponse({"error": str(error)}, status=502)
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=order.pk)
+            if order.payment_status == Order.PaymentStatus.PENDING:
+                _apply_payment_status(order, payload)
+    if order.status != "CANCELLED":
+        return JsonResponse(
+            {"error": "Pesanan sudah dibayar atau diproses, jadi tidak bisa dibatalkan."}, status=409,
+        )
     return JsonResponse({"payment_status": order.payment_status, "status": order.status})
 
 

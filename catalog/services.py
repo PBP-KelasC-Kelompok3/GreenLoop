@@ -312,6 +312,60 @@ def fetch_transaction_status(midtrans_order_id):
     return body
 
 
+def cancel_payment(order):
+    """Tutup pembayaran di Midtrans supaya pesanan yang dibatalkan tidak bisa dibayar lagi.
+
+    Hasilnya payload status Midtrans. Bila ternyata sudah lunas, payload lunas itu
+    dikembalikan apa adanya. ServiceError berarti pembatalan belum pasti berhasil.
+    """
+    if not order.snap_token:
+        return {"transaction_status": "cancel"}
+    if not settings.MIDTRANS_SERVER_KEY:
+        raise ServiceError("Pembayaran belum dikonfigurasi. Tambahkan MIDTRANS_SERVER_KEY.")
+
+    snap_host, api_host = _midtrans_hosts()
+    request_options = {
+        "auth": (settings.MIDTRANS_SERVER_KEY, ""),
+        "headers": {"Accept": "application/json", "Content-Type": "application/json"},
+        "timeout": 15,
+    }
+    failure = ServiceError("Pembatalan pembayaran sedang tidak dapat diproses. Coba lagi sebentar.")
+    try:
+        status_response = requests.get(f"{api_host}/v2/{order.order_id}/status", **request_options)
+        status_body = status_response.json()
+        if not isinstance(status_body, dict):
+            raise failure
+        # Kode status bisa ada di HTTP maupun di dalam body.
+        found = bool(status_body.get("transaction_status"))
+        code = str(status_body.get("status_code") or status_response.status_code)
+        if not found and code != "404":
+            raise failure
+        current = status_body.get("transaction_status")
+        if current in ("settlement", "capture", "refund", "partial_refund", "cancel", "expire"):
+            return status_body
+        if current in ("pending", "authorize"):
+            cancel_response = requests.post(f"{api_host}/v2/{order.order_id}/cancel", **request_options)
+            cancel_body = cancel_response.json()
+            if not isinstance(cancel_body, dict) or cancel_body.get("transaction_status") != "cancel":
+                raise failure
+            return cancel_body
+
+        # Metode pembayaran belum dipilih, jadi yang ditutup adalah halaman Snap-nya.
+        snap_response = requests.post(
+            f"{snap_host}/snap/v1/transactions/{order.snap_token}/cancel", **request_options,
+        )
+        snap_body = snap_response.json()
+    except (requests.RequestException, ValueError) as error:
+        raise failure from error
+    if not isinstance(snap_body, dict):
+        raise failure
+    errors = " ".join(str(message) for message in snap_body.get("error_messages") or []).casefold()
+    closed = snap_body.get("canceled_at") or "already canceled" in errors or "token not found" in errors
+    if not closed:
+        raise failure
+    return {"transaction_status": "cancel"}
+
+
 def valid_notification_signature(payload):
     if not settings.MIDTRANS_SERVER_KEY:
         return False

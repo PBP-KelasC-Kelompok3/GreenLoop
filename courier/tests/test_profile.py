@@ -545,3 +545,22 @@ class ProfileStaticFilesTests(TestCase):
                      "data-form-message", "data-error-for", "data-reset-on-success"):
             with self.subTest(hook=hook):
                 self.assertIn(hook, tpl)
+
+
+class CourierPasswordApiTests(TestCase):
+    """Endpoint ganti kata sandi yang dipakai aplikasi mobile."""
+
+    def test_password_changes_and_session_stays_active(self):
+        user = make_approved_courier()
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse("courier_api:password"),
+            {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(NEW_PASSWORD))
+        self.assertEqual(self.client.get(reverse("courier_api:profile")).status_code, 200)

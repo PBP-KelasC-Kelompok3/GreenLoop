@@ -845,6 +845,7 @@
 .payment-notice { margin: 18px 0; padding: 16px; background: #fff8e5; border: 1px solid #f0dea8; border-radius: 12px; }
 .payment-notice strong { color: var(--forest); }
 .payment-notice p { margin: 4px 0 12px; color: var(--muted); font-size: 12px; }
+.payment-notice .btn { margin: 0 8px 8px 0; }
 .payment-notice-error { background: #fff0ef; border-color: #f2d1cf; }
 .tracking-layout { grid-template-columns: minmax(0,1.1fr) minmax(300px,.9fr); }
 .tracking-card { padding: 26px; }
@@ -1373,6 +1374,10 @@ body[data-page="mitra-dashboard"] .main-area .commerce-page.page-wrap {
   .catalog-page .catalog-storefront-layout { grid-template-columns:210px minmax(0,1fr); gap:17px; }
   .catalog-page .product-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
   .catalog-page .product-art,.catalog-page .product-art .product-photo { min-height:155px; height:155px; }
+}
+@media (max-width:900px) {
+  .detail-page .detail-layout { grid-template-columns:minmax(0,1fr); gap:28px; }
+  .detail-page .purchase-role { flex-wrap:wrap; }
 }
 @media (max-width:820px) {
   .catalog-page .catalog-header { align-items:stretch; }
