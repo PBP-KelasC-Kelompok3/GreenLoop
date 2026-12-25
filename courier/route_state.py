@@ -125,7 +125,7 @@ def _today_stops(user, today, vehicle=None):
             start, end, max(1, int(round(pickup.estimated_weight))),
             vehicle or pickup.armada, profile.latitude, profile.longitude,
             pickup.notes or "",
-            photo_url=pickup.waste_photo.url if pickup.waste_photo else "",
+            photo_url=pickup.waste_photo.url if pickup.has_waste_photo else "",
             points=pickup.points,
             points_per_kg=points_per_kg[pickup.mitra_id],
             status=status,

@@ -30,6 +30,7 @@
         toast: document.getElementById("route-toast"),
         dutyToggle: document.getElementById("duty-toggle"),
         dutyLabel: document.getElementById("duty-label"),
+        total: document.getElementById("route-total"),
         demoTake: document.getElementById("route-demo-take")
     };
 
@@ -143,6 +144,7 @@
 
     function renderList() {
         els.list.innerHTML = "";
+        if (els.total) els.total.textContent = plan.stops.length;   // ikut berubah saat rute bertambah tanpa muat ulang
         if (!plan.stops.length) {
             els.list.appendChild(el("li", "route-empty", [
                 plan.demoMode
@@ -227,7 +229,7 @@
             photoThumb,
             el("span", "", [
                 el("strong", { text: s.photoUrl ? "Foto limbah mitra" : "Foto tidak tersedia" }),
-                el("small", { text: s.photoUrl ? "Foto pengajuan yang diverifikasi admin" : "Mitra belum mengunggah foto untuk pickup ini." })
+                el("small", { text: s.photoUrl ? "Foto pengajuan yang diverifikasi admin" : "Pickup ini tidak punya foto yang bisa ditampilkan." })
             ])
         ]));
         if (s.photoNote) {
