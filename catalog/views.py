@@ -8,6 +8,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Avg, Count, F, FloatField, IntegerField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
@@ -177,7 +178,7 @@ def katalog_page(request):
 @login_required
 def admin_products_page(request):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Halaman ini hanya untuk Admin.")
+        raise PermissionDenied("Halaman ini hanya untuk Admin.")
     products = Product.objects.order_by("name")
     product_rows = [{"product": product, "form": ProductForm(instance=product)} for product in products]
     return render(request, "catalog/admin_products.html", {
@@ -233,7 +234,7 @@ def delete_admin_product(request, product_id):
 
 def catalog_preview(request):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Pratinjau katalog ini hanya tersedia untuk Admin.")
+        raise PermissionDenied("Pratinjau katalog ini hanya tersedia untuk Admin.")
     return render(request, "catalog/admin_preview.html", _page_context(
         request,
         is_admin=True,
@@ -245,7 +246,7 @@ def catalog_preview(request):
 
 def product_detail_preview(request, product_id):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Pratinjau produk ini hanya tersedia untuk Admin.")
+        raise PermissionDenied("Pratinjau produk ini hanya tersedia untuk Admin.")
     product = get_object_or_404(Product, pk=product_id)
     return render(request, "catalog/admin_preview_detail.html", _page_context(
         request,
@@ -288,7 +289,9 @@ def product_detail(request, product_id):
 @login_required
 def cart_page(request):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Silakan masuk sebagai konsumen atau Mitra untuk berbelanja.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Silakan masuk sebagai konsumen atau Mitra untuk berbelanja.")
     cart = _cart(request)
     return render(request, "catalog/cart.html", _page_context(request, **cart))
 
@@ -296,7 +299,9 @@ def cart_page(request):
 @login_required
 def checkout_page(request):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Silakan masuk sebagai konsumen atau Mitra untuk checkout.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Silakan masuk sebagai konsumen atau Mitra untuk checkout.")
     cart = _cart(request)
     if not cart["items"]:
         messages.info(request, "Tambahkan produk ke keranjang sebelum checkout.")
@@ -326,7 +331,7 @@ def checkout_page(request):
 @login_required
 def admin_orders_page(request):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Halaman ini hanya untuk Admin.")
+        raise PermissionDenied("Halaman ini hanya untuk Admin.")
     orders = Order.objects.select_related("user").prefetch_related("items__product").order_by("-created_at")
     for order in orders:
         if order.status == "PAID":
@@ -505,7 +510,9 @@ def submit_order_review(request, order_id):
 @login_required
 def orders_page(request):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Halaman pesanan hanya untuk konsumen dan Mitra.")
     orders = Order.objects.filter(user=request.user).prefetch_related("items").select_related("review").order_by("-created_at")
     return render(request, "catalog/orders.html", _page_context(request, orders=orders))
 
@@ -513,7 +520,9 @@ def orders_page(request):
 @login_required
 def order_tracking(request, order_id):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Halaman pesanan hanya untuk konsumen dan Mitra.")
     order = get_object_or_404(
         Order.objects.prefetch_related("items"),
         order_id=order_id,
@@ -526,7 +535,7 @@ def order_tracking(request, order_id):
             ("Pesanan dibuat", True, "bag"),
             ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "payment"),
             ("Pesanan dikemas", packed, "package"),
-            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "store"),
+            ("Siap diambil", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "store"),
             ("Sudah diambil", order.status == "PICKED_UP", "check"),
         ]
     else:

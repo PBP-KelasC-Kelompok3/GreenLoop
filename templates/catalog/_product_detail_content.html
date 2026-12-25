@@ -1,3 +1,4 @@
+{% load format_id %}
 <div class="commerce-page detail-page page-wrap">
     <nav class="breadcrumbs" aria-label="Breadcrumb">{% if is_preview %}<a href="{% url 'admin_dashboard' %}">Dashboard Admin</a><span>&rsaquo;</span><a href="{% url 'katalog:catalog_preview' %}">Preview Katalog</a>{% elif is_mitra %}<a href="{% url 'mitra_dashboard' %}">Dashboard Mitra</a><span>&rsaquo;</span><a href="{% url 'katalog:katalog_page' %}">Belanja Produk</a>{% else %}<a href="{% url 'home' %}">Beranda</a><span>&rsaquo;</span><a href="{% url 'katalog:katalog_page' %}">Katalog</a>{% endif %}<span>&rsaquo;</span><span aria-current="page">{{ product.name }}</span></nav>
     <div class="detail-layout">
@@ -8,7 +9,7 @@
             <span class="product-tag">{{ product.category }}</span>
             <h1>{{ product.name }}</h1>
             <div class="detail-meta"><span><i class="bi bi-box-seam" aria-hidden="true"></i> Stok {{ product.stock }}</span><span><i class="bi bi-truck" aria-hidden="true"></i> {{ product.weight_grams }} g / pcs</span></div>
-            <div class="detail-price">Rp {{ price|floatformat:0 }}</div>
+            <div class="detail-price">Rp {{ price|rupiah }}</div>
             <div class="detail-divider"></div>
             <div class="purchase-role"><span>Harga untuk</span><strong>{% if is_mitra %}Mitra B2B{% else %}Konsumen{% endif %}</strong><small>{% if is_mitra %}Harga mitra GreenLoop{% else %}Harga retail{% endif %}</small></div>
 {% if can_shop %}
@@ -20,7 +21,7 @@
             <div class="detail-tabs"><h2>Deskripsi</h2><p>{{ product.description|linebreaksbr }}</p></div>
             <section class="product-reviews" aria-labelledby="reviewsHeading">
                 <div class="reviews-heading"><div><p class="catalog-kicker">Cerita dari pembeli</p><h2 id="reviewsHeading">Ulasan konsumen</h2></div>{% if average_rating %}<strong class="review-average">&#9733; {{ average_rating }} <small>{{ review_count }} ulasan terbaru</small></strong>{% endif %}</div>
-                {% if reviews %}<div class="product-review-list">{% for review in reviews %}<article class="product-review-card"><div class="product-review-top"><strong>Konsumen {{ review.order.user.username|slice:":1"|upper }}***</strong><span class="review-stars" aria-label="{{ review.rating }} dari 5 bintang">{% for _ in "12345" %}{% if forloop.counter <= review.rating %}&#9733;{% else %}&#9734;{% endif %}{% endfor %}</span><time>{{ review.created_at|date:"d M Y" }}</time></div>{% if review.comment %}<p>{{ review.comment }}</p>{% else %}<p class="review-no-comment">Pembeli memberi rating untuk produk ini.</p>{% endif %}</article>{% endfor %}</div>{% else %}<div class="reviews-empty"><span>&#10022;</span><strong>Jadilah pembeli pertama yang berbagi cerita</strong><p>Ulasan akan muncul di sini setelah pesanan diterima konsumen.</p></div>{% endif %}
+                {% if reviews %}<div class="product-review-list">{% for review in reviews %}<article class="product-review-card"><div class="product-review-top"><strong>Konsumen {{ review.order.user.username|slice:":1"|upper }}***</strong><span class="review-stars" aria-label="{{ review.rating }} dari 5 bintang">{% for _ in "12345" %}{% if forloop.counter <= review.rating %}&#9733;{% else %}&#9734;{% endif %}{% endfor %}</span><time>{{ review.created_at|tanggal:"d M Y" }}</time></div>{% if review.comment %}<p>{{ review.comment }}</p>{% else %}<p class="review-no-comment">Pembeli memberi rating untuk produk ini.</p>{% endif %}</article>{% endfor %}</div>{% else %}<div class="reviews-empty"><span aria-hidden="true"><i class="bi bi-chat-heart"></i></span><strong>Jadilah pembeli pertama yang berbagi cerita</strong><p>Ulasan akan muncul di sini setelah pesanan diterima konsumen.</p></div>{% endif %}
             </section>
             <div class="feature-tags"><span>Eco-enzyme</span><span>Ramah lingkungan</span><span>Dukung mitra lokal</span></div>
             <div id="detailMessage" class="inline-message" role="status" aria-live="polite"></div>

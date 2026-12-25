@@ -1,4 +1,4 @@
-﻿
+
 const checkoutConfig = JSON.parse(document.getElementById('checkoutConfig').textContent);
 const checkoutForm = document.getElementById('checkoutForm');
 const csrf = checkoutForm.querySelector('[name=csrfmiddlewaretoken]').value;

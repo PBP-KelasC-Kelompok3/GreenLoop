@@ -1,3 +1,4 @@
+{% load format_id %}
 <div class="card history-card shadow-sm mb-4 bg-white">
   <div class="table-responsive">
     <table class="table table-history align-middle table-hover mb-0">
@@ -20,7 +21,7 @@
                 </span>
                 <div class="mobile-pickup-main">
                   <strong>PK-{{ pickup.pk|stringformat:"04d" }}</strong>
-                  <small>{{ pickup.pickup_date|date:"j M" }} · {{ pickup.pickup_time_slot }}</small>
+                  <small>{{ pickup.pickup_date|tanggal:"j M" }} · {{ pickup.pickup_time_slot }}</small>
                 </div>
                 {% if pickup.status == 'COMPLETED' %}<span class="mobile-pickup-points">+{{ pickup.points }}<small>poin</small></span>{% endif %}
                 <span class="mobile-pickup-status">
@@ -50,7 +51,7 @@
             </article>
           </td>
           <td class="desktop-history-cell fw-bold">PK-{{ pickup.pk|stringformat:"04d" }}</td>
-          <td class="desktop-history-cell"><div>{{ pickup.pickup_date|date:"d M Y" }}</div><small class="text-muted">{{ pickup.pickup_time_slot }}</small></td>
+          <td class="desktop-history-cell"><div>{{ pickup.pickup_date|tanggal:"d M Y" }}</div><small class="text-muted">{{ pickup.pickup_time_slot }}</small></td>
           <td class="desktop-history-cell">{{ pickup.estimated_weight }} kg</td>
           <td class="desktop-history-cell">{% if pickup.actual_weight %}{{ pickup.actual_weight }} kg{% else %}&mdash;{% endif %}</td>
           <td class="desktop-history-cell">{{ pickup.armada }}</td>

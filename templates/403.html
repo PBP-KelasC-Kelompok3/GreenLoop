@@ -1,0 +1,5 @@
+{% extends '_error_page.html' %}
+
+{% block title %}Halaman ini bukan untuk akunmu{% endblock title %}
+{% block heading %}Halaman ini bukan untuk akunmu{% endblock heading %}
+{% block message %}{% if exception %}{{ exception }}{% else %}Masuk dengan akun yang sesuai untuk membuka halaman ini.{% endif %}{% endblock message %}

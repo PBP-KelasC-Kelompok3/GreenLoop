@@ -1,5 +1,6 @@
 {% extends 'scheduling/mitra_base.html' %}
 {% load static %}
+{% load format_id %}
 
 {% block title %}GreenLoop - Riwayat Penjemputan{% endblock %}
 {% block header_title %}Riwayat Penjemputan{% endblock %}
@@ -66,7 +67,7 @@
       {% else %}<span class="text-muted">Foto tidak tersedia</span>{% endif %}
     </div>
     <div class="col-md-7">
-      <h6 class="fw-bold text-danger mb-1">PK-{{ rej.pk|stringformat:"04d" }} ditolak &bull; {{ rej.pickup_date|date:"d M Y" }}</h6>
+      <h6 class="fw-bold text-danger mb-1">PK-{{ rej.pk|stringformat:"04d" }} ditolak &bull; {{ rej.pickup_date|tanggal:"d M Y" }}</h6>
       <p class="text-secondary small mb-0">Catatan admin: {{ rej.notes|default:"Foto menunjukkan limbah tidak sesuai standar. Silakan ajukan kembali." }}</p>
     </div>
     <div class="col-md-3 text-end">

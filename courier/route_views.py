@@ -35,6 +35,7 @@ from .route_state import (
     get_today_stops,
 )
 from .weather import current_weather
+from .weight_rules import weight_over_estimate_error
 
 # Status tampilan di daftar -> teks
 UI_LABELS = {
@@ -339,6 +340,9 @@ def finish_pickup(request, pk):
     weight = Decimal(raw.replace(",", "."))
     if not Decimal("0.1") <= weight <= Decimal("5000"):
         return _error("Berat harus antara 0,1 dan 5.000 kg.", "weight_kg")
+    estimate_error = weight_over_estimate_error(weight, pickup.estimated_weight)
+    if estimate_error:
+        return _error(estimate_error, "weight_kg")
 
     today = timezone.localdate()
     with transaction.atomic():
@@ -392,8 +396,9 @@ def toggle_duty(request):
     if not on_duty and PickupSchedule.objects.filter(
         courier_assignment__courier=request.user,
         status__in=("SCHEDULED", "IN_PROGRESS"),
+        pickup_date__lte=timezone.localdate(),
     ).exists():
-        return _error("Selesaikan atau minta admin memindahkan tugas aktif sebelum berhenti bertugas.", status=409)
+        return _error("Selesaikan dulu tugas hari ini sebelum berhenti bertugas.", status=409)
 
     profile.is_on_duty = on_duty
     profile.save(update_fields=["is_on_duty"])

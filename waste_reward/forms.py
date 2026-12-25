@@ -13,6 +13,19 @@ class RewardVoucherForm(forms.ModelForm):
             'code', 'title', 'kind', 'target', 'min_tier', 'value_label', 'points_cost',
             'minimum_subtotal', 'description', 'valid_days', 'is_active', 'sort_order',
         )
+        labels = {
+            'code': 'Kode voucher',
+            'title': 'Nama voucher',
+            'kind': 'Jenis',
+            'target': 'Berlaku untuk',
+            'value_label': 'Nilai voucher',
+            'points_cost': 'Biaya poin',
+            'minimum_subtotal': 'Minimal belanja (Rp)',
+            'description': 'Deskripsi',
+            'valid_days': 'Masa berlaku (hari)',
+            'is_active': 'Aktif',
+            'sort_order': 'Urutan tampil',
+        }
         widgets = {
             'description': forms.Textarea(attrs={'rows': 3}),
         }

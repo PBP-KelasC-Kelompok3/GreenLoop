@@ -74,6 +74,7 @@ body {
 
 /* Tombol utama (Ajukan Penjemputan) */
 .page-header .btn-success,
+.btn-primary,
 .btn-forest {
   --bs-btn-bg: var(--forest);
   --bs-btn-border-color: var(--forest);

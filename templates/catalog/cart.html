@@ -1,4 +1,5 @@
 {% extends 'catalog/base_catalog.html' %}
+{% load format_id %}
 {% block title %}Keranjang Belanja | GreenLoop{% endblock title %}
 {% block content %}
 <div class="commerce-page cart-page page-wrap">
@@ -12,23 +13,23 @@
             <article class="cart-line" data-product-id="{{ line.product.pk }}">
                 <a class="cart-art" href="{% url 'katalog:product_detail' line.product.pk %}">{% if line.product.has_photo %}<img class="product-photo cart-photo" src="{% url 'katalog:product_image' line.product.pk %}" alt="">{% else %}<span class="pouch-mark">●</span><strong>GREENLOOP</strong>{% endif %}</a>
                 <div class="cart-item-info"><a href="{% url 'katalog:product_detail' line.product.pk %}"><h2>{{ line.product.name }}</h2></a><span class="cart-item-weight">{{ line.product.weight_grams }} g / pcs</span><button class="text-button danger-text" type="button" onclick="removeItem({{ line.product.pk }})">Hapus</button></div>
-                <div class="cart-item-price"><strong>Rp {{ line.line_total|floatformat:0 }}</strong><small>{{ line.quantity }} × Rp {{ line.unit_price|floatformat:0 }}</small><div class="quantity-control"><button type="button" onclick="changeQuantity({{ line.product.pk }}, {{ line.quantity|add:'-1' }})" aria-label="Kurangi">−</button><span>{{ line.quantity }}</span><button type="button" onclick="changeQuantity({{ line.product.pk }}, {{ line.quantity|add:'1' }})" aria-label="Tambah">+</button></div></div>
+                <div class="cart-item-price"><strong>Rp {{ line.line_total|rupiah }}</strong><small>{{ line.quantity }} × Rp {{ line.unit_price|rupiah }}</small><div class="quantity-control"><button type="button" onclick="changeQuantity({{ line.product.pk }}, {{ line.quantity|add:'-1' }})" aria-label="Kurangi">−</button><span>{{ line.quantity }}</span><button type="button" onclick="changeQuantity({{ line.product.pk }}, {{ line.quantity|add:'1' }})" aria-label="Tambah">+</button></div></div>
             </article>
             {% endfor %}
         </section>
         <aside class="summary-card">
             <h2>Ringkasan Belanja</h2>
-            <div class="summary-row"><span>Subtotal</span><strong>Rp {{ subtotal|floatformat:0 }}</strong></div>
+            <div class="summary-row"><span>Subtotal</span><strong>Rp {{ subtotal|rupiah }}</strong></div>
             <div class="summary-row"><span>Total berat</span><strong>{{ weight_grams }} g</strong></div>
             <div class="summary-row"><span>Ongkos kirim</span><span>Dihitung saat checkout</span></div>
-            <div class="summary-total"><span>Total sementara</span><strong>Rp {{ subtotal|floatformat:0 }}</strong></div>
+            <div class="summary-total"><span>Total sementara</span><strong>Rp {{ subtotal|rupiah }}</strong></div>
             <a class="btn btn-primary btn-block" href="{% url 'katalog:checkout' %}">Lanjut ke Checkout</a>
             <a class="btn btn-light btn-block" href="{% url 'katalog:katalog_page' %}">Lanjut Belanja</a>
-            <p class="secure-note">Harga Mitra B2B telah diterapkan sesuai akun.</p>
+            {% if is_mitra %}<p class="secure-note">Harga Mitra B2B telah diterapkan sesuai akun.</p>{% endif %}
         </aside>
     </div>
     {% else %}
-    <section class="cart-empty-state"><span class="empty-icon">⌑</span><h2>Keranjangmu masih kosong</h2><p>Yuk, temukan produk sabun ramah lingkungan untuk kebutuhanmu.</p><a class="btn btn-primary" href="{% url 'katalog:katalog_page' %}">Jelajahi Katalog</a></section>
+    <section class="cart-empty-state"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg></span><h2>Keranjangmu masih kosong</h2><p>Yuk, temukan produk sabun ramah lingkungan untuk kebutuhanmu.</p><a class="btn btn-primary" href="{% url 'katalog:katalog_page' %}">Jelajahi Katalog</a></section>
     {% endif %}
 </div>
 <form id="catalogCsrfForm" hidden>{% csrf_token %}</form>

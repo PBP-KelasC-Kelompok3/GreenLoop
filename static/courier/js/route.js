@@ -270,7 +270,7 @@
             error.hidden = true;
             var tenths = parseTenths(input.value);
             points.textContent = tenths && tenths > 0
-                ? "= " + pointsFor(tenths, s.pointsPerKg) + " Waste Points untuk mitra (" + formatKg(tenths) + " × " + s.pointsPerKg + ")"
+                ? "= " + pointsFor(tenths, s.pointsPerKg).toLocaleString("id-ID") + " Waste Points untuk mitra (" + formatKg(tenths) + " × " + s.pointsPerKg + ")"
                 : "Isi berat untuk melihat Waste Points.";
         });
 
@@ -313,12 +313,17 @@
     function run(url, body, onOk, onFail) {
         if (busy) return;
         busy = true;
+        var failed = false;
         document.querySelectorAll(".route-actions button").forEach(function (b) { b.disabled = true; });
         post(url, body)
             .then(function (result) {
                 if (!result) return;
-                if (result.payload.ok) onOk(result.payload);
-                else onFail(result.payload.errors || {});
+                if (result.payload.ok) { onOk(result.payload); return; }
+                // Kartu digambar ulang dulu supaya pesan error tidak ikut terhapus
+                failed = true;
+                busy = false;
+                renderDetail();
+                onFail(result.payload.errors || {});
             })
             .catch(function (error) {
                 showToast(
@@ -328,7 +333,7 @@
                     true
                 );
             })
-            .finally(function () { busy = false; renderDetail(); refreshIcons(); });
+            .finally(function () { busy = false; if (!failed) renderDetail(); refreshIcons(); });
     }
 
     function startPickup(s) {
@@ -346,6 +351,13 @@
             showFieldError(input, errorEl, "Masukkan berat dalam kg dengan maksimal satu angka desimal, contoh 58,6.");
             return;
         }
+        // Berat jauh di atas estimasi ditolak server; selisih yang masih mungkin cukup dikonfirmasi
+        var plausible = tenths <= (s.estKg + 0.5) * 20;
+        if (plausible && tenths > s.estKg * 12.5 && !window.confirm("Berat " + formatKg(tenths) + " kg lebih besar dari estimasi " + s.estKg + " kg. Sudah sesuai timbangan?")) {
+            input.focus();
+            return;
+        }
+
         var body = withPos(new FormData());
         body.append("weight_kg", input.value.trim());
 
@@ -354,7 +366,10 @@
             showToast(payload.message, false);
         }, function (errors) {
             var text = (errors.weight_kg || errors.__all__ || ["Gagal menyimpan."]).join(" ");
-            showFieldError(document.getElementById("route-weight") || input, document.getElementById("route-weight-error") || errorEl, text);
+            var field = document.getElementById("route-weight") || input;
+            field.value = input.value;
+            field.dispatchEvent(new Event("input"));
+            showFieldError(field, document.getElementById("route-weight-error") || errorEl, text);
         });
     }
 
@@ -546,6 +561,8 @@
         window.addEventListener("load", function () { map.invalidateSize(); });
     }
 
+    var CHECK_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
     function pin(label, cls) {
         return L.divIcon({
             className: "route-pin-wrap",
@@ -583,7 +600,7 @@
 
         plan.stops.forEach(function (s) {
             var cls = "is-" + s.status + (s.id === selectedId ? " is-selected" : "");
-            L.marker([s.lat, s.lng], { icon: pin(s.status === "done" ? "✓" : s.order, cls), title: s.name })
+            L.marker([s.lat, s.lng], { icon: pin(s.status === "done" ? CHECK_ICON : s.order, cls), title: s.name })
                 .on("click", function () { selectStop(s.id); })
                 .addTo(layer);
             bounds.push([s.lat, s.lng]);

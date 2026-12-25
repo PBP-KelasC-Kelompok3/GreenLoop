@@ -6,13 +6,13 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 class PickupSchedule(models.Model):
 
     STATUS_CHOICES = [
-        ('PENDING', 'Pending Verification'),
-        ('APPROVED', 'Approved'),
-        ('REJECTED', 'Rejected'),
-        ('SCHEDULED', 'Scheduled'),
-        ('IN_PROGRESS', 'In Progress'),
-        ('COMPLETED', 'Completed'),
-        ('CANCELLED', 'Cancelled'),
+        ('PENDING', 'Menunggu Verifikasi'),
+        ('APPROVED', 'Disetujui'),
+        ('REJECTED', 'Ditolak'),
+        ('SCHEDULED', 'Dijadwalkan'),
+        ('IN_PROGRESS', 'Dalam Perjalanan'),
+        ('COMPLETED', 'Selesai'),
+        ('CANCELLED', 'Dibatalkan'),
     ]
 
     WASTE_TYPE_CHOICES = [

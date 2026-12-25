@@ -169,6 +169,15 @@ class WeightLogForm(forms.ModelForm):
             },
         }
 
+    def clean_weight_kg(self):
+        weight = self.cleaned_data["weight_kg"]
+        # Berat dari penjemputan sudah menjadi poin Mitra; mengubahnya di sini membuat rekap dan poin berbeda
+        if self.instance.pickup_schedule_id and weight != self.initial.get("weight_kg"):
+            raise forms.ValidationError(
+                "Berat dari penjemputan sudah dihitung menjadi poin Mitra, jadi tidak bisa diubah."
+            )
+        return weight
+
     def clean_partner_name(self):
         # Merapikan spasi dan menolak nama yang hanya berisi spasi
         name = " ".join(self.cleaned_data["partner_name"].split())
