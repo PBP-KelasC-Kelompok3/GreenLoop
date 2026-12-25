@@ -2219,6 +2219,36 @@ body.has-route-photo-viewer {
     color: var(--forest);
 }
  
+.route-demo-take {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 11px 8px;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.route-demo-take svg {
+    width: 17px;
+    height: 17px;
+}
+
+.route-demo-take[hidden] {
+    display: none;
+}
+
+/* Label mode demo panjang, jadi kedua tombol ditumpuk */
+.route-actions.is-demo {
+    grid-template-columns: 1fr;
+}
+
+
 .route-btn-outline:hover:not(:disabled) {
     background: var(--mint);
 }

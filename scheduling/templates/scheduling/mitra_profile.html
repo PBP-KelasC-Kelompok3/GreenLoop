@@ -250,12 +250,13 @@
     <button type="button" data-faq-filter="status" aria-pressed="false">Status &amp; riwayat</button>
   </div>
   <div class="mitra-faq-list" id="mitra-faq-list">
-    <details data-faq-category="lokasi"><summary>Mengapa titik lokasi usaha harus disimpan?</summary><p>Pengajuan penjemputan membutuhkan titik lokasi usaha yang tersimpan. Atur pin di peta pada Profil Mitra, pastikan titiknya berada di Kota Depok, lalu simpan perubahan. Titik tersimpan akan terkunci dan dapat diubah kembali melalui tombol &ldquo;Ubah titik&rdquo;.</p></details>
-    <details data-faq-category="lokasi"><summary>Mengapa lokasi di luar Kota Depok tidak bisa dipilih?</summary><p>Area layanan penjemputan saat ini dibatasi di Kota Depok. Titik di luar batas wilayah tersebut tidak dapat disimpan sebagai alamat penjemputan.</p></details>
+    <details data-faq-category="lokasi"><summary>Mengapa titik lokasi usaha harus disimpan?</summary><p>Pengajuan penjemputan membutuhkan titik lokasi usaha yang tersimpan. Atur pin di peta pada Profil Mitra{% if not demo_mode %}, pastikan titiknya berada di Kota Depok{% endif %}, lalu simpan perubahan. Titik tersimpan akan terkunci dan dapat diubah kembali melalui tombol &ldquo;Ubah titik&rdquo;.</p></details>
+    {% if demo_mode %}<details data-faq-category="lokasi"><summary>Apakah lokasi di luar Kota Depok bisa dipilih?</summary><p>Bisa. Selama mode demo, titik penjemputan boleh di mana saja. Layanan aslinya khusus Kota Depok.</p></details>
+    {% else %}<details data-faq-category="lokasi"><summary>Mengapa lokasi di luar Kota Depok tidak bisa dipilih?</summary><p>Area layanan penjemputan saat ini dibatasi di Kota Depok. Titik di luar batas wilayah tersebut tidak dapat disimpan sebagai alamat penjemputan.</p></details>{% endif %}
     <details data-faq-category="pickup"><summary>Jenis limbah apa yang bisa diajukan?</summary><p>Pilih satu atau beberapa jenis yang tersedia di formulir: sisa makanan/dapur, ampas kopi, sisa buah dan sayur, atau organik campuran.</p></details>
     <details data-faq-category="pickup"><summary>Apakah foto limbah wajib diunggah?</summary><p>Ya. Foto limbah wajib disertakan untuk pemeriksaan admin. Format yang diterima JPG atau PNG dengan ukuran maksimal 5 MB.</p></details>
     <details data-faq-category="pickup"><summary>Berapa berat untuk satu pengajuan?</summary><p>Satu pengajuan menerima estimasi berat 5&ndash;120 kg. Jika limbah kurang dari 5 kg, gabungkan dengan limbah berikutnya. Jika lebih dari 120 kg, ajukan dalam beberapa jadwal penjemputan.</p></details>
-    <details data-faq-category="pickup"><summary>Kapan jadwal penjemputan bisa dipilih?</summary><p>Pilih slot 08.00&ndash;10.00, 10.00&ndash;12.00, 13.00&ndash;15.00, atau 15.00&ndash;17.00 WIB. Penjemputan tidak dijadwalkan pada hari Minggu dan jadwal perlu diajukan minimal satu jam sebelum slot dimulai.</p></details>
+    <details data-faq-category="pickup"><summary>Kapan jadwal penjemputan bisa dipilih?</summary><p>Pilih slot 08.00&ndash;10.00, 10.00&ndash;12.00, 13.00&ndash;15.00, atau 15.00&ndash;17.00 WIB. {% if demo_mode %}Selama mode demo, semua slot hari ini dan hari Minggu juga bisa dipilih.{% else %}Penjemputan tidak dijadwalkan pada hari Minggu dan jadwal perlu diajukan minimal satu jam sebelum slot dimulai.{% endif %}</p></details>
     <details data-faq-category="pickup"><summary>Armada apa yang bisa dipilih?</summary><p>Motor Box hanya bisa dipilih untuk estimasi sampai 20 kg. Untuk berat di atas 20 kg sampai 120 kg, sistem memilih Pickup Bak.</p></details>
     <details data-faq-category="status"><summary>Apa arti status &ldquo;Menunggu Verifikasi&rdquo;?</summary><p>Pengajuan sudah tercatat dan menunggu pemeriksaan admin. Kurir ditugaskan setelah foto pengajuan diperiksa dan disetujui.</p></details>
     <details data-faq-category="status"><summary>Di mana saya bisa melihat riwayat penjemputan?</summary><p>Buka menu Riwayat Penjemputan untuk melihat ID pengajuan, jadwal, berat aktual, status verifikasi, poin, dan alasan pembatalan atau penolakan bila tersedia.</p></details>
@@ -329,19 +330,21 @@ document.addEventListener("DOMContentLoaded", function () {
   const data = JSON.parse($('map-data').textContent);
   const DEFAULT = [-6.3627, 106.82715];   // Depok
   const hasSaved = data.lat !== null && data.lng !== null;
+  // Tanpa batas wilayah (mode demo), peta dan titik bebas di mana saja.
+  const hasBoundary = data.boundary.length > 2;
   const bounds = L.latLngBounds(
     [data.bounds.south, data.bounds.west],
     [data.bounds.north, data.bounds.east]
   );
 
-  const map = L.map('map', { maxBounds: bounds, maxBoundsViscosity: 1.0, minZoom: 10 })
+  const map = L.map('map', hasBoundary ? { maxBounds: bounds, maxBoundsViscosity: 1.0, minZoom: 10 } : {})
     .setView(hasSaved ? [data.lat, data.lng] : DEFAULT, hasSaved ? 16 : 11);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     referrerPolicy: 'strict-origin-when-cross-origin',
     attribution: '© OpenStreetMap contributors'
   }).addTo(map);
-  L.polygon(data.boundary, {
+  if (hasBoundary) L.polygon(data.boundary, {
     color: '#198754', weight: 2, fillColor: '#198754', fillOpacity: 0.04,
     interactive: false
   }).addTo(map);
@@ -350,7 +353,8 @@ document.addEventListener("DOMContentLoaded", function () {
   let marker = null;
   let editing = false;
 
-  function isInsideDepok(lat, lng) {
+  function isInServiceArea(lat, lng) {
+    if (!hasBoundary) return true;
     let inside = false;
     for (let i = 0, j = data.boundary.length - 1; i < data.boundary.length; j = i++) {
       const a = data.boundary[i], b = data.boundary[j];
@@ -361,8 +365,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function handleMarkerDrag() {
-    const point = marker.getLatLng();
-    if (!isInsideDepok(point.lat, point.lng)) {
+    const point = marker.getLatLng().wrap();
+    if (!isInServiceArea(point.lat, point.lng)) {
       alert('Titik lokasi harus tetap berada di dalam Kota Depok.');
       marker.setLatLng([parseFloat(latInput.value), parseFloat(lngInput.value)]);
       return;
@@ -403,7 +407,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   function placeMarker(lat, lng) {
-    if (!isInsideDepok(lat, lng)) {
+    if (!isInServiceArea(lat, lng)) {
       alert('Pilih titik lokasi di dalam Kota Depok.');
       return false;
     }
@@ -417,7 +421,10 @@ document.addEventListener("DOMContentLoaded", function () {
     return true;
   }
 
-  map.on('click', e => { if (editing) placeMarker(e.latlng.lat, e.latlng.lng); });
+  map.on('click', e => {
+    const point = e.latlng.wrap();   // peta dunia berulang: bujur dikembalikan ke -180..180
+    if (editing) placeMarker(point.lat, point.lng);
+  });
 
   // ---------- Reverse geocoding: pin -> wilayah ----------
   function setField(id, value) { $(id).value = value || ''; }

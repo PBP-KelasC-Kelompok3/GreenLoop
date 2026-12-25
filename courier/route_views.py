@@ -14,7 +14,6 @@ from accounts.decorator import role_required
 
 from .maps import (
     DEPOK_BOUNDS,
-    DEPOK_BOUNDARY,
     STATUS_DONE,
     STATUS_ON_THE_WAY,
     build_navigation,
@@ -22,11 +21,13 @@ from .maps import (
     format_distance,
     format_duration,
     haversine_m,
-    in_depok,
+    in_service_area,
+    service_boundary,
 )
 from .models import CourierAssignment, POINTS_PER_KG, CourierProfile, PickupRecord, WeightLog, points_for
-from .dispatch import dispatch_pending_pickups
+from .dispatch import dispatch_pending_pickups, take_demo_pickup
 from media_storage.links import absolute_media_url
+from scheduling.demo_mode import demo_mode_enabled
 from scheduling.models import PickupSchedule
 from scheduling.pickup_expiry import expire_missed_pickups, pickup_window_error
 from .route_plan import build_live_plan
@@ -113,7 +114,7 @@ def read_origin(request):
         return None, None
     if not (math.isfinite(lat) and math.isfinite(lng)):
         return None, None
-    if not in_depok(lat, lng):
+    if not in_service_area(lat, lng):
         return None, "Lokasi kurir harus berada di Kota Depok untuk menampilkan rute."
     return (lat, lng), None
 
@@ -158,7 +159,8 @@ def build_route_payload(request):
         "origin": {"lat": origin[0], "lng": origin[1]} if origin else None,
         "locationNote": location_note,
         "bounds": DEPOK_BOUNDS,
-        "boundary": DEPOK_BOUNDARY,
+        "boundary": service_boundary(),
+        "demoMode": demo_mode_enabled(),
         "stops": [
             {
                 "id": s.pk,
@@ -166,7 +168,7 @@ def build_route_payload(request):
                 "code": s.code,
                 "name": s.name,
                 "address": s.address,
-                "slot": s.slot_text,
+                "slot": f"{s.day_label} · {s.slot_text}" if s.day_label else s.slot_text,
                 "estKg": s.est_kg,
                 "vehicle": s.vehicle,
                 "lat": s.latitude,
@@ -195,6 +197,7 @@ def build_route_payload(request):
         "startUrl": reverse("courier_api:start_pickup", args=[0]).replace("/0/", "/{id}/"),
         "finishUrl": reverse("courier_api:finish_pickup", args=[0]).replace("/0/", "/{id}/"),
         "dutyUrl": reverse("courier_api:toggle_duty"),
+        "demoTakeUrl": reverse("courier_api:demo_take_pickup"),
     }
 
 
@@ -232,6 +235,12 @@ def route_data(request):
     return JsonResponse({"ok": True, "plan": build_route_payload(request)})
 
 
+def _date_allowed(pickup):
+    """Pickup dijalankan pada tanggalnya; mode demo boleh menjalankan tanggal berikutnya lebih awal."""
+    today = timezone.localdate()
+    return pickup.pickup_date == today or (demo_mode_enabled() and pickup.pickup_date > today)
+
+
 def _record_pickup(request, stop, today, status, **extra):
     """Simpan satu baris riwayat untuk setiap jadwal pickup."""
     PickupRecord.objects.update_or_create(
@@ -265,7 +274,7 @@ def start_pickup(request, pk):
         return _error(pickup.cancellation_reason or "Pickup ini sudah dibatalkan. Minta Mitra mengajukan ulang.", status=409)
     if pickup.status not in ("SCHEDULED", "IN_PROGRESS"):
         return _error("Pickup ini tidak berstatus aktif.", status=409)
-    if pickup.pickup_date != timezone.localdate():
+    if not _date_allowed(pickup):
         return _error("Pickup hanya bisa dimulai pada tanggal yang sudah dipilih Mitra.", status=409)
     window_error = pickup_window_error(pickup, action="dimulai")
     if window_error:
@@ -312,7 +321,7 @@ def finish_pickup(request, pk):
         return _error(pickup.cancellation_reason or "Pickup ini sudah dibatalkan. Minta Mitra mengajukan ulang.", status=409)
     if pickup.status not in ("SCHEDULED", "IN_PROGRESS"):
         return _error("Pickup ini tidak berstatus aktif.", status=409)
-    if pickup.pickup_date != timezone.localdate():
+    if not _date_allowed(pickup):
         return _error("Pickup hanya bisa diselesaikan pada tanggal yang sudah dipilih Mitra.", status=409)
     window_error = pickup_window_error(pickup, action="diselesaikan")
     if window_error:
@@ -378,6 +387,29 @@ def finish_pickup(request, pk):
     return JsonResponse({
         "ok": True,
         "message": f"{stop.name} selesai: {kg_text(weight)} kg · +{reward_transaction.points_delta} Waste Points",
+        "plan": build_route_payload(request),
+    })
+
+
+@role_required(['courier'])
+@require_POST
+def demo_take_pickup(request):
+    """Mode demo: ambil satu pickup yang sudah disetujui admin, walau ditugaskan ke kurir lain."""
+    if not demo_mode_enabled():
+        return _error("Fitur ini hanya tersedia di mode demo.", status=403)
+    profile, _ = CourierProfile.objects.get_or_create(user=request.user)
+    if not profile.is_approved:
+        return _error("Akun kurir ini belum disetujui admin.", status=403)
+    expire_missed_pickups()
+    pickup = take_demo_pickup(request.user)
+    if pickup is None:
+        return _error(
+            "Belum ada penjemputan yang bisa diambil. Ajukan dari akun Mitra, lalu setujui dari akun Admin.",
+            status=404,
+        )
+    return JsonResponse({
+        "ok": True,
+        "message": f"PK-{pickup.pk:04d} sekarang ada di rutemu.",
         "plan": build_route_payload(request),
     })
 

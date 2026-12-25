@@ -1,4 +1,4 @@
-"""Tes mode demo: alur pickup penuh di luar jam dan lokasi, hanya untuk akun demo."""
+"""Tes mode demo: semua akun bisa menjalankan alur pickup penuh di luar jam dan lokasi."""
 from datetime import datetime, time, timedelta
 from io import BytesIO
 from unittest.mock import patch
@@ -20,13 +20,14 @@ from scheduling.pickup_expiry import expire_missed_pickups
 
 MORNING_SLOT = "08:00 - 10:00 WIB"
 FAR_AWAY = {"lat": "-6.2000", "lng": "106.8000"}  # Jakarta, di luar Depok
+BANDUNG = (-6.9175, 107.6191)
 
 
-def make_mitra(username):
+def make_mitra(username, latitude=-6.3700, longitude=106.8250):
     user = make_user(username, role="mitra")
     MitraProfile.objects.create(
         user=user, business_name=f"Kafe {username}", kota="Depok",
-        latitude=-6.3700, longitude=106.8250, location_locked=True,
+        latitude=latitude, longitude=longitude, location_locked=True,
     )
     return user
 
@@ -45,7 +46,7 @@ def photo():
     return SimpleUploadedFile("limbah.png", buffer.getvalue(), content_type="image/png")
 
 
-@override_settings(STORAGES=PLAIN_STATIC, DEMO_ACCOUNTS=frozenset({"demo_mitra", "demo_kurir"}))
+@override_settings(STORAGES=PLAIN_STATIC, DEMO_MODE=True)
 class DemoModeTests(TestCase):
     """Jam server dibuat 20.00, saat semua slot hari ini sudah berakhir."""
 
@@ -60,11 +61,8 @@ class DemoModeTests(TestCase):
         ):
             p.start()
             self.addCleanup(p.stop)
-        self.demo_mitra = make_mitra("demo_mitra")
-        self.real_mitra = make_mitra("asli_mitra")
-        # Kurir asli dibuat lebih dulu supaya urutan dispatch biasa akan memilihnya.
-        self.real_courier = make_courier("asli_kurir")
-        self.demo_courier = make_courier("demo_kurir")
+        self.mitra = make_mitra("mitra_bandung", *BANDUNG)
+        self.courier = make_courier("kurir_a")
         self.admin = make_user("bos", role="admin", is_staff=True, is_superuser=True)
 
     def book(self, user, day=None):
@@ -76,78 +74,137 @@ class DemoModeTests(TestCase):
             "waste_photo": photo(),
         })
 
-    def pickup(self, mitra, day=None, **extra):
+    def pickup(self, mitra=None, day=None, **extra):
         return PickupSchedule.objects.create(
-            mitra=mitra, estimated_weight=10, armada="Motor Box",
+            mitra=mitra or self.mitra, estimated_weight=10, armada="Motor Box",
             pickup_date=day or timezone.localdate(),
             pickup_time_slot=MORNING_SLOT, **{"status": "APPROVED", **extra},
         )
 
-    def run_full_flow(self):
-        booked = self.book(self.demo_mitra)
-        self.assertEqual(booked.status_code, 201, booked.content)
-        pk = booked.json()["pickup"]["id"]
-
-        self.client.force_login(self.admin)
-        approved = self.client.post(f"/api/admin/pickups/{pk}/review/", {"action": "approve"})
-        self.assertEqual(approved.status_code, 200, approved.content)
-        self.assertEqual(CourierAssignment.objects.get(pickup_schedule_id=pk).courier, self.demo_courier)
-
-        self.client.force_login(self.demo_courier)
-        plan = self.client.get("/api/courier/route/data/").json()["plan"]
-        self.assertTrue(next(s for s in plan["stops"] if s["id"] == pk)["isDemo"])
+    def run_courier(self, courier, pk):
+        self.client.force_login(courier)
         started = self.client.post(f"/api/courier/route/{pk}/start/")
         self.assertEqual(started.status_code, 200, started.content)
         finished = self.client.post(f"/api/courier/route/{pk}/finish/", {"weight_kg": "9.5", **FAR_AWAY})
         self.assertEqual(finished.status_code, 200, finished.content)
-
         pickup = PickupSchedule.objects.get(pk=pk)
         self.assertEqual((pickup.status, pickup.points), ("COMPLETED", 47))
 
-    def test_full_flow_works_outside_slot_and_far_away_repeatedly(self):
-        # Lebih dari tiga kali: batas tiga titik per rute tidak boleh menghentikan gladi demo.
+    def test_full_flow_outside_depok_outside_slot_repeatedly(self):
+        # Lebih dari tiga kali: batas tiga titik per rute tidak boleh menghentikan demo.
         for _ in range(5):
-            self.run_full_flow()
+            booked = self.book(self.mitra)
+            self.assertEqual(booked.status_code, 201, booked.content)
+            pk = booked.json()["pickup"]["id"]
+            self.client.force_login(self.admin)
+            approved = self.client.post(f"/api/admin/pickups/{pk}/review/", {"action": "approve"})
+            self.assertEqual(approved.status_code, 200, approved.content)
+            self.assertEqual(CourierAssignment.objects.get(pickup_schedule_id=pk).courier, self.courier)
+            self.client.force_login(self.courier)
+            plan = self.client.get("/api/courier/route/data/", FAR_AWAY).json()["plan"]
+            self.assertTrue(next(s for s in plan["stops"] if s["id"] == pk)["isDemo"])
+            self.assertEqual((plan["boundary"], plan["locationNote"]), ([], None))
+            self.assertIsNotNone(plan["origin"])
+            self.run_courier(self.courier, pk)
 
-    def test_demo_finish_works_without_gps_but_still_needs_start(self):
-        pickup = self.pickup(self.demo_mitra)
+    def test_unfinished_far_apart_pickups_all_get_a_courier(self):
+        for i in range(5):
+            result = dispatch_pickup(self.pickup(make_mitra(f"m{i}", -6.2 - i, 106.8)))
+            self.assertIsNotNone(result.assignment, result.reason)
+
+    def test_finish_works_without_gps_but_still_needs_start(self):
+        pickup = self.pickup()
         dispatch_pickup(pickup)
-        self.client.force_login(self.demo_courier)
+        self.client.force_login(self.courier)
         url = f"/api/courier/route/{pickup.pk}"
         self.assertEqual(self.client.post(f"{url}/finish/", {"weight_kg": "9"}).status_code, 400)
         self.assertEqual(self.client.post(f"{url}/start/").status_code, 200)
         self.assertEqual(self.client.post(f"{url}/finish/", {"weight_kg": "9"}).status_code, 200)
 
-    def test_real_mitra_keeps_normal_rules(self):
-        self.assertEqual(self.book(self.real_mitra).status_code, 400)
-        pickup = self.pickup(self.real_mitra, status="SCHEDULED")
-        CourierAssignment.objects.create(pickup_schedule=pickup, courier=self.real_courier)
-        self.client.force_login(self.real_courier)
-        self.assertEqual(self.client.post(f"/api/courier/route/{pickup.pk}/start/").status_code, 409)
-        pickup.refresh_from_db()
-        self.assertEqual(pickup.status, "CANCELLED")
+    def test_pickup_for_a_later_date_can_be_run_now(self):
+        pickup = self.pickup(day=timezone.localdate() + timedelta(days=3))
+        dispatch_pickup(pickup)
+        self.client.force_login(self.courier)
+        stop = self.client.get("/api/courier/route/data/").json()["plan"]["stops"][0]
+        self.assertTrue(stop["slot"].endswith("· 08.00–10.00"), stop["slot"])
+        self.run_courier(self.courier, pickup.pk)
 
-    def test_real_pickup_never_goes_to_demo_courier(self):
-        CourierProfile.objects.filter(user=self.real_courier).update(is_on_duty=False)
-        result = dispatch_pickup(self.pickup(self.real_mitra))
-        self.assertEqual((result.assignment, result.reason), (None, "no_available_courier"))
+    def test_any_courier_can_take_a_waiting_pickup(self):
+        pickup = self.pickup()
+        dispatch_pickup(pickup)
+        other = make_courier("kurir_b")
+        self.client.force_login(other)
+        taken = self.client.post("/api/courier/route/demo/take/")
+        self.assertEqual(taken.status_code, 200, taken.content)
+        self.assertEqual([s["id"] for s in taken.json()["plan"]["stops"]], [pickup.pk])
+        self.run_courier(other, pickup.pk)
+        self.assertEqual(CourierAssignment.objects.get(pickup_schedule=pickup).courier, other)
+
+    def test_take_ignores_pending_running_and_finished_pickups(self):
+        for status in ("PENDING", "IN_PROGRESS", "COMPLETED"):
+            row = self.pickup(status=status)
+            CourierAssignment.objects.create(pickup_schedule=row, courier=self.courier)
+        self.client.force_login(make_courier("kurir_b"))
+        response = self.client.post("/api/courier/route/demo/take/")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("setujui dari akun Admin", response.json()["errors"]["__all__"][0])
+
+    def test_unapproved_courier_and_other_roles_cannot_take(self):
+        self.pickup()
+        newcomer = make_courier("kurir_baru")
+        CourierProfile.objects.filter(user=newcomer).update(is_approved=False)
+        for user in (newcomer, self.mitra):
+            self.client.force_login(user)
+            self.assertEqual(self.client.post("/api/courier/route/demo/take/").status_code, 403)
 
     def test_past_dates_are_still_rejected_and_expired(self):
         yesterday = timezone.localdate() - timedelta(days=1)
-        self.assertEqual(self.book(self.demo_mitra, yesterday).status_code, 400)
-        pickup = self.pickup(self.demo_mitra, yesterday)
+        self.assertEqual(self.book(self.mitra, yesterday).status_code, 400)
+        pickup = self.pickup(day=yesterday)
         self.assertEqual(expire_missed_pickups(), [pickup.pk])
 
-    @override_settings(DEMO_ACCOUNTS=frozenset())
-    def test_off_by_default_for_the_same_accounts(self):
-        self.assertEqual(self.book(self.demo_mitra).status_code, 400)
-        pickup = self.pickup(self.demo_mitra)
-        self.assertEqual(expire_missed_pickups(), [pickup.pk])
+    def test_mitra_can_save_a_location_outside_depok(self):
+        user = make_mitra("mitra_baru")  # titik lama di Depok, sudah dikunci
+        self.client.force_login(user)
+        response = self.client.patch(
+            "/api/auth/profile/", {"latitude": BANDUNG[0], "longitude": BANDUNG[1]},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(MitraProfile.objects.get(user=user).latitude, BANDUNG[0])
+        invalid = self.client.patch(
+            "/api/auth/profile/", {"latitude": 95, "longitude": 107}, content_type="application/json",
+        )
+        self.assertEqual(invalid.status_code, 400)
 
-    def test_profile_tells_the_app_which_accounts_are_demo(self):
-        for user, expected in ((self.demo_mitra, True), (self.real_mitra, False)):
-            self.client.force_login(user)
-            self.assertIs(self.client.get("/api/auth/profile/").json()["is_demo"], expected)
+    def test_pages_say_demo_mode_and_show_the_buttons(self):
+        self.client.force_login(self.courier)
+        self.assertContains(self.client.get("/courier/route/"), "Ambil Penjemputan (Mode Demo)")
+        self.client.force_login(self.mitra)
+        for url in ("/mitra/dashboard/", "/mitra/profile/"):
+            page = self.client.get(url, follow=True)
+            if page.status_code == 200:
+                self.assertNotContains(page, "khusus wilayah Kota Depok")
+
+    @override_settings(DEMO_MODE=False)
+    def test_field_rules_return_when_switched_off(self):
+        self.assertEqual(self.book(self.mitra).status_code, 400)
+        self.assertEqual(dispatch_pickup(self.pickup(status="APPROVED")).reason, "outside_area")
+        depok = make_mitra("mitra_depok")
+        pickup = self.pickup(depok, status="SCHEDULED")
+        CourierAssignment.objects.create(pickup_schedule=pickup, courier=self.courier)
+        self.client.force_login(self.courier)
+        self.assertEqual(self.client.post("/api/courier/route/demo/take/").status_code, 403)
+        self.assertEqual(self.client.post(f"/api/courier/route/{pickup.pk}/start/").status_code, 409)
+        pickup.refresh_from_db()
+        self.assertEqual(pickup.status, "CANCELLED")
+        self.assertNotContains(self.client.get("/courier/route/"), "Mode demo aktif")
+
+    def test_profile_tells_the_app_about_demo_mode(self):
+        self.client.force_login(self.mitra)
+        for on in (True, False):
+            with override_settings(DEMO_MODE=on):
+                self.assertIs(self.client.get("/api/auth/profile/").json()["is_demo"], on)
 
 
 class SeederTests(TestCase):

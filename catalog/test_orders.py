@@ -162,3 +162,47 @@ class OrderPaymentTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertEqual(order.status, "PENDING")
+
+    def simulate(self, order):
+        return self.client.post(reverse("katalog:simulate_order_payment", args=[order.order_id]))
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_mode_pays_an_order_without_midtrans(self):
+        self.checkout()
+        order = Order.objects.get()
+        self.assertContains(
+            self.client.get(reverse("katalog:order_tracking", args=[order.order_id])),
+            "Simulasikan Pembayaran (Mode Demo)")
+        self.assertTrue(self.client.get(reverse("katalog:get_orders")).json()[0]["can_simulate_payment"])
+
+        with patch("catalog.services.requests.get") as get, patch("catalog.services.requests.post") as post:
+            self.assertEqual(self.simulate(order).status_code, 200)
+        get.assert_not_called()
+        post.assert_not_called()
+
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual((order.payment_status, order.status, order.stock_reserved), ("PAID", "PAID", False))
+        self.assertEqual(self.product.stock, 4)
+        self.assertFalse(self.client.get(reverse("katalog:get_orders")).json()[0]["can_simulate_payment"])
+
+    @override_settings(DEMO_MODE=True)
+    def test_cancelled_or_foreign_orders_cannot_be_simulated(self):
+        self.checkout()
+        order = Order.objects.get()
+        Order.objects.filter(pk=order.pk).update(status="CANCELLED", payment_status="FAILED")
+        self.assertEqual(self.simulate(order).status_code, 409)
+        self.client.force_login(self.make_user("orang_lain", "consumer"))
+        self.assertEqual(self.simulate(order).status_code, 404)
+
+    def test_simulation_is_refused_with_real_money_or_without_demo_mode(self):
+        self.checkout()
+        order = Order.objects.get()
+        for demo, production in ((False, False), (True, True)):
+            with override_settings(DEMO_MODE=demo, MIDTRANS_IS_PRODUCTION=production):
+                self.assertEqual(self.simulate(order).status_code, 403)
+                self.assertNotContains(
+                    self.client.get(reverse("katalog:order_tracking", args=[order.order_id])),
+                    "Simulasikan Pembayaran")
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, "PENDING")

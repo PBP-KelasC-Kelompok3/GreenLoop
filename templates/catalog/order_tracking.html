@@ -12,7 +12,7 @@
         <section class="tracking-card">
             <h2>Perjalanan Pesanan</h2>
             <div class="tracking-meta"><div><span>Pembayaran</span><strong>{{ order.get_payment_status_display }}</strong></div><div><span>Kurir</span><strong>{% if order.fulfillment_method == 'self_pickup' %}Ambil sendiri di pabrik{% else %}{{ order.courier_name|default:"Belum dipilih" }} {{ order.courier_service }}{% endif %}</strong></div><div><span>Nomor resi</span><strong>{% if order.fulfillment_method == 'self_pickup' %}Tidak diperlukan{% else %}{{ order.tracking_number|default:"Belum tersedia" }}{% endif %}</strong></div></div>
-            {% if order.status == 'PENDING' %}<div class="payment-notice"><strong>Menunggu pembayaran</strong><p>Selesaikan pembayaran agar pesanan dapat diproses.</p>{% if order.snap_token %}<button class="btn btn-primary" id="resumePayment" type="button">Bayar Sekarang</button>{% endif %}<button class="btn btn-outline" id="refreshPayment" type="button">Perbarui Status</button><button class="btn btn-outline" id="cancelOrder" type="button">Batalkan Pesanan</button></div>{% endif %}
+            {% if order.status == 'PENDING' %}<div class="payment-notice"><strong>Menunggu pembayaran</strong><p>Selesaikan pembayaran agar pesanan dapat diproses.</p>{% if order.snap_token %}<button class="btn btn-primary" id="resumePayment" type="button">Bayar Sekarang</button>{% endif %}{% if allow_payment_simulation %}<button class="btn btn-primary" id="simulatePayment" type="button">Simulasikan Pembayaran (Mode Demo)</button>{% endif %}<button class="btn btn-outline" id="refreshPayment" type="button">Perbarui Status</button><button class="btn btn-outline" id="cancelOrder" type="button">Batalkan Pesanan</button></div>{% endif %}
             {% if order.status == 'CANCELLED' %}<div class="payment-notice payment-notice-error"><strong>Pesanan dibatalkan</strong><p>Pembayaran gagal, dibatalkan, atau melewati batas waktu.</p></div>{% endif %}
             <svg class="tracking-icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <symbol id="tracking-icon-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M9 12v1m6-1v1"/></symbol>
@@ -47,6 +47,16 @@ if (refreshButton) refreshButton.addEventListener('click', async () => {
         if (!response.ok) throw new Error(data.error || 'Status belum dapat diperbarui.');
         window.location.reload();
     } catch (error) { alert(error.message); refreshButton.disabled = false; }
+});
+const simulateButton = document.getElementById('simulatePayment');
+if (simulateButton) simulateButton.addEventListener('click', async () => {
+    simulateButton.disabled = true;
+    try {
+        const response = await fetch("{% url 'katalog:simulate_order_payment' order.order_id %}", {method:'POST',headers:{'X-CSRFToken':document.querySelector('#trackingCsrfForm [name=csrfmiddlewaretoken]').value}});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Pembayaran belum dapat disimulasikan.');
+        window.location.href = "{% url 'katalog:order_tracking' order.order_id %}?celebration=1";
+    } catch (error) { alert(error.message); window.location.reload(); }
 });
 const cancelButton = document.getElementById('cancelOrder');
 if (cancelButton) cancelButton.addEventListener('click', async () => {

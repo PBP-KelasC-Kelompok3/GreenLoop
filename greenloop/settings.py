@@ -3,6 +3,7 @@ Django settings for greenloop project.
 """
 
 import os
+import sys
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -103,8 +104,9 @@ if IS_DEPLOYMENT and any(
 
 CORS_ALLOW_CREDENTIALS = True
 
-# Username akun demo (dipisah koma). Kosong = mode demo mati. Lihat scheduling/demo_mode.py.
-DEMO_ACCOUNTS = frozenset(_env_list("DEMO_ACCOUNTS"))
+# Mode demo untuk semua akun, aktif kecuali DEMO_MODE=false. Lihat scheduling/demo_mode.py.
+# Tes memakai aturan lapangan biasa, kecuali yang menyalakan DEMO_MODE sendiri.
+DEMO_MODE = _env_bool("DEMO_MODE", sys.argv[1:2] != ["test"])
 
 # Cookies remain host-only. Their names and HttpOnly behavior are unchanged.
 SESSION_COOKIE_SECURE = IS_DEPLOYMENT
@@ -176,6 +178,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'catalog.context_processors.cart_count',
+                'scheduling.demo_mode.demo_mode',
             ],
         },
     },

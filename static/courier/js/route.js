@@ -29,7 +29,8 @@
         mapMsg: document.getElementById("route-map-msg"),
         toast: document.getElementById("route-toast"),
         dutyToggle: document.getElementById("duty-toggle"),
-        dutyLabel: document.getElementById("duty-label")
+        dutyLabel: document.getElementById("duty-label"),
+        demoTake: document.getElementById("route-demo-take")
     };
 
     /* ===== Fungsi kecil ===== */
@@ -144,9 +145,12 @@
         els.list.innerHTML = "";
         if (!plan.stops.length) {
             els.list.appendChild(el("li", "route-empty", [
-                "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini."
+                plan.demoMode
+                    ? "Belum ada penjemputan di rutemu. Ambil yang sudah disetujui admin untuk mencoba."
+                    : "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini."
             ]));
         }
+        if (els.demoTake) els.demoTake.hidden = !plan.demoMode;
         plan.stops.forEach(function (s) {
             var badge = el("span", "route-badge");
             if (s.status === "done") badge.appendChild(icon("check"));
@@ -248,7 +252,7 @@
         var points = el("p", { id: "route-points", class: "route-points", text: "Isi berat untuk melihat Waste Points." });
         var error = el("p", { id: "route-weight-error", class: "field-error", hidden: "" });
         var startBtn = el("button", { type: "button", class: "route-btn-outline", id: "route-start" }, [icon("navigation"), "Mulai Perjalanan"]);
-        var finishBtn = el("button", { type: "button", class: "btn-submit", id: "route-finish" }, [icon("check"), "Selesai Pikap"]);
+        var finishBtn = el("button", { type: "button", class: "btn-submit", id: "route-finish" }, [icon("check"), s.isDemo ? "Selesaikan Penjemputan (Mode Demo)" : "Selesai Pikap"]);
         var arrival = el("p", { class: "route-arrival-note", "aria-live": "polite" });
 
         startBtn.disabled = s.status === "active";
@@ -261,10 +265,11 @@
         els.detail.appendChild(points);
         els.detail.appendChild(error);
         els.detail.appendChild(arrival);
-        els.detail.appendChild(el("div", "route-actions", [startBtn, finishBtn]));
+        els.detail.appendChild(el("div", s.isDemo ? "route-actions is-demo" : "route-actions", [startBtn, finishBtn]));
         updateFinishAvailability();
 
-        input.addEventListener("input", function () {
+        input.addEventListener("input", function () { showPoints(); });
+        function showPoints() {
             input.classList.remove("is-invalid");
             input.removeAttribute("aria-invalid");
             error.hidden = true;
@@ -272,7 +277,11 @@
             points.textContent = tenths && tenths > 0
                 ? "= " + pointsFor(tenths, s.pointsPerKg).toLocaleString("id-ID") + " Waste Points untuk mitra (" + formatKg(tenths) + " × " + s.pointsPerKg + ")"
                 : "Isi berat untuk melihat Waste Points.";
-        });
+        }
+        if (s.isDemo) {           // berat sudah terisi supaya simulasi cukup satu klik; tetap bisa diubah
+            input.value = formatKg(s.estKg * 10);
+            showPoints();
+        }
 
         startBtn.addEventListener("click", function () { startPickup(s); });
         finishBtn.addEventListener("click", function () { finishPickup(s, input, error); });
@@ -336,6 +345,15 @@
             .finally(function () { busy = false; if (!failed) renderDetail(); refreshIcons(); });
     }
 
+    function takeDemoPickup() {
+        run(plan.demoTakeUrl, new FormData(), function (payload) {
+            applyPlan(payload.plan, true);
+            showToast(payload.message, false);
+        }, function (errors) {
+            showToast((errors.__all__ || ["Gagal mengambil penjemputan."]).join(" "), true);
+        });
+    }
+
     function startPickup(s) {
         run(plan.startUrl.replace("{id}", s.id), withPos(new FormData()), function (payload) {
             applyPlan(payload.plan, true);
@@ -375,16 +393,18 @@
 
     function updateFinishAvailability() {
         if (!finishButton || !finishStop) return;
-        var distance = userPos && isInsideDepok(userPos.lat, userPos.lng)
+        var distance = userPos && isInServiceArea(userPos.lat, userPos.lng)
             ? meters(userPos, { lat: finishStop.lat, lng: finishStop.lng })
             : null;
         var arrived = finishStop.status === "active" && (finishStop.isDemo || (distance !== null && distance <= ARRIVAL_RADIUS_M));
         finishButton.disabled = !arrived;
 
-        if (finishStop.status !== "active") {
+        if (finishStop.status !== "active" && finishStop.isDemo) {
+            arrivalNote.textContent = "Mode demo: klik Mulai Perjalanan, lalu penjemputan bisa langsung diselesaikan dari mana saja.";
+        } else if (finishStop.status !== "active") {
             arrivalNote.textContent = "Mulai perjalanan terlebih dahulu; pikap baru bisa diselesaikan setelah tiba di lokasi.";
         } else if (finishStop.isDemo) {
-            arrivalNote.textContent = "Mode demo: pikap bisa diselesaikan tanpa verifikasi lokasi.";
+            arrivalNote.textContent = "Mode demo: penjemputan bisa langsung diselesaikan tanpa pindah ke lokasi mitra.";
         } else if (distance === null) {
             arrivalNote.textContent = "Aktifkan izin lokasi agar kedatangan di lokasi mitra bisa diverifikasi.";
         } else if (arrived) {
@@ -537,15 +557,14 @@
 
     function initMap() {
         if (!window.L) return;
-        // Peta dikunci ke wilayah Kota Depok (area pilot): tidak bisa digeser atau di-zoom keluar dari sana
+        // Peta dikunci ke wilayah Kota Depok (area pilot), kecuali bila server tidak mengirim batas (mode demo)
         var b = plan.bounds;
-        var depok = [[b.south, b.west], [b.north, b.east]];
-        map = L.map("route-map", {
+        map = L.map("route-map", hasBoundary() ? {
             zoomControl: false,
-            maxBounds: depok,
+            maxBounds: [[b.south, b.west], [b.north, b.east]],
             maxBoundsViscosity: 1.0,
             minZoom: 10
-        }).setView([(b.south + b.north) / 2, (b.west + b.east) / 2], 12);
+        } : { zoomControl: false }).setView([(b.south + b.north) / 2, (b.west + b.east) / 2], 12);
         L.control.zoom({ position: "bottomright" }).addTo(map);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
             maxZoom: 19,
@@ -575,7 +594,7 @@
     function drawMap(fit) {
         if (!map) return;
         layer.clearLayers();
-        L.polygon(plan.boundary, {
+        if (hasBoundary()) L.polygon(plan.boundary, {
             color: "#198754", weight: 2, fillColor: "#198754",
             fillOpacity: 0.04, interactive: false
         }).addTo(layer);
@@ -651,8 +670,14 @@
     var lastFetch = { time: 0, pos: null };
     var hasAcceptedPosition = false;
 
-    function isInsideDepok(lat, lng) {
-        var ring = plan.boundary || [];
+    function hasBoundary() {
+        return (plan.boundary || []).length > 2;
+    }
+
+    // Tanpa batas wilayah (mode demo), semua titik dianggap di dalam area layanan
+    function isInServiceArea(lat, lng) {
+        if (!hasBoundary()) return true;
+        var ring = plan.boundary;
         var inside = false;
         for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
             var a = ring[i], b = ring[j];
@@ -692,11 +717,11 @@
             lng: position.coords.longitude,
             accuracy: position.coords.accuracy
         };
-        var insideDepok = isInsideDepok(userPos.lat, userPos.lng);
-        var firstAcceptedPosition = insideDepok && !hasAcceptedPosition;
+        var insideArea = isInServiceArea(userPos.lat, userPos.lng);
+        var firstAcceptedPosition = insideArea && !hasAcceptedPosition;
         var previousOrigin = plan.origin;
 
-        if (insideDepok) {
+        if (insideArea) {
             hasAcceptedPosition = true;
             geoNote = "";
             plan.locationNote = "";
@@ -758,6 +783,7 @@
 
     initMap();
     initDuty();
+    if (els.demoTake) els.demoTake.addEventListener("click", takeDemoPickup);
     /* Di layar kecil, ringkasan dan pesan posisi diketuk untuk dibuka atau ditutup */
     function initOverlayToggles() {
         [els.summary, els.mapMsg].forEach(function (node) {

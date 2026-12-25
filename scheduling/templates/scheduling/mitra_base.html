@@ -69,8 +69,8 @@
 
     <div class="sidebar-bottom">
       <div class="pilot-card">
-        <p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> Area Pilot: Kota Depok</p>
-        <p>Layanan penjemputan saat ini khusus wilayah Kota Depok.</p>
+        <p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> {% if demo_mode %}Mode Demo Aktif{% else %}Area Pilot: Kota Depok{% endif %}</p>
+        <p>{% if demo_mode %}Titik penjemputan boleh di mana saja.{% else %}Layanan penjemputan saat ini khusus wilayah Kota Depok.{% endif %}</p>
       </div>
 
       {% if user.is_authenticated %}

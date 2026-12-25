@@ -1,15 +1,16 @@
-"""Mode demo: melonggarkan aturan jam dan lokasi pickup khusus untuk akun demo.
+"""Mode demo: semua akun bisa mencoba alur pickup sampai selesai tanpa syarat lapangan.
 
-Aktif hanya untuk username yang ditulis di environment variable DEMO_ACCOUNTS
-(dipisah koma). Bila kosong, mode demo mati dan semua akun mengikuti aturan biasa.
+Selama aktif, slot hari ini selalu terbuka, titik jemput boleh di luar Depok, dan
+kurir bisa menyelesaikan pikap tanpa berada di lokasi. Aktif secara default;
+matikan dengan environment variable DEMO_MODE=false.
 """
 from django.conf import settings
 
 
-def is_demo_user(user):
-    return bool(settings.DEMO_ACCOUNTS) and user.username in settings.DEMO_ACCOUNTS
+def demo_mode_enabled():
+    return settings.DEMO_MODE
 
 
-def is_demo_pickup(pickup):
-    """Pickup mengikuti aturan demo bila diajukan oleh mitra demo."""
-    return bool(settings.DEMO_ACCOUNTS) and is_demo_user(pickup.mitra)
+def demo_mode(request):
+    """Context processor: `demo_mode` untuk semua template."""
+    return {"demo_mode": demo_mode_enabled()}
