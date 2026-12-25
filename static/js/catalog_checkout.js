@@ -191,6 +191,7 @@ checkoutForm.addEventListener('submit', async event => {
         const data = await readCheckoutResponse(response);
         if (!response.ok) throw new Error(data.error || 'Pesanan gagal dibuat.');
         document.getElementById('checkoutTotal').textContent = 'Rp ' + Number(data.total_amount).toLocaleString('id-ID');
+        if (data.paid) { window.location.href = `${data.order_url}?celebration=1`; return; }
         if (!window.snap) { window.location.href = data.order_url; return; }
         window.snap.pay(data.snap_token, {
             onSuccess: async () => {

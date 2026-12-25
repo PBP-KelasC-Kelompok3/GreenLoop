@@ -132,7 +132,7 @@ def password(request):
         return _error(errors_to_dict(form))
     from django.contrib.auth import update_session_auth_hash
     user = form.save()
-    update_session_auth_hash(request._request, user)
+    update_session_auth_hash(request, user)
     return JsonResponse({"ok": True, "message": "Kata sandi berhasil diganti."})
 
 

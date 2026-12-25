@@ -48,5 +48,6 @@ urlpatterns = [
     path('api/admin/orders/<str:order_id>/', drf_legacy_view(views.update_admin_order_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_update_order'),
     path('api/admin/orders/<str:order_id>/simulate-delivery/', drf_legacy_view(views.simulate_admin_order_delivery_api, ['POST'], permissions=[IsAuthenticated, IsGreenLoopAdmin]), name='api_admin_simulate_order_delivery'),
     path('api/orders/<str:order_id>/refresh-payment/', drf_legacy_view(views.refresh_order_payment, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='refresh_order_payment'),
+    path('api/orders/<str:order_id>/cancel/', drf_legacy_view(views.cancel_order, ['POST'], permissions=[IsAuthenticated, IsConsumerOrMitraUser]), name='cancel_order'),
     path('api/payment/notification/', drf_legacy_view(views.midtrans_notification, ['POST']), name='midtrans_notification'),
 ]
