@@ -177,6 +177,24 @@ class DemoModeTests(TestCase):
         )
         self.assertEqual(invalid.status_code, 400)
 
+    def test_route_header_counts_a_pickup_for_tomorrow(self):
+        self.client.force_login(self.courier)
+        self.assertContains(self.client.get("/courier/route/"), '<span id="route-total">0</span> penjemputan di rutemu')
+        dispatch_pickup(self.pickup(day=timezone.localdate() + timedelta(days=1)))
+        self.assertContains(self.client.get("/courier/route/"), '<span id="route-total">1</span> penjemputan di rutemu')
+
+    def test_missing_photo_files_show_a_placeholder(self):
+        pickup = self.pickup(waste_photo="pickup_photos/sudah-hilang.png", status="CANCELLED")
+        self.client.force_login(self.admin)
+        page = self.client.get("/scheduling/admin-panel/")
+        self.assertContains(page, "Foto sudah tidak tersedia")
+        self.assertNotContains(page, f"/pickup/{pickup.pk}/foto/")
+        self.client.force_login(self.mitra)
+        self.assertNotContains(self.client.get("/scheduling/pickup/history/"), "sudah-hilang.png")
+        with patch("django.core.files.storage.FileSystemStorage.exists", return_value=True):
+            self.client.force_login(self.admin)
+            self.assertContains(self.client.get("/scheduling/admin-panel/"), f"/pickup/{pickup.pk}/foto/")
+
     def test_pages_say_demo_mode_and_show_the_buttons(self):
         self.client.force_login(self.courier)
         self.assertContains(self.client.get("/courier/route/"), "Ambil Penjemputan (Mode Demo)")

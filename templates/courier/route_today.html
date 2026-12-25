@@ -14,7 +14,7 @@
 <div class="route-head">
     <div>
         <h1 class="page-title">Rute Hari Ini · {{ route.dateDisplay }}</h1>
-        <p class="page-subtitle">{{ route.total }} tugas hari ini dan penjemputan tertunda yang belum selesai.{% if demo_mode %} Mode demo aktif: semua langkah bisa dicoba tanpa pindah lokasi.{% endif %}</p>
+        <p class="page-subtitle"><span id="route-total">{{ route.total }}</span> {% if demo_mode %}penjemputan di rutemu. Mode demo aktif: semua langkah bisa dicoba tanpa pindah lokasi.{% else %}tugas hari ini dan penjemputan tertunda yang belum selesai.{% endif %}</p>
     </div>
 
     <label class="duty-switch" for="duty-toggle">

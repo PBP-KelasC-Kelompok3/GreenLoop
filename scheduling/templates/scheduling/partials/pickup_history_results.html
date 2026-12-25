@@ -56,7 +56,7 @@
           <td class="desktop-history-cell">{% if pickup.actual_weight %}{{ pickup.actual_weight }} kg{% else %}&mdash;{% endif %}</td>
           <td class="desktop-history-cell">{{ pickup.armada }}</td>
           <td class="desktop-history-cell">
-            {% if pickup.waste_photo %}
+            {% if pickup.has_waste_photo %}
               <img src="{{ pickup.waste_photo.url }}" alt="Foto pengajuan PK-{{ pickup.pk }}" class="border shadow-sm history-thumb-img">
             {% else %}<span class="text-muted small">&mdash;</span>{% endif %}
           </td>

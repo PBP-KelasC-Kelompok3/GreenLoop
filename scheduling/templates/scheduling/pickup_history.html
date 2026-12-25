@@ -62,7 +62,7 @@
 <div class="card rejection-alert-card shadow-sm p-4 mb-3">
   <div class="row align-items-center">
     <div class="col-md-2 text-center">
-      {% if rej.waste_photo %}
+      {% if rej.has_waste_photo %}
         <img src="{{ rej.waste_photo.url }}" alt="Foto ditolak" class="rounded-3 shadow-sm border rejection-thumb-img">
       {% else %}<span class="text-muted">Foto tidak tersedia</span>{% endif %}
     </div>

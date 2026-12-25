@@ -1,10 +1,16 @@
 import shutil
 import tempfile
+from importlib import import_module
+from io import BytesIO
+from types import SimpleNamespace
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
 from catalog.models import CartItem, Order, Product
 
@@ -115,3 +121,32 @@ class DeliverySimulationTests(TestCase):
         page = self.client.get(reverse("katalog:admin_orders"))
         self.assertNotContains(page, "Mode Demo")
         self.assertEqual(self.client.post(self.url).status_code, 403)
+
+
+class LiveProductPhotoMigrationTests(TestCase):
+    def test_photos_only_go_to_matching_products_without_a_working_photo(self):
+        def product(pk, name, price, **extra):
+            return Product.objects.create(
+                pk=pk, name=name, description="-", stock=0, price_b2c=price, **extra)
+
+        lost = product(1, "Sabun", 10000, image="product_images/hilang.png")
+        other = product(52, "Sabun lain", 40000)
+        repriced = product(53, "Sabun Ecoenzyme", 46000)
+        kept = product(54, "Sabun Ecoenzyme", 20000)
+        kept.image.save("punya-admin.jpg", ContentFile(b"foto admin"))
+        kept_name = kept.image.name
+
+        migration = import_module("catalog.migrations.0029_add_live_product_photos")
+        for _ in range(2):
+            migration.add_photos(apps, SimpleNamespace(connection=connection))
+
+        for item in (lost, other, repriced, kept):
+            item.refresh_from_db()
+        self.assertTrue(lost.has_photo)
+        self.assertEqual(lost.stock, 0)
+        response = self.client.get(reverse("katalog:product_image", args=[1]))
+        with Image.open(BytesIO(b"".join(response.streaming_content))) as photo:
+            self.assertEqual(photo.format, "JPEG")
+        self.assertFalse(other.image)
+        self.assertFalse(repriced.image)
+        self.assertEqual(kept.image.name, kept_name)

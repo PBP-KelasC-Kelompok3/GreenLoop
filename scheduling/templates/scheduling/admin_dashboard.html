@@ -147,7 +147,7 @@
             {% for pickup in all_pickups %}
               <button class="queue-item text-start w-100 border-0 {% if forloop.first %}active{% endif %}" id="tab-pickup-{{ pickup.id }}" data-bs-toggle="pill" data-bs-target="#content-pickup-{{ pickup.id }}" type="button" role="tab">
                 <div class="d-flex align-items-center gap-2">
-                  {% if pickup.waste_photo %}
+                  {% if pickup.has_waste_photo %}
                     <img src="{% url 'admin_pickup_photo' pickup.id %}" class="queue-thumb" alt="Foto">
                   {% else %}
                     <div class="queue-thumb bg-secondary text-white d-flex align-items-center justify-content-center" style="width: 50px; height: 50px; border-radius: 8px;">
@@ -193,7 +193,7 @@
 
                     <!-- Foto Utama Limbah (Bisa Klik Pop-up Besar) -->
                     <div class="position-relative mb-3">
-                      {% if pickup.waste_photo %}
+                      {% if pickup.has_waste_photo %}
                         <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal{{ pickup.id }}">
                           <img src="{% url 'admin_pickup_photo' pickup.id %}" class="main-preview-img shadow-sm" alt="Bukti Limbah" style="cursor: zoom-in;">
                         </a>
@@ -201,8 +201,9 @@
                           <i class="bi bi-zoom-in me-1"></i> Klik untuk memperbesar
                         </div>
                       {% else %}
-                        <div class="main-preview-img bg-light border d-flex align-items-center justify-content-center text-muted">
-                          Belum ada foto yang diunggah
+                        <div class="main-preview-img bg-light border d-flex flex-column align-items-center justify-content-center text-muted" style="min-height: 180px;">
+                          <i class="bi bi-image fs-2" aria-hidden="true"></i>
+                          {% if pickup.waste_photo %}Foto sudah tidak tersedia{% else %}Belum ada foto yang diunggah{% endif %}
                         </div>
                       {% endif %}
                     </div>
@@ -322,7 +323,7 @@
 
 <!-- MODAL POPUP FOTO BESAR -->
 {% for pickup in all_pickups %}
-  {% if pickup.waste_photo %}
+  {% if pickup.has_waste_photo %}
     <div class="modal fade" id="imageModal{{ pickup.id }}" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">

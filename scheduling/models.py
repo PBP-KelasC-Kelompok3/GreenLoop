@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils.functional import cached_property
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
 
@@ -115,6 +116,11 @@ class PickupSchedule(models.Model):
         if not self.waste_types:
             self.waste_types = [self.waste_type]
         super().save(*args, **kwargs)
+
+    @cached_property
+    def has_waste_photo(self):
+        """Foto dianggap ada hanya jika berkasnya masih tersimpan di server."""
+        return bool(self.waste_photo) and self.waste_photo.storage.exists(self.waste_photo.name)
 
     def __str__(self):
         return f"{self.mitra.username} - {self.pickup_date} ({self.get_status_display()})"
