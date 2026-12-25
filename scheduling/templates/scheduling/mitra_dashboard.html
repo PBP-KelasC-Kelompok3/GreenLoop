@@ -163,7 +163,7 @@
             <!-- Step 2: Foto OK -->
             <div class="text-center">
               <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-1 stepper-circle {% if next_pickup.status != 'PENDING' %}bg-success text-white{% else %}bg-white border border-2 text-muted{% endif %}">
-                <i class="bi bi-check"></i>
+                {% if next_pickup.status != 'PENDING' %}<i class="bi bi-check"></i>{% else %}<span>2</span>{% endif %}
               </div>
               <span class="text-dark fw-medium d-block stepper-label">Foto OK</span>
             </div>
@@ -171,7 +171,7 @@
             <!-- Step 3: Kurir -->
             <div class="text-center">
               <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-1 stepper-circle {% if next_pickup.courier_assignment %}bg-success text-white{% else %}bg-white border border-2 text-muted{% endif %}">
-                <i class="bi bi-check"></i>
+                {% if next_pickup.courier_assignment %}<i class="bi bi-check"></i>{% else %}<span>3</span>{% endif %}
               </div>
               <span class="text-dark fw-medium d-block stepper-label">Kurir</span>
             </div>
@@ -179,7 +179,7 @@
             <!-- Step 4: Dijemput -->
             <div class="text-center">
               <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-1 stepper-circle {% if next_pickup.status == 'COMPLETED' %}bg-success text-white{% else %}bg-white border border-2 text-muted{% endif %}">
-                <i class="bi bi-check"></i>
+                {% if next_pickup.status == 'COMPLETED' %}<i class="bi bi-check"></i>{% else %}<span>4</span>{% endif %}
               </div>
               <span class="text-muted d-block stepper-label">Dijemput</span>
             </div>

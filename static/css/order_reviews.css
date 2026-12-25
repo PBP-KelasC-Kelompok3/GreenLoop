@@ -36,7 +36,7 @@
   max-width: 100%;
   margin: 8px 0 0;
   overflow: hidden;
-  color: #829080;
+  color: #56655a;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -111,7 +111,7 @@
   min-height: 104px !important;
   padding: 13px 15px !important;
   resize: vertical;
-  border: 1px solid #dce7d8 !important;
+  border: 1px solid #7a8b7b !important;
   border-radius: 15px !important;
   outline: none;
   color: #263b2e !important;
@@ -125,12 +125,12 @@
   border-color: #39855b !important;
   box-shadow: 0 0 0 4px rgba(57, 133, 91, .12) !important;
 }
-.orders-page .review-dialog-form textarea::placeholder { color: #9aa597; }
+.orders-page .review-dialog-form textarea::placeholder { color: #56655a; }
 .orders-page .review-char-count {
   justify-self: end;
   margin-top: 5px;
-  color: #899589;
-  font-size: 11px;
+  color: #56655a;
+  font-size: 12px;
 }
 .orders-page .review-dialog-actions {
   display: flex;

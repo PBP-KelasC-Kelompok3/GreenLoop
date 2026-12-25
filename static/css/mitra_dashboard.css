@@ -30,7 +30,7 @@ aside.sidebar {
 }
 
 .sidebar-menu-title {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pilot-area-subtext {
@@ -39,7 +39,7 @@ aside.sidebar {
 
 /* Nav Link Custom */
 .nav-link-custom {
-  color: #6c757d;
+  color: #56655a;
   font-weight: 500;
   transition: all 0.2s ease;
   text-decoration: none;
@@ -207,9 +207,9 @@ div.card.bg-pickup-dark .text-white-50 {
   min-height: 88px;
   background: linear-gradient(160deg, var(--gl-olive), var(--gl-dark)) !important;
 }
-.next-pickup-day      { font-size: .65rem; letter-spacing: 1px; color: rgba(255, 255, 255, 0.8) !important; }
+.next-pickup-day      { font-size: 12px; letter-spacing: 1px; color: rgba(255, 255, 255, 0.8) !important; }
 .next-pickup-date-num { font-size: 1.9rem; line-height: 1.1; color: #ffffff !important; }
-.next-pickup-month    { font-size: .65rem; color: rgba(255, 255, 255, 0.8) !important; }
+.next-pickup-month    { font-size: 12px; color: rgba(255, 255, 255, 0.8) !important; }
 
 /* ===== Stepper ===== */
 .stepper-line-bg,
@@ -233,7 +233,7 @@ div.card.bg-pickup-dark .text-white-50 {
   font-size: 1rem;
 }
 .stepper-circle.border { border-color: var(--gl-sage) !important; }
-.stepper-label { font-size: .7rem; }
+.stepper-label { font-size: 12px; }
 
 /* ===== Grafik ===== */
 .chart-container-box {
@@ -266,7 +266,7 @@ div.card.bg-pickup-dark .voucher-card.bg-accent-lime .btn-dark { border-color:#1
 .mitra-welcome-banner { position:relative; display:flex; min-height:156px; align-items:center; justify-content:space-between; gap:22px; overflow:hidden; margin-bottom:22px; padding:25px 30px; border:1px solid rgba(255,255,255,.13); border-radius:22px; color:#fff; background:radial-gradient(circle at 88% 48%,rgba(112,191,119,.22) 0 15%,transparent 15.4%),linear-gradient(115deg,#103f2b 0%,#155a3a 66%,#18744a 100%); box-shadow:0 12px 28px rgba(16,63,43,.13); }
 .mitra-welcome-banner::before { position:absolute; top:-90px; right:90px; width:230px; height:230px; border:1px solid rgba(211,239,177,.16); border-radius:50%; box-shadow:0 0 0 24px rgba(211,239,177,.045),0 0 0 50px rgba(211,239,177,.035); content:""; }
 .mitra-welcome-copy { position:relative; z-index:1; max-width:660px; }
-.mitra-welcome-kicker { color:#c2e987; font-size:10px; font-weight:800; letter-spacing:.13em; }
+.mitra-welcome-kicker { color:#c2e987; font-size:12px; font-weight:800; letter-spacing:.13em; }
 .mitra-welcome-kicker span { display:inline-block; margin-left:4px; animation:mitra-sparkle 2.2s ease-in-out infinite; }
 .mitra-welcome-copy h2 { margin:7px 0 5px; color:#fff; font-size:clamp(21px,2.5vw,29px); font-weight:700; letter-spacing:-.035em; }
 .mitra-welcome-copy p { max-width:580px; margin:0; color:rgba(255,255,255,.76); font-size:12px; line-height:1.65; }
@@ -282,7 +282,7 @@ div.card.bg-pickup-dark .voucher-card.bg-accent-lime .btn-dark { border-color:#1
 @keyframes mitra-sparkle { 0%,100% { transform:scale(.9) rotate(-8deg); opacity:.8; } 50% { transform:scale(1.15) rotate(8deg); opacity:1; } }
 @keyframes mitra-wave { 0%,100% { transform:rotate(0); } 25% { transform:rotate(18deg); } 55% { transform:rotate(-9deg); } 80% { transform:rotate(12deg); } }
 @keyframes mitra-orbit-pulse { 0%,100% { transform:scale(.96); opacity:.75; } 50% { transform:scale(1.06); opacity:1; } }
-@media (max-width:575.98px) { .mitra-welcome-banner { min-height:138px; gap:8px; padding:20px 18px; border-radius:18px; } .mitra-welcome-copy p { max-width:300px; font-size:11px; } .mitra-welcome-art { width:84px; height:90px; flex-basis:84px; transform:scale(.78); transform-origin:center right; } }
+@media (max-width:575.98px) { .mitra-welcome-banner { min-height:138px; gap:8px; padding:20px 18px; border-radius:18px; } .mitra-welcome-copy p { max-width:300px; font-size:12px; } .mitra-welcome-art { width:84px; height:90px; flex-basis:84px; transform:scale(.78); transform-origin:center right; } }
 @media (prefers-reduced-motion:reduce) { .mitra-welcome-banner *, .mitra-welcome-banner::before { animation:none !important; transition:none !important; } }
 .letter-spacing-1 { letter-spacing: 1px; }
 .text-dark-50 { color: rgba(0, 0, 0, .6) !important; }

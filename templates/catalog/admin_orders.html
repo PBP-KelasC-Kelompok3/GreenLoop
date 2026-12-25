@@ -22,8 +22,8 @@
             <div><strong>#{{ order.order_id|slice:":12" }}</strong><span>{{ order.created_at|tanggal:"d M Y, H:i" }}</span></div>
           </div>
           <div class="admin-order-badges">
-            <span class="admin-order-payment {% if order.payment_status == 'PAID' %}is-paid{% endif %}"><i class="bi {% if order.payment_status == 'PAID' %}bi-check-circle-fill{% else %}bi-clock-history{% endif %}" aria-hidden="true"></i>{{ order.get_payment_status_display }}</span>
-            <span class="admin-order-status">{{ order.get_status_display }}</span>
+            <span class="admin-order-payment {% if order.payment_status == 'PAID' %}is-paid{% else %}status-{{ order.payment_status|lower }}{% endif %}"><i class="bi {% if order.payment_status == 'PAID' %}bi-check-circle-fill{% elif order.payment_status == 'FAILED' %}bi-x-circle-fill{% else %}bi-clock-history{% endif %}" aria-hidden="true"></i>{{ order.get_payment_status_display }}</span>
+            <span class="admin-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span>
           </div>
         </header>
 

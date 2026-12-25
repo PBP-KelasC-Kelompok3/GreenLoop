@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="{% static 'css/dashboard_roles.css' %}">
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
   {% block extra_head %}{% endblock extra_head %}
+  <link rel="stylesheet" href="{% static 'css/visual_standard.css' %}?v=1">
 </head>
 <body data-page="admin-dashboard">
 <div class="d-flex min-vh-100 admin-page-shell">
@@ -26,7 +27,7 @@
       </div>
       <div class="admin-topbar-user d-flex align-items-center gap-2 ms-auto">
         <div class="admin-avatar-circle">{{ request.user.username|slice:":2"|upper|default:"AD" }}</div>
-        <div class="small lh-sm d-none d-sm-block"><div class="fw-semibold">{{ request.user.get_full_name|default:request.user.username }}</div><div class="text-muted" style="font-size:11px">Admin</div></div>
+        <div class="small lh-sm d-none d-sm-block"><div class="fw-semibold">{{ request.user.get_full_name|default:request.user.username }}</div><div class="text-muted" style="font-size:12px">Admin</div></div>
       </div>
     </header>
     <div class="admin-main-content p-3 p-lg-4">

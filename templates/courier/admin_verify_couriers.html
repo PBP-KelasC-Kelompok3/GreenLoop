@@ -26,7 +26,7 @@
         <div class="admin-avatar-circle">{{ request.user.username|slice:":2"|upper|default:"AD" }}</div>
         <div class="small lh-sm d-none d-sm-block">
           <div class="fw-semibold">{{ request.user.get_full_name|default:request.user.username }}</div>
-          <div class="text-muted" style="font-size:11px">Administrator</div>
+          <div class="text-muted" style="font-size:12px">Administrator</div>
         </div>
       </div>
     </header>
