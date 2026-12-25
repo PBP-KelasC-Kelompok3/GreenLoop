@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load format_id %}
 
 {% block title %}GreenLoop | Ubah Limbah Jadi Bermakna{% endblock title %}
 
@@ -54,7 +55,7 @@
                 <dd>{{ impact.partner_count }}</dd>
             </div>
             <div>
-                <dt>estimasi CO&#8322;e dicegah</dt>
+                <dt>estimasi CO<sub>2</sub>e dicegah</dt>
                 <dd>{{ impact.carbon_reduction_kg }} kg</dd>
             </div>
         </dl>
@@ -80,7 +81,7 @@
             <span class="fc-icon fc-icon-warm">
                 <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
             </span>
-            <span><strong>+{{ impact.points_per_kg }} poin / kg</strong><small>Waste Points</small></span>
+            <span><strong>{{ impact.points_per_kg }}–{{ impact.max_points_per_kg }} poin / kg</strong><small>Waste Points</small></span>
         </div>
         <div class="float-card fc-pickup">
             <span class="fc-icon">
@@ -111,7 +112,7 @@
         <div class="consumer-recent-orders">
             {% for order in consumer_orders %}
                 {% with first_item=order.items.all|first %}
-                <a class="consumer-recent-order" href="{% url 'katalog:order_tracking' order.order_id %}"><span class="consumer-order-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 4v4h8V4M8 13h8M8 17h5"/></svg></span><span class="consumer-recent-order-info"><strong>#{{ order.order_id|upper }}</strong><small>{% if first_item %}{{ first_item.product_name }}{% if order.items.count > 1 %} &middot; {{ order.items.count }} produk{% endif %}{% else %}Detail pesanan{% endif %}</small><b>Rp {{ order.total_amount|floatformat:0 }}</b></span><span class="consumer-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span></a>
+                <a class="consumer-recent-order" href="{% url 'katalog:order_tracking' order.order_id %}"><span class="consumer-order-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 4v4h8V4M8 13h8M8 17h5"/></svg></span><span class="consumer-recent-order-info"><strong>#{{ order.order_id|upper }}</strong><small>{% if first_item %}{{ first_item.product_name }}{% if order.items.count > 1 %} &middot; {{ order.items.count }} produk{% endif %}{% else %}Detail pesanan{% endif %}</small><b>Rp {{ order.total_amount|rupiah }}</b></span><span class="consumer-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span></a>
                 {% endwith %}
             {% empty %}
                 <div class="consumer-home-empty">Belum ada pesanan. Yuk, temukan produk ramah lingkungan favoritmu.</div>
@@ -127,7 +128,7 @@
                 <div class="consumer-review-person">
                     <span class="consumer-review-avatar" aria-hidden="true">{{ review.order.user.username|slice:":1"|upper|default:"K" }}</span>
                     <span><strong>{% if review.order.user.username %}Konsumen {{ review.order.user.username|slice:":1"|upper }}***{% else %}Konsumen GreenLoop{% endif %}</strong><small>{% for item in review.order.items.all %}{% if not forloop.first %} &middot; {% endif %}{{ item.product_name }}{% endfor %}</small></span>
-                    <time datetime="{{ review.created_at|date:'Y-m-d' }}">{{ review.created_at|date:"d M Y" }}</time>
+                    <time datetime="{{ review.created_at|date:'Y-m-d' }}">{{ review.created_at|tanggal:"d M Y" }}</time>
                 </div>
                 <div class="consumer-review-stars" role="img" aria-label="Rating {{ review.rating }} dari 5 bintang">{% for _ in "12345" %}{% if forloop.counter <= review.rating %}&#9733;{% else %}&#9734;{% endif %}{% endfor %}</div>
                 {% if review.comment %}<p class="consumer-review-quote">{{ review.comment }}</p>{% else %}<p class="consumer-review-quote consumer-review-quote--empty">Pembeli memberi rating untuk produk ini.</p>{% endif %}
@@ -157,7 +158,7 @@
             <span class="icon-box"><svg viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span>
             <h3>Kurir Lapangan</h3>
         </header>
-        <p>Navigasi rute optimal via Google Maps dan catat berat limbah secara real-time.</p>
+        <p>Navigasi rute tercepat di peta dan catat berat limbah secara real-time.</p>
     </article>
 
     <article class="role-card">
@@ -197,7 +198,7 @@
                     <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
                 </span>
                 <p class="stat-label">Estimasi pengurangan emisi karbon</p>
-                <p class="stat-value">{{ impact.carbon_reduction_kg }} <small>kg CO&#8322;e</small></p>
+                <p class="stat-value">{{ impact.carbon_reduction_kg }} <small>kg CO<sub>2</sub>e</small></p>
             </article>
 
             <article class="chart-card">
@@ -242,7 +243,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
                 </div>
                 <h3>Verifikasi &amp; Jemput</h3>
-                <p>Admin menyetujui foto, kurir ditugaskan dan mengikuti rute optimal Google Maps.</p>
+                <p>Admin menyetujui foto, kurir ditugaskan dan mengikuti rute tercepat di peta.</p>
             </li>
 
             <li class="step">
@@ -251,7 +252,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
                 </div>
                 <h3>Timbang &amp; Dapat Poin</h3>
-                <p>Berat bersih dicatat real-time. Setiap 1 kg = {{ impact.points_per_kg }} Waste Points.</p>
+                <p>Berat bersih dicatat real-time. Setiap 1 kg = {{ impact.points_per_kg }}–{{ impact.max_points_per_kg }} Waste Points sesuai level Mitra.</p>
             </li>
 
             <li class="step">

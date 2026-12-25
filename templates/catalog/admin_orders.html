@@ -1,4 +1,5 @@
 {% extends 'admin/base_admin.html' %}
+{% load format_id %}
 {% block title %}Kelola Pesanan | Dashboard Admin{% endblock title %}
 {% block admin_content %}
 <div class="admin-orders-page">
@@ -18,7 +19,7 @@
         <header class="admin-order-card-head">
           <div class="admin-order-identity">
             <span class="admin-order-icon"><i class="bi bi-bag-check" aria-hidden="true"></i></span>
-            <div><strong>#{{ order.order_id|slice:":12" }}</strong><span>{{ order.created_at|date:"d M Y, H:i" }}</span></div>
+            <div><strong>#{{ order.order_id|slice:":12" }}</strong><span>{{ order.created_at|tanggal:"d M Y, H:i" }}</span></div>
           </div>
           <div class="admin-order-badges">
             <span class="admin-order-payment {% if order.payment_status == 'PAID' %}is-paid{% endif %}"><i class="bi {% if order.payment_status == 'PAID' %}bi-check-circle-fill{% else %}bi-clock-history{% endif %}" aria-hidden="true"></i>{{ order.get_payment_status_display }}</span>
@@ -28,12 +29,12 @@
 
         <div class="admin-order-details">
           <div class="admin-order-detail"><span class="admin-order-label">Pembeli</span><strong>{{ order.user.get_full_name|default:order.user.username }}</strong></div>
-          <div class="admin-order-detail"><span class="admin-order-label">Ringkasan</span><strong>{{ order.items.count }} item</strong><b>Rp {{ order.total_amount|floatformat:0 }}</b></div>
+          <div class="admin-order-detail"><span class="admin-order-label">Ringkasan</span><strong>{{ order.items.count }} item</strong><b>Rp {{ order.total_amount|rupiah }}</b></div>
           <div class="admin-order-detail admin-order-shipping">
             <span class="admin-order-label">Pengiriman</span>
             {% if order.fulfillment_method == 'self_pickup' %}
               <span class="admin-fulfillment-badge is-pickup"><i class="bi bi-shop" aria-hidden="true"></i>Ambil sendiri</span>
-              <span class="admin-order-muted">Jadwal: {{ order.pickup_date|date:"d M Y"|default:"Belum dipilih" }}</span>
+              <span class="admin-order-muted">Jadwal: {{ order.pickup_date|tanggal:"d M Y"|default:"Belum dipilih" }}</span>
             {% else %}
               <span class="admin-fulfillment-badge"><i class="bi bi-truck" aria-hidden="true"></i>{{ order.courier_name|default:"Ekspedisi" }}{% if order.courier_service %} · {{ order.courier_service }}{% endif %}</span>
               <span class="admin-order-muted">Resi: {{ order.tracking_number|default:"Belum diinput" }}</span>
@@ -47,8 +48,8 @@
               {% for item in order.items.all %}
               <li>
                 <div class="admin-order-product-copy"><strong>{{ item.product_name }}</strong><span>{% if item.product %}{{ item.product.category }}{% else %}Kategori tidak tersedia{% endif %}</span></div>
-                <span class="admin-order-unit-price">Rp {{ item.unit_price|floatformat:0 }} × {{ item.quantity }} unit</span>
-                <strong class="admin-order-line-total">Rp {{ item.line_total|floatformat:0 }}</strong>
+                <span class="admin-order-unit-price">Rp {{ item.unit_price|rupiah }} × {{ item.quantity }} unit</span>
+                <strong class="admin-order-line-total">Rp {{ item.line_total|rupiah }}</strong>
               </li>
               {% empty %}<li class="admin-order-no-items">Rincian item tidak tersedia untuk pesanan ini.</li>{% endfor %}
             </ul>

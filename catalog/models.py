@@ -95,7 +95,7 @@ class Order(models.Model):
         ('COURIER_BOOKED', 'Siap Diserahkan ke Ekspedisi'),
         ('SHIPPED', 'Dalam Pengiriman'),
         ('DELIVERED', 'Terkirim'),
-        ('PICKED_UP', 'Sudah Diambil Mitra'),
+        ('PICKED_UP', 'Sudah Diambil'),
         ('CANCELLED', 'Dibatalkan'),
     )
 

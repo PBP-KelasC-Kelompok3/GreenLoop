@@ -1,5 +1,6 @@
 {% extends 'catalog/base_catalog.html' %}
 {% load static %}
+{% load format_id %}
 {% block title %}Pesanan Saya | GreenLoop{% endblock title %}
 {% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/order_history.css' %}?v=4">{% if not is_mitra %}<link rel="stylesheet" href="{% static 'css/order_reviews.css' %}?v=1"><script src="{% static 'js/order_reviews.js' %}?v=2" defer></script>{% endif %}{% endblock extra_head %}
 {% block content %}
@@ -13,16 +14,16 @@
         <div class="order-list-entry">
             <a class="order-list-card" href="{% url 'katalog:order_tracking' order.order_id %}">
                 <span class="order-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 4v4h8V4M8 13h8M8 17h5"/></svg></span>
-                <div class="order-list-identity"><span class="order-id-label">Pesanan &middot; {{ order.created_at|date:"d M Y, H:i" }}</span><strong>#{{ order.order_id|upper }}</strong></div>
+                <div class="order-list-identity"><span class="order-id-label">Pesanan &middot; {{ order.created_at|tanggal:"d M Y, H:i" }}</span><strong>#{{ order.order_id|upper }}</strong></div>
                 <div class="order-list-state"><span class="order-id-label">Status pesanan</span><strong class="status-pill status-{{ order.status|lower }}">{{ order.get_status_display }}</strong><small>{{ order.get_payment_status_display }}</small></div>
-                <div class="order-list-total"><span class="order-id-label">Total pesanan</span><strong>Rp {{ order.total_amount|floatformat:0 }}</strong><small>{{ order.items.count }} produk</small></div>
-                <span class="order-card-arrow" aria-hidden="true">&rarr;</span>
+                <div class="order-list-total"><span class="order-id-label">Total pesanan</span><strong>Rp {{ order.total_amount|rupiah }}</strong><small>{{ order.items.count }} produk</small></div>
+                <span class="order-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
             </a>
             <section class="order-items-panel" aria-label="Isi pesanan">
                 <div class="order-items-heading"><strong>Isi paket</strong><span>{{ order.items.count }} produk</span></div>
                 <div class="order-items-list">
                     {% for item in order.items.all %}
-                    <div class="order-product-row"><span class="order-product-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><span class="order-product-info"><strong>{{ item.product_name }}</strong><small>{{ item.quantity }} &times; Rp {{ item.unit_price|floatformat:0 }} / pcs</small></span><b>Rp {{ item.line_total|floatformat:0 }}</b></div>
+                    <div class="order-product-row"><span class="order-product-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><span class="order-product-info"><strong>{{ item.product_name }}</strong><small>{{ item.quantity }} &times; Rp {{ item.unit_price|rupiah }} / pcs</small></span><b>Rp {{ item.line_total|rupiah }}</b></div>
                     {% endfor %}
                 </div>
             </section>

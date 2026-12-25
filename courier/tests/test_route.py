@@ -340,8 +340,19 @@ class FinishPickupTests(RouteTestBase):
 
     def test_boundaries_accepted(self):
         a, b = self.ids()[:2]
+        PickupSchedule.objects.filter(pk=b).update(estimated_weight=2500)
         self.assertEqual(self.finish(a, "0,1").status_code, 200)
         self.assertEqual(self.finish(b, "5000").status_code, 200)
+
+    def test_weight_far_above_estimate_is_rejected(self):
+        pk = self.ids()[0]
+        PickupSchedule.objects.filter(pk=pk).update(estimated_weight=7)
+        res = self.finish(pk, "14,1")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("estimasi Mitra (7 kg)", res.json()["errors"]["weight_kg"][0])
+        self.assertEqual(WeightLog.objects.count(), 0)
+        self.assertEqual(RewardTransaction.objects.count(), 0)
+        self.assertEqual(self.finish(pk, "14").status_code, 200)
 
     def test_cannot_finish_twice(self):
         pk = self.ids()[0]
@@ -500,10 +511,18 @@ class EstimateByCourierVehicleTests(RouteTestBase):
         self.assertEqual(estimate_for(7, "Kapal Layar"), 7)    # armada tak dikenal: batas terbesar
         self.assertEqual(estimate_for(7, None), 7)
 
-    def test_weight_log_is_not_limited_by_the_estimate(self):
-        # Estimasi hanya perkiraan; berat nyata tetap bisa dicatat sesuai timbangan
+    def test_weight_above_estimate_is_accepted_within_the_limit(self):
+        # Estimasi hanya perkiraan; berat nyata boleh lebih besar asalkan masih wajar
         self.set_vehicle(self.user, CourierProfile.VehicleType.MOTOR_BOX)
         self.assertEqual(self.finish(self.ids()[0], "58,6").status_code, 200)
+
+    def test_task_on_a_later_day_does_not_block_going_off_duty(self):
+        CourierProfile.objects.filter(user=self.user).update(is_on_duty=True)
+        off = lambda: self.client.post(reverse("courier:toggle_duty"), {"on_duty": "false"})
+        self.assertEqual(off().status_code, 409)
+        PickupSchedule.objects.update(pickup_date=timezone.localdate() + timedelta(days=2))
+        self.assertEqual(off().status_code, 200)
+        self.assertFalse(CourierProfile.objects.get(user=self.user).is_on_duty)
 
 
 class DayRolloverTests(RouteTestBase):

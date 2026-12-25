@@ -1419,3 +1419,7 @@ body[data-page="mitra-dashboard"] .main-area .commerce-page.page-wrap {
   .checkout-page .checkout-card,.checkout-page .checkout-summary { padding:17px; }
   .checkout-page .checkout-summary { position:static; grid-row:1; }
 }
+
+/* Halaman Mitra memakai Bootstrap yang menipiskan judul dan membesarkan tombol; samakan dengan halaman konsumen. */
+.commerce-page :is(h1, h2, h3) { font-weight: 700; }
+.commerce-page .btn-block { font-size: 14px; font-weight: 600; }

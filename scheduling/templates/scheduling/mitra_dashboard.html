@@ -1,5 +1,6 @@
 {% extends 'scheduling/mitra_base.html' %}
 {% load static %}
+{% load format_id %}
 
 {% block title %}GreenLoop - Dashboard Mitra B2B{% endblock %}
 
@@ -91,7 +92,7 @@
         </div>
         <span class="badge bg-info-subtle text-info rounded-pill">Estimasi</span>
       </div>
-      <small class="text-muted d-block fw-semibold">Estimasi CO2e dicegah</small>
+      <small class="text-muted d-block fw-semibold">Estimasi CO<sub>2</sub>e dicegah</small>
       <h3 class="fw-bold text-dark mb-0 mt-1">{{ co2_saved }} <span class="fs-6 fw-normal text-muted">kg</span></h3>
     </div>
   </div>
@@ -117,9 +118,9 @@
         <!-- Info Tanggal & Detail -->
         <div class="d-flex align-items-center gap-3 mt-1 mb-3">
           <div class="rounded-4 text-center text-white d-flex flex-column justify-content-center flex-shrink-0 p-2 next-pickup-date-box">
-            <span class="text-uppercase fw-semibold text-white-50 next-pickup-day">{{ next_pickup.pickup_date|date:"D" }}</span>
+            <span class="text-uppercase fw-semibold text-white-50 next-pickup-day">{{ next_pickup.pickup_date|tanggal:"D" }}</span>
             <h2 class="fw-bold my-0 text-white next-pickup-date-num">{{ next_pickup.pickup_date|date:"d" }}</h2>
-            <span class="text-white-50 next-pickup-month">{{ next_pickup.pickup_date|date:"M Y" }}</span>
+            <span class="text-white-50 next-pickup-month">{{ next_pickup.pickup_date|tanggal:"M Y" }}</span>
           </div>
 
           <div class="d-flex flex-column gap-2 text-dark">
@@ -216,7 +217,7 @@
     <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="fw-bold text-dark mb-0">Status Penjemputan Aktif</h5>
-        <a href="{% url 'pickup_history' %}" class="text-success text-decoration-none small fw-semibold">Lihat Semua Riwayat &rarr;</a>
+        <a href="{% url 'pickup_history' %}" class="text-success text-decoration-none small fw-semibold">Lihat Semua Riwayat <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       </div>
 
       {% for pickup in pickups %}
@@ -248,7 +249,7 @@
               </div>
 
               <div class="row text-muted small g-2 mt-1">
-                <div class="col-6"><i class="bi bi-calendar3 me-1"></i> {{ pickup.pickup_date|date:"d M Y" }} ({{ pickup.pickup_time_slot }})</div>
+                <div class="col-6"><i class="bi bi-calendar3 me-1"></i> {{ pickup.pickup_date|tanggal:"d M Y" }} ({{ pickup.pickup_time_slot }})</div>
                 <div class="col-6"><i class="bi bi-box-seam me-1"></i> {{ pickup.get_waste_type_display }} ({{ pickup.estimated_weight }} kg)</div>
               </div>
             </div>
@@ -322,6 +323,7 @@
     const chartLabels = JSON.parse('{{ weekly_labels|escapejs }}');
     const chartData = JSON.parse('{{ weekly_data|escapejs }}');
 
+    Chart.defaults.font.family = "'Poppins', sans-serif";
     new Chart(ctx.getContext('2d'), {
       type: 'bar',
       data: {

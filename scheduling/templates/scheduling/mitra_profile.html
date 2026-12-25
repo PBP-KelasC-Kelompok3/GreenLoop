@@ -1,5 +1,6 @@
 {% extends 'scheduling/mitra_base.html' %}
 {% load static %}
+{% load format_id %}
 
 {% block title %}GreenLoop - Profil Mitra{% endblock %}
 
@@ -41,7 +42,7 @@
           <span class="badge badge-level fw-semibold">Level {{ membership_tier }}</span>
           <small class="mitra-profile-username">@{{ request.user.username }}</small>
           <small class="profile-meta-separator" aria-hidden="true">·</small>
-          <small class="mitra-profile-joined">Mitra sejak {{ request.user.date_joined|date:"M Y" }}</small>
+          <small class="mitra-profile-joined">Mitra sejak {{ request.user.date_joined|tanggal:"M Y" }}</small>
           {% if profile.kota %}
             <small class="opacity-75">&bull; {{ profile.kecamatan }}, {{ profile.kota }}</small>
           {% endif %}
@@ -149,7 +150,7 @@
               <span class="fw-bold">{{ total_poin|default:"0" }}</span>
             </div>
             <div class="d-flex align-items-center justify-content-between py-2 stat-item">
-              <div class="d-flex align-items-center gap-2 text-muted small"><i class="bi bi-cloud-minus text-success fs-6"></i> Estimasi CO2e dicegah</div>
+              <div class="d-flex align-items-center gap-2 text-muted small"><i class="bi bi-cloud-minus text-success fs-6"></i> Estimasi CO<sub>2</sub>e dicegah</div>
               <span class="fw-bold">{{ co2e_dicegah|default:"0" }} kg</span>
             </div>
           </div>
