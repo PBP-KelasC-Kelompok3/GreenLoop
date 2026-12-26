@@ -1,5 +1,5 @@
 :root {
-  --gl-primary: #008a5f;
+  --gl-primary: #00754F;
   --gl-olive:   #506649;
   --gl-mid:     #789c6d;
   --gl-sage:    #c0ccbb;
@@ -119,7 +119,7 @@
   cursor: default;
 }
 .badge-auto {
-  font-size: .65rem;
+  font-size: 12px;
   font-weight: 500;
   padding: .2rem .55rem;
   border-radius: 999px;
@@ -160,12 +160,12 @@ button.profile-tab-link.active {
 .profile-avatar { border:3px solid rgba(255,255,255,.9); }
 .profile-tab-link.active { color:#1e6540; border-bottom-color:#7bb84c; }
 .mitra-faq { color:#183f2b; }
-.mitra-faq-eyebrow { display:inline-flex; align-items:center; margin-bottom:5px; color:#528340; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
-.mitra-faq-search { display:flex; align-items:center; gap:9px; min-width:min(280px,100%); padding:9px 12px; border:1px solid #dfe9dc; border-radius:12px; color:#66806a; background:#fbfdf9; }
+.mitra-faq-eyebrow { display:inline-flex; align-items:center; margin-bottom:5px; color:#1b6a3c; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.mitra-faq-search { display:flex; align-items:center; gap:9px; min-width:min(280px,100%); padding:9px 12px; border:1px solid #dfe9dc; border-radius:12px; color:#56655a; background:#fbfdf9; }
 .mitra-faq-search:focus-within { border-color:#43885a; box-shadow:0 0 0 3px rgba(67,136,90,.11); }
 .mitra-faq-search input { width:100%; border:0; outline:0; color:#183f2b; background:transparent; font:inherit; font-size:.82rem; }
 .mitra-faq-filters { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px; }
-.mitra-faq-filters button { padding:7px 12px; border:1px solid #e0e9dc; border-radius:999px; color:#506649; background:#f6f9f3; font-size:.74rem; font-weight:600; transition:all .18s ease; }
+.mitra-faq-filters button { padding:7px 12px; border:1px solid #e0e9dc; border-radius:999px; color:#506649; background:#f6f9f3; font-size:12px; font-weight:600; transition:all .18s ease; }
 .mitra-faq-filters button:hover { border-color:#75a65b; color:#1b5a38; }
 .mitra-faq-filters button.active { border-color:#174e32; color:#fff; background:#174e32; }
 .mitra-faq-list { display:grid; gap:8px; }
@@ -175,14 +175,14 @@ button.profile-tab-link.active {
 .mitra-faq-list summary::-webkit-details-marker { display:none; }
 .mitra-faq-list summary::after { content:'+'; position:absolute; right:0; top:50%; display:grid; width:23px; height:23px; place-items:center; border-radius:50%; color:#39794a; background:#edf5e8; font-size:1rem; transform:translateY(-50%); }
 .mitra-faq-list details[open] summary::after { content:'?'; color:#fff; background:#39794a; }
-.mitra-faq-list details p { max-width:850px; margin:0; padding:0 24px 15px 0; color:#6d7d6e; font-size:.79rem; line-height:1.65; }
-.mitra-faq-empty { margin:0; padding:17px; border-radius:12px; color:#718273; background:#f5f8f2; text-align:center; font-size:.82rem; }
+.mitra-faq-list details p { max-width:850px; margin:0; padding:0 24px 15px 0; color:#56655a; font-size:.79rem; line-height:1.65; }
+.mitra-faq-empty { margin:0; padding:17px; border-radius:12px; color:#56655a; background:#f5f8f2; text-align:center; font-size:.82rem; }
 @media (max-width: 767.98px) { .mitra-faq { padding:18px !important; } .mitra-faq-search { width:100%; } .profile-tab-link { font-size:.78rem; } }
 @media (prefers-reduced-motion: reduce) { .mitra-faq-list details, .mitra-faq-filters button { transition:none; } }
 
 
 /* FAQ is a first-class profile tab, with the same visual rhythm as the address form. */
-.profile-tab-link { padding:.82rem .35rem; color:#718273; font-weight:650; font-size:.84rem; white-space:nowrap; }
+.profile-tab-link { padding:.82rem .35rem; color:#56655a; font-weight:650; font-size:.84rem; white-space:nowrap; }
 .profile-tab-link.active { color:#174e32; border-bottom:3px solid #a6d96b !important; }
 #tab-pertanyaan { padding:4px 4px 4px; }
 #profile-saving { display:none; }
@@ -191,14 +191,14 @@ button.profile-tab-link.active {
 .faq-tab-intro > span { display:grid; width:40px; height:40px; flex:0 0 40px; place-items:center; border-radius:13px; color:#246542; background:#dcefd0; font-size:1.15rem; }
 .faq-tab-intro strong,.faq-tab-intro small { display:block; }
 .faq-tab-intro strong { font-size:.92rem; }
-.faq-tab-intro small { margin-top:2px; color:#718273; font-size:.76rem; }
+.faq-tab-intro small { margin-top:2px; color:#56655a; font-size:.76rem; }
 #tab-pertanyaan .mitra-faq { margin:0 !important; padding:22px !important; border:1px solid #e2eadf !important; border-radius:18px !important; background:#fff; box-shadow:0 10px 28px rgba(22,58,36,.055) !important; }
 #tab-pertanyaan .mitra-faq h2 { color:#173f2b; font-size:1.16rem; }
-#tab-pertanyaan .mitra-faq .text-muted { color:#778779 !important; }
+#tab-pertanyaan .mitra-faq .text-muted { color:#56655a !important; }
 #tab-pertanyaan .mitra-faq-search { min-width:270px; min-height:42px; padding:0 13px; border:1px solid #dce7d9; border-radius:12px; background:#fbfdf9; }
 #tab-pertanyaan .mitra-faq-search input { min-height:40px; border:0; outline:0; box-shadow:none; background:transparent; }
 #tab-pertanyaan .mitra-faq-filters { gap:8px; margin:4px 0 16px; }
-#tab-pertanyaan .mitra-faq-filters button { padding:8px 14px; border:1px solid #dfe9dc; border-radius:999px; color:#5f7563; background:#f7faf5; font-family:inherit; font-size:.75rem; font-weight:650; }
+#tab-pertanyaan .mitra-faq-filters button { padding:8px 14px; border:1px solid #dfe9dc; border-radius:999px; color:#56655a; background:#f7faf5; font-family:inherit; font-size:.75rem; font-weight:650; }
 #tab-pertanyaan .mitra-faq-filters button.active { border-color:#1c5c3a; color:#fff; background:#1c5c3a; box-shadow:0 4px 10px rgba(28,92,58,.15); }
 #tab-pertanyaan .mitra-faq-list { gap:9px; }
 #tab-pertanyaan .mitra-faq-list details { overflow:hidden; border:1px solid #e5ece1; border-radius:13px; background:#fff; }
@@ -208,11 +208,11 @@ button.profile-tab-link.active {
 #tab-pertanyaan .mitra-faq-list summary::marker { content:""; }
 #tab-pertanyaan .mitra-faq-list summary::after { content:"+"; right:13px; width:25px; height:25px; color:#2c7044; background:#eaf4e4; font-size:1rem; font-weight:600; }
 #tab-pertanyaan .mitra-faq-list details[open] summary::after { content:"\2212"; color:#fff; background:#2c7044; }
-#tab-pertanyaan .mitra-faq-list details p { max-width:900px; padding:0 48px 15px 15px; color:#718273; font-size:.78rem; line-height:1.7; }
+#tab-pertanyaan .mitra-faq-list details p { max-width:900px; padding:0 48px 15px 15px; color:#56655a; font-size:.78rem; line-height:1.7; }
 #tab-pertanyaan .mitra-faq-empty { border:1px dashed #dce7d9; background:#f7faf5; }
 #profile-actions[hidden] { display:none !important; }
 @media (max-width:767.98px) {
-  .profile-tab-link { padding:.75rem .2rem; font-size:.72rem; }
+  .profile-tab-link { padding:.75rem .2rem; font-size:12px; }
   #tab-pertanyaan { padding:4px 0 0; }
   .faq-tab-intro { padding:12px; }
   #tab-pertanyaan .mitra-faq { padding:16px !important; }

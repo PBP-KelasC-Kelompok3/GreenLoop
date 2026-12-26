@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="{% static 'css/page_transitions.css' %}">
   <link rel="stylesheet" href="{% static 'css/sidebar_shared.css' %}">
   <link rel="stylesheet" href="{% static 'css/dashboard_roles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/visual_standard.css' %}?v=1">
 </head>
 
 <body data-page="admin-dashboard">
@@ -40,7 +41,7 @@
         <div class="admin-avatar-circle">{{ request.user.username|slice:":2"|upper|default:"AD" }}</div>
         <div class="small lh-sm d-none d-sm-block">
           <div class="fw-semibold">{{ request.user.get_full_name|default:request.user.username }}</div>
-          <div class="text-muted" style="font-size:11px">Administrator</div>
+          <div class="text-muted" style="font-size:12px">Administrator</div>
         </div>
       </div>
     </header>
@@ -156,10 +157,10 @@
                   {% endif %}
                   <div class="overflow-hidden">
                     <div class="fw-bold text-dark text-truncate small">PK-{{ pickup.id|stringformat:"04d" }}</div>
-                    <div class="text-muted text-truncate" style="font-size: 11px;">
+                    <div class="text-muted text-truncate" style="font-size: 12px;">
                       {{ pickup.mitra.get_full_name|default:pickup.mitra.username }}
                     </div>
-                    <div class="badge bg-light text-dark border rounded-pill mt-1" style="font-size: 10px;">
+                    <div class="badge pickup-status status-{{ pickup.status|lower }} rounded-pill mt-1" style="font-size: 12px;">
                       {{ pickup.get_status_display }}
                     </div>
                   </div>
@@ -188,7 +189,7 @@
                         <h5 class="fw-bold text-dark mb-0">PK-{{ pickup.id|stringformat:"04d" }} - {{ pickup.mitra.get_full_name|default:pickup.mitra.username }}</h5>
                         <small class="text-muted">{{ pickup.mitra.email|default:"Email tidak tersedia" }}</small>
                       </div>
-                      <span class="badge bg-warning text-dark px-3 py-2 rounded-pill">{{ pickup.get_status_display }}</span>
+                      <span class="badge pickup-status status-{{ pickup.status|lower }} px-3 py-2 rounded-pill">{{ pickup.get_status_display }}</span>
                     </div>
 
                     <!-- Foto Utama Limbah (Bisa Klik Pop-up Besar) -->
@@ -197,7 +198,7 @@
                         <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal{{ pickup.id }}">
                           <img src="{% url 'admin_pickup_photo' pickup.id %}" class="main-preview-img shadow-sm" alt="Bukti Limbah" style="cursor: zoom-in;">
                         </a>
-                        <div class="position-absolute bottom-0 end-0 m-2 bg-dark bg-opacity-75 text-white px-2 py-1 rounded small" style="font-size: 11px;">
+                        <div class="position-absolute bottom-0 end-0 m-2 bg-dark bg-opacity-75 text-white px-2 py-1 rounded small" style="font-size: 12px;">
                           <i class="bi bi-zoom-in me-1"></i> Klik untuk memperbesar
                         </div>
                       {% else %}

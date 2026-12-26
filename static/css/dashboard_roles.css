@@ -5,20 +5,20 @@
   letter-spacing: -.035em;
 }
 
-.role-dashboard-title--mitra { color: #087f5b; }
+.role-dashboard-title--mitra { color: #1b6a3c; }
 
 .role-dashboard-kicker {
   width: fit-content;
   margin: 0 0 .4rem;
   color: #557066;
-  font-size: .72rem;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .13em;
   line-height: 1.3;
   text-transform: uppercase;
 }
 
-.role-dashboard-kicker--courier { color: #087f8c; }
+.role-dashboard-kicker--courier { color: #0f6e6a; }
 .role-dashboard-kicker--admin { color: #6852b8; }
 
 @keyframes admin-content-enter {

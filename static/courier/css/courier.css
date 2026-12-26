@@ -1,6 +1,6 @@
 /* Token warna dan ukuran yang dipakai di seluruh halaman kurir */
 :root {
-    --primary: #008A5F;
+    --primary: #00754F;
     --dark-green: #506649;
     --green: #789C6D;
     --light-green: #C0CCBB;
@@ -120,14 +120,14 @@ button {
     background: var(--mint);
     color: var(--forest);
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
 }
 
 /* Judul kecil di atas daftar menu */
 .menu-label {
     margin: 26px 0 8px 7px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--dark-green);
     letter-spacing: .08em;
@@ -358,7 +358,7 @@ button {
 
 /* Teks peran di bawah nama */
 .user-text small {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--dark-green);
 }
 
@@ -446,7 +446,7 @@ button {
     border-radius: 999px;
     background: var(--mint);
     color: var(--forest);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
 }
 
@@ -660,7 +660,7 @@ button {
 .field-input {
     width: 100%;
     padding: 10px 16px;
-    border: 1px solid var(--light-green);
+    border: 1px solid #7a8b7b;
     border-radius: 12px;
     background: var(--white);
     color: var(--forest);
@@ -824,7 +824,7 @@ button {
     padding: 1px 7px;
     background: #F1F4EF;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     text-align: center;
 }
@@ -859,8 +859,8 @@ button {
     padding: 14px 16px;
     background: #F6F8F5;
     border-bottom: 1px solid var(--light-green);
-    color: #6b7280;
-    font-size: 11px;
+    color: #56655a;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: .04em;
     text-align: left;
@@ -888,7 +888,7 @@ button {
 /* Pesan saat filter tidak punya data */
 .hist-empty td {
     padding: 40px 16px;
-    color: #6b7280;
+    color: #56655a;
     text-align: center;
 }
 
@@ -912,7 +912,7 @@ button {
     background: currentColor;
 }
 
-.status--scheduled { background: #E8F0FE; color: #2F6FDB; }
+.status--scheduled { background: #E8F0FE; color: #1d5fa8; }
 .status--ongoing   { background: var(--forest); color: #C8F0D2; }
 .status--done      { background: #E6F2E4; color: #2E6B3A; }
 .status--cancelled { background: #FDE8E8; color: var(--danger); }
@@ -926,7 +926,7 @@ button {
     flex-wrap: wrap;
     padding: 14px 16px;
     border-top: 1px solid var(--light-green);
-    color: #6b7280;
+    color: #56655a;
     font-size: 12px;
 }
 
@@ -1079,7 +1079,7 @@ button {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--dark-green);
 }
@@ -1211,7 +1211,7 @@ button {
 .data-table th {
     padding: 10px 24px;
     background: var(--mint);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: .06em;
     text-align: left;
@@ -1659,7 +1659,7 @@ button {
     gap: 4px;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     background: var(--mint);
     color: var(--forest);
@@ -1731,7 +1731,7 @@ button {
     grid-column: 2;
     grid-row: 1;
     margin-top: 0;
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
     opacity: .65;
 }
@@ -1930,7 +1930,7 @@ button {
     flex: none;
     padding: 2px 10px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     background: #EEF0EE;
     color: var(--dark-green);
@@ -2064,7 +2064,7 @@ button {
 }
  
 .route-fact span {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--dark-green);
 }
  
@@ -2313,7 +2313,7 @@ body.has-route-photo-viewer {
     /* Judul menu lebih kecil dan rapat */
     .menu-label {
         margin: 16px 0 6px 7px;
-        font-size: 10.5px;
+        font-size: 12px;
     }
 
     /* Jarak antar menu lebih rapat */
@@ -2342,7 +2342,7 @@ body.has-route-photo-viewer {
     /* Kartu pilot lebih kecil */
     .pilot-card {
         padding: 10px 12px;
-        font-size: 11px;
+        font-size: 12px;
         line-height: 1.45;
     }
 
@@ -2788,7 +2788,7 @@ body.has-route-photo-viewer {
     .route-map-msg {
         max-width: 100%;
         padding: 6px 10px;
-        font-size: 11px;
+        font-size: 12px;
         line-height: 1.35;
         cursor: pointer;
         white-space: nowrap;
@@ -2945,7 +2945,7 @@ body.has-route-photo-viewer {
 }
 .courier-weather-copy small {
     color: var(--dark-green, #526B55);
-    font-size: 10px;
+    font-size: 12px;
 }
 .courier-weather-status {
     flex: 0 0 auto;
@@ -2953,12 +2953,12 @@ body.has-route-photo-viewer {
     border-radius: 12px;
     background: #EAF5EB;
     color: var(--primary, #0F5A3D);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 .courier-weather-status.is-warn {
     background: #FFF0E6;
-    color: #B76617;
+    color: #8a5300;
 }
 
 /* Pilihan periode */
@@ -3077,7 +3077,7 @@ body.has-route-photo-viewer {
     padding: 3px 10px;
     border-radius: 999px;
     background: #DDF0DF;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--forest);
 }
@@ -3183,8 +3183,8 @@ body.has-route-photo-viewer {
     position: absolute;
     left: 0;
     transform: translateY(50%);
-    font-size: 11px;
-    color: #8A9A86;
+    font-size: 12px;
+    color: #56655a;
 }
 
 /* Garis bantu mendatar */
@@ -3272,11 +3272,11 @@ body.has-route-photo-viewer {
 .dash-xaxis span {
     flex: 1;
     max-width: 38px;
-    font-size: 11px;
+    font-size: 12px;
     text-align: center;
     white-space: nowrap;
     overflow: visible;
-    color: #8A9A86;
+    color: #56655a;
 }
 
 /* Tooltip: batang terakhir selalu tampil, batang lain muncul saat disorot */
@@ -3299,7 +3299,7 @@ body.has-route-photo-viewer {
 /* Baris tanggal atau bulan pada tooltip */
 .dash-tip small {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     opacity: .8;
 }
 
@@ -3499,7 +3499,7 @@ body.has-route-photo-viewer {
 /* Baris kecil (slot jam) */
 .dash-next small {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     opacity: .75;
 }
 
@@ -3653,12 +3653,12 @@ body.has-route-photo-viewer {
 
     /* Label sumbu X lebih kecil */
     .dash-xaxis span {
-        font-size: 9px;
+        font-size: 12px;
     }
 
     /* Angka sumbu Y lebih kecil */
     .dash-yaxis span {
-        font-size: 10px;
+        font-size: 12px;
     }
 
     /* Tooltip hanya muncul saat batang diketuk */

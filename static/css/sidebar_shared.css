@@ -41,14 +41,14 @@
   border-radius: 999px;
   background: #EAF5EC;
   color: #0F3D2A;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .gl-sidebar .menu-label {
   margin: 26px 0 8px 7px;
   color: #506649;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .08em;
   text-transform: none;
@@ -136,7 +136,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #D6372F;
+  color: #b3261e;
   font: 500 14px/normal 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
   text-align: left;
   cursor: pointer;
@@ -170,14 +170,14 @@
   .gl-sidebar .brand img,
   .gl-sidebar .sidebar-logo { height: 28px; max-height: 28px; }
   .gl-sidebar .role-pill { margin-top: 10px; padding: 2px 10px; }
-  .gl-sidebar .menu-label { margin: 16px 0 6px 7px; font-size: 10.5px; }
+  .gl-sidebar .menu-label { margin: 16px 0 6px 7px; font-size: 12px; }
   .gl-sidebar .menu { gap: 2px; }
   .gl-sidebar .menu-item { gap: 10px; padding: 8px 12px; font-size: 13px; }
   .gl-sidebar .menu-item svg,
   .gl-sidebar .menu-item i { flex-basis: 16px; width: 16px; height: 16px; font-size: 16px; }
   .gl-sidebar .sidebar-bottom { padding-top: 14px; }
-  .gl-sidebar .pilot-card { padding: 10px 12px; font-size: 11px; line-height: 1.45; }
-  .gl-sidebar .pilot-title { font-size: 11px; }
+  .gl-sidebar .pilot-card { padding: 10px 12px; font-size: 12px; line-height: 1.45; }
+  .gl-sidebar .pilot-title { font-size: 12px; }
   .gl-sidebar .pilot-title svg,
   .gl-sidebar .pilot-title i { width: 14px; height: 14px; font-size: 14px; }
   .gl-sidebar .logout { margin-top: 6px; padding: 8px 12px; font-size: 13px; }

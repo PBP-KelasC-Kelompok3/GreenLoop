@@ -51,8 +51,8 @@
   background:transparent !important;
 }
 .orders-page .order-items-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
-.orders-page .order-items-heading strong { color:#657568; font-size:10px; letter-spacing:.06em; text-transform:uppercase; }
-.orders-page .order-items-heading span { color:#7b897d; font-size:10px; }
+.orders-page .order-items-heading strong { color:#56655a; font-size:12px; letter-spacing:.06em; text-transform:uppercase; }
+.orders-page .order-items-heading span { color:#56655a; font-size:12px; }
 .orders-page .order-items-list { display:grid; }
 .orders-page .order-product-row {
   display:flex;
@@ -66,9 +66,9 @@
 .orders-page .order-product-row:last-child { border-bottom:0; }
 .orders-page .order-product-mark { width:28px; height:28px; border-radius:50%; background:#edf5e9; }
 .orders-page .order-product-info { display:grid; min-width:0; flex:1; gap:2px; }
-.orders-page .order-product-info strong { overflow:hidden; color:#263d2e; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
-.orders-page .order-product-info small { color:#7a897b; font-size:9px; }
-.orders-page .order-product-row > b { color:#28573b; font-size:10px; white-space:nowrap; }
+.orders-page .order-product-info strong { overflow:hidden; color:#263d2e; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.orders-page .order-product-info small { color:#56655a; font-size:12px; }
+.orders-page .order-product-row > b { color:#28573b; font-size:12px; white-space:nowrap; }
 .orders-page .order-review-summary,.orders-page .order-review-invite {
   display:flex !important;
   flex-direction:column;
@@ -85,15 +85,15 @@
 .orders-page .order-review-invite { flex-direction:row; align-items:center; justify-content:space-between; }
 .orders-page .order-review-invite > span { display:grid; gap:3px; }
 .orders-page .order-review-invite strong { color:#245239; font-size:12px; }
-.orders-page .order-review-invite small { color:#829080; font-size:10px; }
+.orders-page .order-review-invite small { color:#56655a; font-size:12px; }
 .orders-page .order-review-heading { display:flex; align-items:center; gap:10px; }
 .orders-page .order-review-heading > span:nth-child(2) { display:grid; flex:1; gap:2px; }
 .orders-page .order-review-heading strong { color:#245239; font-size:12px; }
-.orders-page .order-review-heading small { color:#829080; font-size:10px; }
+.orders-page .order-review-heading small { color:#56655a; font-size:12px; }
 .orders-page .order-review-heading .review-stars { padding:5px 8px; border-radius:999px; background:#fff5df; font-size:14px; }
 .orders-page .order-review-quote { margin:0 !important; padding:8px 0 0 13px !important; border-left:3px solid #a8d48f; color:#46574a !important; background:transparent !important; font-size:12px; line-height:1.55; }
-.orders-page .order-review-quote::before { margin-right:4px; color:#70a47a; content:"“"; font-size:18px; font-weight:800; }
-.orders-page .order-review-quote--empty { color:#778576 !important; font-style:italic; }
+.orders-page .order-review-quote::before { margin-right:4px; color:#1b6a3c; content:"“"; font-size:18px; font-weight:800; }
+.orders-page .order-review-quote--empty { color:#56655a !important; font-style:italic; }
 @media (max-width:760px) {
   .orders-page .order-list-card { grid-template-columns:40px minmax(0,1fr) auto !important; gap:10px !important; padding:20px 15px 14px !important; }
   .orders-page .order-list-icon { width:40px; height:40px; }
