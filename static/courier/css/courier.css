@@ -875,6 +875,15 @@ button {
     white-space: nowrap;
 }
 
+/* Nama dan alamat panjang turun baris supaya kolom lain tetap terlihat */
+.hist-table .hist-partner,
+.hist-table .hist-area {
+    min-width: 130px;
+    max-width: 320px;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
 .hist-table tbody tr:last-child td {
     border-bottom: 0;
 }

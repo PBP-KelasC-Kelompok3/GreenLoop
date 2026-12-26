@@ -64,6 +64,8 @@
 .tracking-timeline li:not(.is-complete):not(.is-current) strong { font-weight: 500; }
 
 /* ---------- Kartu produk: nama dan harga dibaca lebih dulu ---------- */
+.detail-actions .btn-outline { color: var(--action); background: #fff; border: 1px solid var(--action); font-weight: 600; }
+.detail-actions .btn-outline:hover { color: #fff; background: var(--action); }
 .catalog-page .product-card h2 { font-size: 15px; line-height: 1.35; }
 .catalog-page .product-card-meta strong { font-size: 17px; }
 .catalog-page .product-card:has(.is-out) .product-card-art-link { filter: grayscale(1); opacity: .6; }

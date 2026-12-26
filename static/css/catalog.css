@@ -816,6 +816,7 @@
 .field-full { grid-column: 1 / -1; }
 .destination-field { position: relative; }
 .destination-results { position: absolute; z-index: 10; top: calc(100% - 8px); right: 0; left: 0; overflow: auto; max-height: 240px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 24px rgba(15,61,42,.12); }
+.destination-results:empty { display: none; }
 .destination-option { display: block; width: 100%; padding: 11px 14px; color: var(--forest); background: #fff; border: 0; border-bottom: 1px solid var(--line); text-align: left; cursor: pointer; font: inherit; font-size: 12px; }
 .destination-option:hover { background: var(--mint); }
 .destination-empty { margin: 0; padding: 12px; color: var(--muted); font-size: 12px; }
