@@ -86,11 +86,10 @@ def mitra_dashboard(request):
     lifetime_points = get_lifetime_points(request.user)
 
     # 5. Penjemputan Terdekat
-    next_pickup = (
-        user_pickups.filter(status__in=['PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS'])
-        .order_by('pickup_date')
-        .first()
+    active_pickups = user_pickups.filter(
+        status__in=['PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS']
     )
+    next_pickup = active_pickups.order_by('pickup_date').first()
     latest_pickup = user_pickups.first()
     cancelled_pickup_notice = (
         latest_pickup
@@ -139,7 +138,7 @@ def mitra_dashboard(request):
         weekly_data.append(float(sum_weight))
 
     context = {
-        'pickups': user_pickups,
+        'active_pickups': active_pickups[:2],
         'total_waste': total_waste,
         'pickups_this_month': pickups_this_month,
         'co2_saved': co2_saved,

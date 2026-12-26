@@ -69,7 +69,7 @@
                 <select id="voucherCode" name="voucher_code">
                     <option value="">Tanpa voucher</option>
                     {% for user_voucher in vouchers %}
-                    <option value="{{ user_voucher.code }}">{{ user_voucher.voucher.title }} - {{ user_voucher.voucher.value_label }} ({{ user_voucher.code }})</option>
+                    <option value="{{ user_voucher.code }}">{{ user_voucher.voucher.title }} - {{ user_voucher.voucher.value_label|nilai_voucher }} ({{ user_voucher.code }})</option>
                     {% endfor %}
                 </select>
                 <small id="voucherHint">{% if is_mitra %}Voucher milik Mitra tervalidasi kembali oleh server.{% else %}Voucher konsumen tanpa biaya poin akan ditampilkan di sini.{% endif %}</small>

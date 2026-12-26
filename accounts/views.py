@@ -82,11 +82,15 @@ def logout_view(request):
     return redirect('login')
 
 
+# Nama peran di layar; pilihan di model tetap berbahasa Inggris.
+ROLE_LABELS = {'consumer': 'Konsumen', 'courier': 'Kurir'}
+
+
 @login_required
 def profile(request):
     user_profile = getattr(request.user, 'userprofile', None)
     is_admin = can_manage_greenloop(request.user)
-    role_display = "Admin" if is_admin else (user_profile.get_role_display() if user_profile else "Pengguna")
+    role_display = "Admin" if is_admin else (ROLE_LABELS.get(user_profile.role, user_profile.get_role_display()) if user_profile else "Pengguna")
 
     if request.method == 'POST':
         form = UserAccountEditForm(request.POST, instance=request.user)

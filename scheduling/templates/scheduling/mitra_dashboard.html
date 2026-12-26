@@ -220,9 +220,7 @@
         <a href="{% url 'pickup_history' %}" class="text-success text-decoration-none small fw-semibold">Lihat Semua Riwayat <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       </div>
 
-      {% for pickup in pickups %}
-        {% if pickup.status == 'PENDING' or pickup.status == 'IN_PROGRESS' %}
-          {% if forloop.counter <= 2 %}
+      {% for pickup in active_pickups %}
             <div class="p-3 border rounded-4 mb-3 bg-light-subtle" data-pickup-card>
               <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="fw-bold text-dark">ID: PK-00{{ pickup.id }}</span>
@@ -243,7 +241,7 @@
                       </button>
                     </form>
                   {% else %}
-                    <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-1 rounded-pill">Kurir Dalam Perjalanan</span>
+                    <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-1 rounded-pill">{% if pickup.status == 'APPROVED' %}Menunggu Kurir{% elif pickup.status == 'SCHEDULED' %}Kurir Ditugaskan{% else %}Kurir Dalam Perjalanan{% endif %}</span>
                   {% endif %}
                 </div>
               </div>
@@ -253,8 +251,6 @@
                 <div class="col-6"><i class="bi bi-box-seam me-1"></i> {{ pickup.get_waste_type_display }} ({{ pickup.estimated_weight }} kg)</div>
               </div>
             </div>
-          {% endif %}
-        {% endif %}
       {% empty %}
         <div class="text-center py-4 my-auto text-muted">
           <i class="bi bi-check2-circle fs-1 text-success d-block mb-2"></i>

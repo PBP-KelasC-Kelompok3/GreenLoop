@@ -9,10 +9,11 @@ from django.core.paginator import Paginator
 from django.http import JsonResponse
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.timezone import now
+from django.utils.timezone import localtime, now
 from django.views.decorators.http import require_POST, require_http_methods
 
 from accounts.permissions import can_manage_greenloop
+from catalog.templatetags.format_id import nilai_voucher, tanggal
 from .points import (
     POINTS_PER_KG_BY_TIER, membership_progress, tier_benefits, tier_reached,
 )
@@ -290,15 +291,15 @@ def redeem(request, voucher_id):
                 'voucher': {
                     'code': owned.code,
                     'title': owned.voucher.title,
-                    'value_label': owned.voucher.value_label,
+                    'value_label': nilai_voucher(owned.voucher.value_label),
                     'expires_at': owned.expires_at.isoformat(),
-                    'expires_display': owned.expires_at.strftime('%d %b %Y'),
+                    'expires_display': tanggal(localtime(owned.expires_at)),
                 },
                 'transaction': {
-                    'description': f'Tukar voucher {owned.voucher.value_label}',
+                    'description': f'Tukar voucher {nilai_voucher(owned.voucher.value_label)}',
                     'points_spent': owned.points_spent,
                     'points_display': _format_points(owned.points_spent),
                 },
             })
-        messages.success(request, f'Voucher {voucher.value_label} berhasil ditambahkan.')
+        messages.success(request, f'Voucher {nilai_voucher(voucher.value_label)} berhasil ditambahkan.')
     return redirect('waste_reward:dashboard')

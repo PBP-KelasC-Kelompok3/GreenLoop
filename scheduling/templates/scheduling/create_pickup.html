@@ -51,7 +51,7 @@
 
       <div class="pk-legend">
         <span><i class="pk-dot pk-dot-selected"></i> Dipilih</span>
-        <span><i class="pk-dot pk-dot-off"></i> Minggu (libur)</span>
+        <span><i class="pk-dot pk-dot-off"></i> {% if demo_mode %}Tanggal lewat{% else %}Minggu (libur){% endif %}</span>
       </div>
 
       <div id="date-error" class="pk-error d-none">Silakan pilih tanggal penjemputan terlebih dahulu.</div>
