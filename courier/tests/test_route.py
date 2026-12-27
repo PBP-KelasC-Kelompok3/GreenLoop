@@ -142,6 +142,11 @@ class RoutePageTests(RouteTestBase):
         self.assertEqual(res.status_code, 200)
         self.assertIsNone(route["weather"])
 
+    def test_weather_uses_provided_courier_coordinates(self):
+        with patch("courier.route_views.current_weather", return_value=WEATHER) as weather:
+            self.data(**USER_POS)
+        weather.assert_called_once_with(-6.37, 106.825)
+
     def test_map_is_limited_to_depok(self):
         b = self.payload()[1]["bounds"]
         self.assertLess(b["south"], b["north"])

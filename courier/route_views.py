@@ -119,6 +119,20 @@ def read_origin(request):
     return (lat, lng), None
 
 
+def weather_coordinates(request):
+    """Read valid GPS coordinates for weather, even outside the route service area."""
+    try:
+        latitude = float(request.GET.get("lat"))
+        longitude = float(request.GET.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(latitude) and math.isfinite(longitude)):
+        return None
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return None
+    return latitude, longitude
+
+
 def build_route_payload(request):
     """Satu sumber data untuk halaman penuh dan jawaban AJAX (dibaca route.js)."""
     today = timezone.localdate()
@@ -191,7 +205,7 @@ def build_route_payload(request):
         "directions": build_directions(route, leg_index),
         "targetName": target.name if target else None,
         "notice": plan["notice"],
-        "weather": current_weather(),
+        "weather": current_weather(*(weather_coordinates(request) or ())),
         "pointsPerKg": POINTS_PER_KG,
         "dataUrl": reverse("courier_api:route_data"),
         "startUrl": reverse("courier_api:start_pickup", args=[0]).replace("/0/", "/{id}/"),

@@ -785,14 +785,19 @@ button {
 /* Baris chip filter status */
 .hist-filters {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 10px;
     margin: 20px 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
 }
 
 /* Satu chip filter */
 .hist-chip {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 8px;
     padding: 8px 16px;
