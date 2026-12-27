@@ -22,6 +22,8 @@ MONTHS_FULL = [
 # Kunci di URL (?periode=...) -> label tombol
 RANGES = {"7": "Per Minggu", "30": "Per Bulan", "365": "Per Tahun"}
 DEFAULT_RANGE = "365"
+# Tulisan periode pada kartu angka dan judul grafik
+RANGE_NOW = {"7": "minggu ini", "30": "bulan ini", "365": "tahun ini"}
 
 # ---------- Format angka (titik ribuan, koma desimal) ----------
 
@@ -62,14 +64,37 @@ def _nice_step(raw):
 # ---------- Periode ----------
 
 def period_bounds(range_key, today):
-    """Mengembalikan (mulai, akhir, mulai_sebelumnya, akhir_sebelumnya, per_bulan)."""
+    """Mengembalikan (mulai, akhir, mulai_sebelumnya, akhir_sebelumnya, per_bulan).
+
+    Periode mengikuti kalender, sama seperti Rekap Timbangan: Senin-Minggu, tanggal 1
+    sampai akhir bulan, atau Januari-Desember. Pembandingnya periode sebelumnya sampai
+    hari yang setara, supaya periode yang baru berjalan tidak selalu terlihat turun.
+    """
     if range_key == "365":
-        start = _add_months(today.replace(day=1), -11)
-        prev_start = _add_months(start, -12)
-        return start, today, prev_start, start - timedelta(days=1), True
-    days = int(range_key)
-    start = today - timedelta(days=days - 1)
-    return start, today, start - timedelta(days=days), start - timedelta(days=1), False
+        start = date(today.year, 1, 1)
+        end = date(today.year, 12, 31)
+        prev_start = date(today.year - 1, 1, 1)
+        prev_end = _same_day(prev_start.replace(month=today.month), today.day)
+    elif range_key == "30":
+        start = today.replace(day=1)
+        end = _month_end(start)
+        prev_start = _add_months(start, -1)
+        prev_end = _same_day(prev_start, today.day)
+    else:
+        start = today - timedelta(days=today.weekday())
+        end = start + timedelta(days=6)
+        prev_start = start - timedelta(days=7)
+        prev_end = today - timedelta(days=7)
+    return start, end, prev_start, prev_end, range_key == "365"
+
+
+def _month_end(first_of_month):
+    return _add_months(first_of_month, 1) - timedelta(days=1)
+
+
+def _same_day(first_of_month, day):
+    """Tanggal yang sama di bulan itu, atau hari terakhirnya bila bulannya lebih pendek."""
+    return min(first_of_month + timedelta(days=day - 1), _month_end(first_of_month))
 
 
 def _add_months(first_of_month, delta):
@@ -77,8 +102,9 @@ def _add_months(first_of_month, delta):
     return date(index // 12, index % 12 + 1, 1)
 
 
-def build_chart(records, start, end, monthly):
+def build_chart(records, start, end, monthly, today):
     """Batang kg per hari atau per bulan, lengkap dengan garis bantu sumbu Y."""
+    current_key = (today.year, today.month) if monthly else today
     buckets = []   # (kunci, label pendek, label panjang)
     if monthly:
         cursor = start
@@ -105,7 +131,7 @@ def build_chart(records, start, end, monthly):
     ticks = [{"value": fmt_number(step * i), "bottom": round(25 * i, 2)} for i in range(5)]
 
     bars = []
-    # Label sumbu X dijarangkan untuk 30 hari agar tidak bertumpuk; label terakhir selalu tampil
+    # Label sumbu X dijarangkan untuk sebulan agar tidak bertumpuk; label terakhir selalu tampil
     every = 1 if (monthly or len(buckets) <= 7) else 5
     for i, (key, short, long_) in enumerate(buckets):
         kg = totals[key]
@@ -115,11 +141,12 @@ def build_chart(records, start, end, monthly):
             "tip_title": long_,
             "tip_value": fmt_kg(kg),
             "height": max(height, 2) if kg > 0 else 0,
-            "is_last": i == len(buckets) - 1,
+            # Batang yang ditonjolkan: hari atau bulan berjalan, bukan ujung grafik
+            "is_last": key == current_key,
         })
 
     first_long, last_long = buckets[0][2], buckets[-1][2]
-    subtitle = f"dalam kilogram · {first_long} – {last_long}"
+    subtitle = f"dalam kilogram per {'bulan' if monthly else 'hari'} · {first_long} – {last_long}"
     return {"bars": bars, "ticks": ticks, "subtitle": subtitle}
 
 
@@ -206,9 +233,9 @@ def build_dashboard(user, range_key, today=None, now=None):
     # Satu kali query untuk periode ini dan periode sebelumnya, lalu dipisah di Python
     done = list(PickupRecord.objects.filter(
         courier=user, status=PickupRecord.Status.DONE, actual_kg__isnull=False,
-        date__gte=prev_start, date__lte=end,
+        date__gte=prev_start, date__lte=today,
     ).select_related("pickup_schedule"))
-    current = [r for r in done if start <= r.date <= end]
+    current = [r for r in done if r.date >= start]
     previous = [r for r in done if prev_start <= r.date <= prev_end]
 
     def totals(rows):
@@ -226,7 +253,7 @@ def build_dashboard(user, range_key, today=None, now=None):
     cur, prev = totals(current), totals(previous)
     # Empat kartu angka; delta membandingkan periode ini dengan periode sebelumnya
     kpis = [
-        {"key": "kg", "icon": "leaf", "label": "Total limbah terkumpul", "value": fmt_kg(cur["kg"]),
+        {"key": "kg", "icon": "leaf", "label": f"Limbah terkumpul {RANGE_NOW[range_key]}", "value": fmt_kg(cur["kg"]),
          "delta": delta_badge(cur["kg"], prev["kg"]), "dark": True},
         {"key": "pickups", "icon": "package", "label": "Pikap selesai", "value": fmt_number(cur["pickups"]),
          "delta": delta_badge(cur["pickups"], prev["pickups"])},
@@ -251,8 +278,8 @@ def build_dashboard(user, range_key, today=None, now=None):
         "range_key": range_key,
         "ranges": [(key, label) for key, label in RANGES.items()],
         "kpis": kpis,
-        "chart": build_chart(current, start, end, monthly),
-        "chart_title": "Limbah terkumpul per " + ("bulan" if monthly else "hari"),
+        "chart": build_chart(current, start, end, monthly, today),
+        "chart_title": f"Limbah terkumpul {RANGE_NOW[range_key]}",
         "composition": build_composition(current),
         "summary": summary,
         "updated_display": f"{now.day} {MONTHS_ID[now.month - 1]} {now.year}, {now:%H.%M} WIB",

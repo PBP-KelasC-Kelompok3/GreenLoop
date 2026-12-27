@@ -3258,7 +3258,7 @@ body.has-route-photo-viewer {
     top: var(--pin-top);
 }
 
-/* Batang terakhir (hari atau bulan ini) berwarna hijau tua */
+/* Batang hari atau bulan ini berwarna hijau tua */
 .dash-bar-col.is-last .dash-bar-fill {
     background: #1F5E32;
 }
@@ -3288,7 +3288,7 @@ body.has-route-photo-viewer {
     color: #56655a;
 }
 
-/* Tooltip: batang terakhir selalu tampil, batang lain muncul saat disorot */
+/* Tooltip: batang hari atau bulan ini selalu tampil, batang lain muncul saat disorot */
 .dash-tip {
     position: absolute;
     bottom: calc(100% + 6px);
@@ -3318,15 +3318,24 @@ body.has-route-photo-viewer {
     color: #B5E07B;
 }
 
-/* Tooltip batang terakhir selalu tampil */
+/* Tooltip batang hari atau bulan ini selalu tampil */
 .dash-bar-col.is-last .dash-tip {
     display: block;
+}
+
+/* Tooltip di tepi kiri dan kanan grafik tidak boleh keluar dari kartu */
+.dash-bar-col:nth-child(-n+3) .dash-tip {
+    left: -6px;
+    transform: none;
+}
+
+.dash-bar-col:nth-last-child(-n+3) .dash-tip {
     left: auto;
     right: -6px;
     transform: none;
 }
 
-/* Saat batang lain disorot, tooltip batang terakhir disembunyikan */
+/* Saat batang lain disorot, tooltip hari atau bulan ini disembunyikan */
 .dash-bars:hover .dash-bar-col.is-last:not(:hover) .dash-tip {
     display: none;
 }
