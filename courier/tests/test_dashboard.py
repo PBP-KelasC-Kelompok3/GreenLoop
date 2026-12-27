@@ -51,24 +51,34 @@ class FormatTests(TestCase):
 
 
 class PeriodTests(TestCase):
-    def test_seven_days(self):
-        start, end, ps, pe, monthly = period_bounds("7", TODAY)
-        self.assertEqual((start, end), (date(2026, 10, 19), TODAY))
-        self.assertEqual((ps, pe), (date(2026, 10, 12), date(2026, 10, 18)))
+    def test_week_is_monday_to_sunday(self):
+        start, end, ps, pe, monthly = period_bounds("7", date(2026, 10, 21))   # Rabu
+        self.assertEqual((start, end), (date(2026, 10, 19), date(2026, 10, 25)))
+        self.assertEqual((ps, pe), (date(2026, 10, 12), date(2026, 10, 14)))
         self.assertFalse(monthly)
 
-    def test_thirty_days(self):
-        start, _, ps, pe, _ = period_bounds("30", TODAY)
-        self.assertEqual((TODAY - start).days, 29)
-        self.assertEqual(pe, start - timedelta(days=1))
-        self.assertEqual((pe - ps).days, 29)
+    def test_month_is_calendar_month(self):
+        start, end, ps, pe, monthly = period_bounds("30", date(2026, 12, 27))
+        self.assertEqual((start, end), (date(2026, 12, 1), date(2026, 12, 31)))
+        self.assertEqual((ps, pe), (date(2026, 11, 1), date(2026, 11, 27)))
+        self.assertFalse(monthly)
 
-    def test_twelve_months_cross_year(self):
+    def test_comparison_stops_at_end_of_shorter_month(self):
+        _, _, ps, pe, _ = period_bounds("30", date(2026, 3, 31))
+        self.assertEqual((ps, pe), (date(2026, 2, 1), date(2026, 2, 28)))
+
+    def test_month_in_january_compares_with_december(self):
+        _, _, ps, pe, _ = period_bounds("30", date(2027, 1, 5))
+        self.assertEqual((ps, pe), (date(2026, 12, 1), date(2026, 12, 5)))
+
+    def test_year_is_january_to_december(self):
         start, end, ps, pe, monthly = period_bounds("365", date(2026, 2, 10))
-        self.assertEqual(start, date(2025, 3, 1))
-        self.assertEqual(ps, date(2024, 3, 1))
-        self.assertEqual(pe, date(2025, 2, 28))
+        self.assertEqual((start, end), (date(2026, 1, 1), date(2026, 12, 31)))
+        self.assertEqual((ps, pe), (date(2025, 1, 1), date(2025, 2, 10)))
         self.assertTrue(monthly)
+
+    def test_year_comparison_from_leap_day(self):
+        self.assertEqual(period_bounds("365", date(2028, 2, 29))[3], date(2027, 2, 28))
 
 
 class ChartTests(TestCase):
@@ -80,41 +90,41 @@ class ChartTests(TestCase):
         rec(self.user, "B", date(2026, 10, 20), 15)
         rec(self.user, "C", date(2026, 9, 1), 4)
         start, end, *_ = period_bounds("365", TODAY)
-        chart = build_chart(list(PickupRecord.objects.all()), start, end, True)
+        chart = build_chart(list(PickupRecord.objects.all()), start, end, True, TODAY)
         self.assertEqual(len(chart["bars"]), 12)
-        last, before = chart["bars"][-1], chart["bars"][-2]
+        last, before = chart["bars"][9], chart["bars"][8]
         self.assertEqual(last["tip_value"], "25 kg")
         self.assertEqual(last["tip_title"], "Oktober 2026")
         self.assertTrue(last["is_last"])
         self.assertEqual(before["tip_value"], "4 kg")
-        self.assertEqual([b["label"] for b in chart["bars"]][-2:], ["Sep", "Okt"])
+        self.assertEqual([b["label"] for b in chart["bars"]][-2:], ["Nov", "Des"])
         self.assertEqual(sum(1 for b in chart["bars"] if b["is_last"]), 1)
 
     def test_tallest_bar_fits_in_axis_and_ticks_cover_it(self):
         rec(self.user, "A", date(2026, 10, 3), 30)
         start, end, *_ = period_bounds("365", TODAY)
-        chart = build_chart(list(PickupRecord.objects.all()), start, end, True)
+        chart = build_chart(list(PickupRecord.objects.all()), start, end, True, TODAY)
         self.assertEqual([t["value"] for t in chart["ticks"]], ["0", "10", "20", "30", "40"])
-        self.assertAlmostEqual(chart["bars"][-1]["height"], 75, places=1)
+        self.assertAlmostEqual(chart["bars"][9]["height"], 75, places=1)
 
     def test_daily_bars(self):
         rec(self.user, "A", TODAY, 2)
         start, end, *_ = period_bounds("7", TODAY)
-        chart = build_chart(list(PickupRecord.objects.all()), start, end, False)
+        chart = build_chart(list(PickupRecord.objects.all()), start, end, False, TODAY)
         self.assertEqual(len(chart["bars"]), 7)
         self.assertEqual(chart["bars"][-1]["tip_value"], "2 kg")
         self.assertEqual(chart["bars"][0]["tip_title"], "19 Okt 2026")
 
-    def test_thirty_day_labels_are_thinned(self):
+    def test_month_labels_are_thinned(self):
         start, end, *_ = period_bounds("30", TODAY)
-        chart = build_chart([], start, end, False)
+        chart = build_chart([], start, end, False, TODAY)
         shown = [b["label"] for b in chart["bars"] if b["label"]]
         self.assertLess(len(shown), 10)
-        self.assertEqual(chart["bars"][-1]["label"], "25 Okt")   # hari terakhir selalu berlabel
+        self.assertEqual(chart["bars"][-1]["label"], "31 Okt")   # hari terakhir selalu berlabel
 
     def test_empty_chart_still_has_axis(self):
         start, end, *_ = period_bounds("365", TODAY)
-        chart = build_chart([], start, end, True)
+        chart = build_chart([], start, end, True, TODAY)
         self.assertEqual(len(chart["ticks"]), 5)
         self.assertTrue(all(b["height"] == 0 for b in chart["bars"]))
 
@@ -231,17 +241,29 @@ class BuildDashboardTests(TestCase):
         rec(self.user, "A", TODAY - timedelta(days=3), 4)
         rec(self.user, "B", TODAY - timedelta(days=20), 6)
         rec(self.user, "C", TODAY - timedelta(days=100), 8)
+        rec(self.user, "D", date(2025, 12, 31), 50)
         self.assertEqual(self.kpi(self.build("7"), "kg")["value"], "4 kg")
         self.assertEqual(self.kpi(self.build("30"), "kg")["value"], "10 kg")
         self.assertEqual(self.kpi(self.build("365"), "kg")["value"], "18 kg")
 
     def test_period_edges(self):
-        rec(self.user, "A", TODAY - timedelta(days=29), 3)     # hari pertama periode 30 hari: masuk
-        rec(self.user, "B", TODAY - timedelta(days=30), 100)   # sehari sebelumnya: periode sebelumnya
+        rec(self.user, "A", date(2026, 10, 1), 3)              # tanggal 1 bulan ini: masuk
+        rec(self.user, "B", date(2026, 9, 25), 100)            # bulan lalu: hanya pembanding
+        rec(self.user, "D", date(2026, 9, 26), 500)            # lewat dari hari yang setara: tidak dibandingkan
         rec(self.user, "C", TODAY + timedelta(days=1), 100)    # besok: belum masuk
         data = self.build("30")
         self.assertEqual(self.kpi(data, "kg")["value"], "3 kg")
-        self.assertEqual(self.kpi(data, "kg")["delta"]["tone"], "down")   # dibanding 100 kg sebelumnya
+        self.assertEqual(self.kpi(data, "kg")["delta"], {"text": "−97,0%", "tone": "down"})
+
+    def test_labels_follow_selected_period(self):
+        for key, text in (("7", "minggu ini"), ("30", "bulan ini"), ("365", "tahun ini")):
+            data = self.build(key)
+            self.assertEqual(self.kpi(data, "kg")["label"], f"Limbah terkumpul {text}")
+            self.assertEqual(data["chart_title"], f"Limbah terkumpul {text}")
+
+    def test_current_day_is_highlighted(self):
+        bars = self.build("30")["chart"]["bars"]
+        self.assertEqual([b["tip_title"] for b in bars if b["is_last"]], ["25 Okt 2026"])
 
     def test_unknown_range_falls_back_to_default(self):
         self.assertEqual(self.build("abc")["range_key"], "365")
@@ -254,8 +276,8 @@ class BuildDashboardTests(TestCase):
         self.assertEqual(self.kpi(self.build(), "partners")["value"], "2")
 
     def test_delta_compares_with_previous_period(self):
-        rec(self.user, "A", TODAY - timedelta(days=2), 12)      # 7 hari terakhir
-        rec(self.user, "B", TODAY - timedelta(days=9), 10)      # 7 hari sebelumnya
+        rec(self.user, "A", TODAY - timedelta(days=2), 12)      # minggu ini
+        rec(self.user, "B", TODAY - timedelta(days=9), 10)      # minggu lalu
         delta = self.kpi(self.build("7"), "kg")["delta"]
         self.assertEqual(delta, {"text": "+20,0%", "tone": "up"})
         self.assertIsNone(self.kpi(self.build("365"), "kg")["delta"])
