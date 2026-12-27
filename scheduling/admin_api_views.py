@@ -5,6 +5,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import can_manage_greenloop
 from courier.dispatch import dispatch_pickup, dispatch_wait_message
+from media_storage.links import absolute_media_url
 from scheduling.models import MitraProfile, PickupSchedule
 
 
@@ -22,8 +23,8 @@ def _admin_pickup_payload(request, pickup):
         ]
     photo_url = None
     if pickup.waste_photo:
-        photo_url = request.build_absolute_uri(
-            reverse('admin_pickup_photo', args=[pickup.pk])
+        photo_url = absolute_media_url(
+            request, reverse('admin_pickup_photo', args=[pickup.pk])
         )
     courier_name = None
     if assignment is not None:

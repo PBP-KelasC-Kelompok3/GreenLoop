@@ -89,7 +89,7 @@
             return cells.map(function (c) { return '"' + c.replace(/"/g, '""') + '"'; }).join(",");
         }).join("\r\n");
 
-        var blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+        var blob = new Blob(["" + csv], { type: "text/csv;charset=utf-8" });
         var link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
         link.download = "riwayat-pikap.csv";

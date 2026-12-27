@@ -29,7 +29,9 @@
         mapMsg: document.getElementById("route-map-msg"),
         toast: document.getElementById("route-toast"),
         dutyToggle: document.getElementById("duty-toggle"),
-        dutyLabel: document.getElementById("duty-label")
+        dutyLabel: document.getElementById("duty-label"),
+        total: document.getElementById("route-total"),
+        demoTake: document.getElementById("route-demo-take")
     };
 
     /* ===== Fungsi kecil ===== */
@@ -67,8 +69,8 @@
     }
 
     // Waste Points mengikuti ledger: berat dicatat per 0,1 kg dan poin dibulatkan ke bawah.
-    function pointsFor(tenths) {
-        return Math.floor((tenths * plan.pointsPerKg) / 10);
+    function pointsFor(tenths, pointsPerKg) {
+        return Math.floor((tenths * pointsPerKg) / 10);
     }
 
     // "58,6" / "58.6" -> 586 (persepuluhan); null bila bukan angka dengan maksimal satu desimal
@@ -142,11 +144,15 @@
 
     function renderList() {
         els.list.innerHTML = "";
+        if (els.total) els.total.textContent = plan.stops.length;   // ikut berubah saat rute bertambah tanpa muat ulang
         if (!plan.stops.length) {
             els.list.appendChild(el("li", "route-empty", [
-                "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini."
+                plan.demoMode
+                    ? "Belum ada penjemputan di rutemu. Ambil yang sudah disetujui admin untuk mencoba."
+                    : "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini."
             ]));
         }
+        if (els.demoTake) els.demoTake.hidden = !plan.demoMode;
         plan.stops.forEach(function (s) {
             var badge = el("span", "route-badge");
             if (s.status === "done") badge.appendChild(icon("check"));
@@ -223,7 +229,7 @@
             photoThumb,
             el("span", "", [
                 el("strong", { text: s.photoUrl ? "Foto limbah mitra" : "Foto tidak tersedia" }),
-                el("small", { text: s.photoUrl ? "Foto pengajuan yang diverifikasi admin" : "Mitra belum mengunggah foto untuk pickup ini." })
+                el("small", { text: s.photoUrl ? "Foto pengajuan yang diverifikasi admin" : "Pickup ini tidak punya foto yang bisa ditampilkan." })
             ])
         ]));
         if (s.photoNote) {
@@ -248,7 +254,7 @@
         var points = el("p", { id: "route-points", class: "route-points", text: "Isi berat untuk melihat Waste Points." });
         var error = el("p", { id: "route-weight-error", class: "field-error", hidden: "" });
         var startBtn = el("button", { type: "button", class: "route-btn-outline", id: "route-start" }, [icon("navigation"), "Mulai Perjalanan"]);
-        var finishBtn = el("button", { type: "button", class: "btn-submit", id: "route-finish" }, [icon("check"), "Selesai Pikap"]);
+        var finishBtn = el("button", { type: "button", class: "btn-submit", id: "route-finish" }, [icon("check"), s.isDemo ? "Selesaikan Penjemputan (Mode Demo)" : "Selesai Pikap"]);
         var arrival = el("p", { class: "route-arrival-note", "aria-live": "polite" });
 
         startBtn.disabled = s.status === "active";
@@ -261,18 +267,23 @@
         els.detail.appendChild(points);
         els.detail.appendChild(error);
         els.detail.appendChild(arrival);
-        els.detail.appendChild(el("div", "route-actions", [startBtn, finishBtn]));
+        els.detail.appendChild(el("div", s.isDemo ? "route-actions is-demo" : "route-actions", [startBtn, finishBtn]));
         updateFinishAvailability();
 
-        input.addEventListener("input", function () {
+        input.addEventListener("input", function () { showPoints(); });
+        function showPoints() {
             input.classList.remove("is-invalid");
             input.removeAttribute("aria-invalid");
             error.hidden = true;
             var tenths = parseTenths(input.value);
             points.textContent = tenths && tenths > 0
-                ? "= " + pointsFor(tenths) + " Waste Points untuk mitra (" + formatKg(tenths) + " × " + plan.pointsPerKg + ")"
+                ? "= " + pointsFor(tenths, s.pointsPerKg).toLocaleString("id-ID") + " Waste Points untuk mitra (" + formatKg(tenths) + " × " + s.pointsPerKg + ")"
                 : "Isi berat untuk melihat Waste Points.";
-        });
+        }
+        if (s.isDemo) {           // berat sudah terisi supaya simulasi cukup satu klik; tetap bisa diubah
+            input.value = formatKg(s.estKg * 10);
+            showPoints();
+        }
 
         startBtn.addEventListener("click", function () { startPickup(s); });
         finishBtn.addEventListener("click", function () { finishPickup(s, input, error); });
@@ -313,12 +324,17 @@
     function run(url, body, onOk, onFail) {
         if (busy) return;
         busy = true;
+        var failed = false;
         document.querySelectorAll(".route-actions button").forEach(function (b) { b.disabled = true; });
         post(url, body)
             .then(function (result) {
                 if (!result) return;
-                if (result.payload.ok) onOk(result.payload);
-                else onFail(result.payload.errors || {});
+                if (result.payload.ok) { onOk(result.payload); return; }
+                // Kartu digambar ulang dulu supaya pesan error tidak ikut terhapus
+                failed = true;
+                busy = false;
+                renderDetail();
+                onFail(result.payload.errors || {});
             })
             .catch(function (error) {
                 showToast(
@@ -328,7 +344,16 @@
                     true
                 );
             })
-            .finally(function () { busy = false; renderDetail(); refreshIcons(); });
+            .finally(function () { busy = false; if (!failed) renderDetail(); refreshIcons(); });
+    }
+
+    function takeDemoPickup() {
+        run(plan.demoTakeUrl, new FormData(), function (payload) {
+            applyPlan(payload.plan, true);
+            showToast(payload.message, false);
+        }, function (errors) {
+            showToast((errors.__all__ || ["Gagal mengambil penjemputan."]).join(" "), true);
+        });
     }
 
     function startPickup(s) {
@@ -346,6 +371,13 @@
             showFieldError(input, errorEl, "Masukkan berat dalam kg dengan maksimal satu angka desimal, contoh 58,6.");
             return;
         }
+        // Berat jauh di atas estimasi ditolak server; selisih yang masih mungkin cukup dikonfirmasi
+        var plausible = tenths <= (s.estKg + 0.5) * 20;
+        if (plausible && tenths > s.estKg * 12.5 && !window.confirm("Berat " + formatKg(tenths) + " kg lebih besar dari estimasi " + s.estKg + " kg. Sudah sesuai timbangan?")) {
+            input.focus();
+            return;
+        }
+
         var body = withPos(new FormData());
         body.append("weight_kg", input.value.trim());
 
@@ -354,20 +386,27 @@
             showToast(payload.message, false);
         }, function (errors) {
             var text = (errors.weight_kg || errors.__all__ || ["Gagal menyimpan."]).join(" ");
-            showFieldError(document.getElementById("route-weight") || input, document.getElementById("route-weight-error") || errorEl, text);
+            var field = document.getElementById("route-weight") || input;
+            field.value = input.value;
+            field.dispatchEvent(new Event("input"));
+            showFieldError(field, document.getElementById("route-weight-error") || errorEl, text);
         });
     }
 
     function updateFinishAvailability() {
         if (!finishButton || !finishStop) return;
-        var distance = userPos && isInsideDepok(userPos.lat, userPos.lng)
+        var distance = userPos && isInServiceArea(userPos.lat, userPos.lng)
             ? meters(userPos, { lat: finishStop.lat, lng: finishStop.lng })
             : null;
-        var arrived = finishStop.status === "active" && distance !== null && distance <= ARRIVAL_RADIUS_M;
+        var arrived = finishStop.status === "active" && (finishStop.isDemo || (distance !== null && distance <= ARRIVAL_RADIUS_M));
         finishButton.disabled = !arrived;
 
-        if (finishStop.status !== "active") {
+        if (finishStop.status !== "active" && finishStop.isDemo) {
+            arrivalNote.textContent = "Mode demo: klik Mulai Perjalanan, lalu penjemputan bisa langsung diselesaikan dari mana saja.";
+        } else if (finishStop.status !== "active") {
             arrivalNote.textContent = "Mulai perjalanan terlebih dahulu; pikap baru bisa diselesaikan setelah tiba di lokasi.";
+        } else if (finishStop.isDemo) {
+            arrivalNote.textContent = "Mode demo: penjemputan bisa langsung diselesaikan tanpa pindah ke lokasi mitra.";
         } else if (distance === null) {
             arrivalNote.textContent = "Aktifkan izin lokasi agar kedatangan di lokasi mitra bisa diverifikasi.";
         } else if (arrived) {
@@ -520,15 +559,14 @@
 
     function initMap() {
         if (!window.L) return;
-        // Peta dikunci ke wilayah Kota Depok (area pilot): tidak bisa digeser atau di-zoom keluar dari sana
+        // Peta dikunci ke wilayah Kota Depok (area pilot), kecuali bila server tidak mengirim batas (mode demo)
         var b = plan.bounds;
-        var depok = [[b.south, b.west], [b.north, b.east]];
-        map = L.map("route-map", {
+        map = L.map("route-map", hasBoundary() ? {
             zoomControl: false,
-            maxBounds: depok,
+            maxBounds: [[b.south, b.west], [b.north, b.east]],
             maxBoundsViscosity: 1.0,
             minZoom: 10
-        }).setView([(b.south + b.north) / 2, (b.west + b.east) / 2], 12);
+        } : { zoomControl: false }).setView([(b.south + b.north) / 2, (b.west + b.east) / 2], 12);
         L.control.zoom({ position: "bottomright" }).addTo(map);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
             maxZoom: 19,
@@ -544,6 +582,8 @@
         window.addEventListener("load", function () { map.invalidateSize(); });
     }
 
+    var CHECK_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
     function pin(label, cls) {
         return L.divIcon({
             className: "route-pin-wrap",
@@ -556,7 +596,7 @@
     function drawMap(fit) {
         if (!map) return;
         layer.clearLayers();
-        L.polygon(plan.boundary, {
+        if (hasBoundary()) L.polygon(plan.boundary, {
             color: "#198754", weight: 2, fillColor: "#198754",
             fillOpacity: 0.04, interactive: false
         }).addTo(layer);
@@ -581,7 +621,7 @@
 
         plan.stops.forEach(function (s) {
             var cls = "is-" + s.status + (s.id === selectedId ? " is-selected" : "");
-            L.marker([s.lat, s.lng], { icon: pin(s.status === "done" ? "✓" : s.order, cls), title: s.name })
+            L.marker([s.lat, s.lng], { icon: pin(s.status === "done" ? CHECK_ICON : s.order, cls), title: s.name })
                 .on("click", function () { selectStop(s.id); })
                 .addTo(layer);
             bounds.push([s.lat, s.lng]);
@@ -632,8 +672,14 @@
     var lastFetch = { time: 0, pos: null };
     var hasAcceptedPosition = false;
 
-    function isInsideDepok(lat, lng) {
-        var ring = plan.boundary || [];
+    function hasBoundary() {
+        return (plan.boundary || []).length > 2;
+    }
+
+    // Tanpa batas wilayah (mode demo), semua titik dianggap di dalam area layanan
+    function isInServiceArea(lat, lng) {
+        if (!hasBoundary()) return true;
+        var ring = plan.boundary;
         var inside = false;
         for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
             var a = ring[i], b = ring[j];
@@ -673,11 +719,11 @@
             lng: position.coords.longitude,
             accuracy: position.coords.accuracy
         };
-        var insideDepok = isInsideDepok(userPos.lat, userPos.lng);
-        var firstAcceptedPosition = insideDepok && !hasAcceptedPosition;
+        var insideArea = isInServiceArea(userPos.lat, userPos.lng);
+        var firstAcceptedPosition = insideArea && !hasAcceptedPosition;
         var previousOrigin = plan.origin;
 
-        if (insideDepok) {
+        if (insideArea) {
             hasAcceptedPosition = true;
             geoNote = "";
             plan.locationNote = "";
@@ -739,6 +785,7 @@
 
     initMap();
     initDuty();
+    if (els.demoTake) els.demoTake.addEventListener("click", takeDemoPickup);
     /* Di layar kecil, ringkasan dan pesan posisi diketuk untuk dibuka atau ditutup */
     function initOverlayToggles() {
         [els.summary, els.mapMsg].forEach(function (node) {

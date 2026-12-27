@@ -33,7 +33,7 @@ def _weight_item(log):
         "collected_at": log.collected_at.isoformat(),
         "weight_kg": float(log.weight_kg),
         "notes": log.notes,
-        "points": points_for(log.weight_kg),
+        "points": log.points,
     }
 
 
@@ -41,7 +41,7 @@ def recap(request):
     filters = parse_filters(request.GET, timezone.localdate())
     # Rekap hanya menampilkan timbangan yang dibuat saat pickup kurir selesai.
     queryset = apply_filters(
-        WeightLog.objects.filter(
+        WeightLog.objects.select_related("pickup_schedule").filter(
             pickup_schedule__status="COMPLETED",
             pickup_schedule__courier_assignment__courier=request.user,
         ),
@@ -122,7 +122,7 @@ def profile_photo(request):
     courier.profile_photo = form.cleaned_data["profile_photo"]
     courier.save(update_fields=["profile_photo"])
     if previous and previous.name != courier.profile_photo.name:
-        previous.delete(save=False)
+        previous.storage.delete(previous.name)
     return JsonResponse({"ok": True, "photo_url": courier.profile_photo.url})
 
 
@@ -132,7 +132,7 @@ def password(request):
         return _error(errors_to_dict(form))
     from django.contrib.auth import update_session_auth_hash
     user = form.save()
-    update_session_auth_hash(request._request, user)
+    update_session_auth_hash(request, user)
     return JsonResponse({"ok": True, "message": "Kata sandi berhasil diganti."})
 
 

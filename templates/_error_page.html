@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Ada kendala{% endblock title %} | GreenLoop</title>
+    <link rel="icon" href="{% static 'img/Logo_Mark.png' %}">
+    <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+    <style>
+        body { display: grid; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; place-items: center; color: #14532d; background: #f5f7f2; }
+        main { max-width: 440px; text-align: center; }
+        img { width: 88px; }
+        h1 { margin: 16px 0 8px; font-size: 26px; line-height: 1.3; }
+        p { margin: 0 0 24px; color: #4b6355; font-size: 15px; line-height: 1.6; }
+        a { display: inline-block; padding: 12px 24px; border-radius: 12px; color: #fff; background: #14532d; font-size: 14px; font-weight: 600; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <main>
+        <img src="{% static 'img/Logo_Mark.png' %}" alt="GreenLoop">
+        <h1>{% block heading %}{% endblock heading %}</h1>
+        <p>{% block message %}{% endblock message %}</p>
+        <a href="/">Kembali ke Beranda</a>
+    </main>
+</body>
+</html>

@@ -955,7 +955,7 @@ class RewardApiTests(WasteRewardTestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data['balance'], 2430)
-        self.assertEqual(data['points_per_kg'], 5)
+        self.assertEqual(data['points_per_kg'], 6)
         self.assertEqual(data['membership_tier'], 'Silver')
         self.assertEqual(data['membership']['next_tier'], 'Gold')
         self.assertEqual(data['membership']['points_to_next'], 570)
@@ -1390,3 +1390,136 @@ class RewardApiThrottleTests(WasteRewardTestCase):
         ]
         self.assertEqual(set(statuses[:30]), {404})
         self.assertEqual(statuses[30], 429)
+
+
+class TierBenefitTests(WasteRewardTestCase):
+    """Benefit level: tarif poin per kg dan voucher khusus level."""
+
+    def setUp(self):
+        super().setUp()
+        self.mitra = self.make_user('mitra-benefit')
+
+    def make_tier_voucher(self, min_tier, **kwargs):
+        voucher = self.make_voucher(**kwargs)
+        voucher.min_tier = min_tier
+        voucher.save(update_fields=('min_tier',))
+        return voucher
+
+    def test_higher_tier_earns_more_points_per_kg(self):
+        for earned, expected in ((0, 50), (1000, 60), (3000, 70), (5000, 80)):
+            with self.subTest(earned=earned):
+                user = self.make_user(f'mitra-rate-{earned}')
+                if earned:
+                    self.add_points(user, earned, f'PK-RATE-{earned}')
+                entry = award_verified_pickup(user, '10', f'PK-NEXT-{earned}')
+                self.assertEqual(entry.points_delta, expected)
+                self.assertEqual(entry.balance_after, earned + expected)
+
+    def test_new_rate_starts_after_the_pickup_that_levels_up(self):
+        self.add_points(self.mitra, 990)
+
+        levelling = award_verified_pickup(self.mitra, '10', 'PK-LEVEL-UP')
+        following = award_verified_pickup(self.mitra, '10', 'PK-AFTER')
+
+        self.assertEqual(levelling.points_delta, 50)
+        self.assertEqual(following.points_delta, 60)
+        self.assertNotIn('bonus', levelling.description)
+        self.assertIn('bonus level 6 poin/kg', following.description)
+
+    def test_retry_after_level_up_keeps_original_points(self):
+        first = award_verified_pickup(self.mitra, '200', 'PK-SAME')
+        retry = award_verified_pickup(self.mitra, '200', 'PK-SAME')
+
+        self.assertEqual(first.pk, retry.pk)
+        self.assertEqual(retry.points_delta, 1000)
+
+    def test_redeeming_does_not_lower_the_rate(self):
+        self.add_points(self.mitra, 1000)
+        redeem_voucher(self.mitra, self.make_voucher(points_cost=900).pk)
+
+        entry = award_verified_pickup(self.mitra, '10', 'PK-AFTER-REDEEM')
+
+        self.assertEqual(entry.points_delta, 60)
+
+    def test_tier_voucher_is_refused_below_its_level(self):
+        voucher = self.make_tier_voucher('Gold', points_cost=100)
+        self.add_points(self.mitra, 2999)
+        self.client.force_login(self.mitra)
+
+        api = self.client.post(f'/api/rewards/redeem/{voucher.pk}/')
+        web = self.client.post(
+            reverse('waste_reward:redeem', args=[voucher.pk]),
+            headers={'x-requested-with': 'XMLHttpRequest'},
+        )
+
+        self.assertEqual(api.status_code, 403)
+        self.assertIn('level Gold', api.json()['detail'])
+        self.assertEqual(web.status_code, 409)
+        self.assertIn('level Gold', web.json()['error'])
+        self.assertEqual(get_balance(self.mitra), 2999)
+        self.assertFalse(UserVoucher.objects.exists())
+
+    def test_tier_voucher_opens_at_its_level_and_above(self):
+        voucher = self.make_tier_voucher('Gold', points_cost=100)
+        for earned in (3000, 5000):
+            with self.subTest(earned=earned):
+                user = self.make_user(f'mitra-open-{earned}')
+                self.add_points(user, earned, f'PK-OPEN-{earned}')
+                self.assertEqual(redeem_voucher(user, voucher.pk).points_spent, 100)
+
+    def test_api_exposes_rate_benefits_and_locked_vouchers(self):
+        self.add_points(self.mitra, 1500)
+        silver = self.make_tier_voucher('Silver', points_cost=100)
+        gold = self.make_tier_voucher('Gold', points_cost=100)
+        self.client.force_login(self.mitra)
+
+        data = self.client.get('/api/rewards/').json()
+
+        self.assertEqual(data['points_per_kg'], 6)
+        self.assertEqual(
+            [(row['tier'], row['threshold'], row['points_per_kg']) for row in data['tier_benefits']],
+            [('Bronze', 0, 5), ('Silver', 1000, 6), ('Gold', 3000, 7), ('Platinum', 5000, 8)],
+        )
+        vouchers = {row['id']: row for row in data['vouchers']}
+        self.assertFalse(vouchers[silver.pk]['tier_locked'])
+        self.assertTrue(vouchers[silver.pk]['can_redeem'])
+        self.assertTrue(vouchers[gold.pk]['tier_locked'])
+        self.assertFalse(vouchers[gold.pk]['can_redeem'])
+        self.assertEqual(vouchers[gold.pk]['min_tier'], 'Gold')
+
+    def test_dashboard_shows_benefits_and_locked_voucher(self):
+        self.add_points(self.mitra, 1500)
+        self.make_tier_voucher('Gold', points_cost=100)
+        self.client.force_login(self.mitra)
+
+        response = self.client.get(reverse('waste_reward:dashboard'))
+
+        self.assertEqual(response.context['points_per_kg'], 6)
+        self.assertContains(response, 'Benefit Tiap Level')
+        self.assertContains(response, 'data-tier-locked="Gold"')
+        self.assertContains(response, 'Terkunci')
+
+    def test_level_requirement_is_only_valid_for_mitra_vouchers(self):
+        admin_user = User.objects.create_superuser('admin-tier', password='test-password')
+        self.client.force_login(admin_user)
+        payload = {
+            'code': 'khusus-gold', 'title': 'Khusus Gold', 'kind': 'discount',
+            'target': 'all', 'min_tier': 'Gold', 'value_label': 'Rp 25.000',
+            'points_cost': 300, 'minimum_subtotal': 100000, 'valid_days': 30,
+            'sort_order': 0, 'is_active': True, 'description': '',
+        }
+
+        api = self.client.post(
+            '/api/rewards/admin/vouchers/', payload, content_type='application/json',
+        )
+        web = self.client.post(reverse('waste_reward:create_voucher'), payload)
+        self.assertEqual(api.status_code, 400)
+        self.assertIn('min_tier', api.json())
+        self.assertEqual(web.status_code, 400)
+        self.assertIn('min_tier', web.json()['errors'])
+
+        created = self.client.post(
+            reverse('waste_reward:create_voucher'), {**payload, 'target': 'mitra'},
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json()['voucher']['min_tier_display'], 'Gold ke atas')

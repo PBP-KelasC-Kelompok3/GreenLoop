@@ -8,6 +8,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Avg, Count, F, FloatField, IntegerField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
@@ -19,6 +20,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import can_manage_greenloop
+from media_storage.links import absolute_media_url
+from scheduling.demo_mode import demo_mode_enabled
 from waste_reward.models import UserVoucher
 from waste_reward.services import VoucherUnavailable, apply_voucher_at_checkout
 
@@ -27,6 +30,7 @@ from .models import CartItem, CheckoutPromotion, Order, OrderItem, OrderReview, 
 from .services import (
     ServiceError,
     calculate_shipping as get_shipping_options,
+    cancel_payment,
     create_snap_token,
     fetch_transaction_status,
     geocode_address,
@@ -175,7 +179,7 @@ def katalog_page(request):
 @login_required
 def admin_products_page(request):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Halaman ini hanya untuk Admin.")
+        raise PermissionDenied("Halaman ini hanya untuk Admin.")
     products = Product.objects.order_by("name")
     product_rows = [{"product": product, "form": ProductForm(instance=product)} for product in products]
     return render(request, "catalog/admin_products.html", {
@@ -231,7 +235,7 @@ def delete_admin_product(request, product_id):
 
 def catalog_preview(request):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Pratinjau katalog ini hanya tersedia untuk Admin.")
+        raise PermissionDenied("Pratinjau katalog ini hanya tersedia untuk Admin.")
     return render(request, "catalog/admin_preview.html", _page_context(
         request,
         is_admin=True,
@@ -243,7 +247,7 @@ def catalog_preview(request):
 
 def product_detail_preview(request, product_id):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Pratinjau produk ini hanya tersedia untuk Admin.")
+        raise PermissionDenied("Pratinjau produk ini hanya tersedia untuk Admin.")
     product = get_object_or_404(Product, pk=product_id)
     return render(request, "catalog/admin_preview_detail.html", _page_context(
         request,
@@ -286,7 +290,9 @@ def product_detail(request, product_id):
 @login_required
 def cart_page(request):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Silakan masuk sebagai konsumen atau Mitra untuk berbelanja.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Silakan masuk sebagai konsumen atau Mitra untuk berbelanja.")
     cart = _cart(request)
     return render(request, "catalog/cart.html", _page_context(request, **cart))
 
@@ -294,7 +300,9 @@ def cart_page(request):
 @login_required
 def checkout_page(request):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Silakan masuk sebagai konsumen atau Mitra untuk checkout.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Silakan masuk sebagai konsumen atau Mitra untuk checkout.")
     cart = _cart(request)
     if not cart["items"]:
         messages.info(request, "Tambahkan produk ke keranjang sebelum checkout.")
@@ -321,10 +329,19 @@ def checkout_page(request):
     ))
 
 
+def _delivery_simulation_enabled():
+    return settings.DEBUG or demo_mode_enabled()
+
+
+def _payment_simulation_enabled():
+    """Hanya di mode demo dengan Midtrans sandbox; uang sungguhan tidak pernah disimulasikan."""
+    return demo_mode_enabled() and not settings.MIDTRANS_IS_PRODUCTION
+
+
 @login_required
 def admin_orders_page(request):
     if not _is_catalog_admin(request.user):
-        return HttpResponseForbidden("Halaman ini hanya untuk Admin.")
+        raise PermissionDenied("Halaman ini hanya untuk Admin.")
     orders = Order.objects.select_related("user").prefetch_related("items__product").order_by("-created_at")
     for order in orders:
         if order.status == "PAID":
@@ -342,7 +359,7 @@ def admin_orders_page(request):
             order.next_admin_status = ""
         order.next_admin_label = dict(Order.STATUS_CHOICES).get(order.next_admin_status, "")
     return render(request, "catalog/admin_orders.html", _page_context(
-        request, orders=orders, allow_delivery_simulation=settings.DEBUG,
+        request, orders=orders, allow_delivery_simulation=_delivery_simulation_enabled(),
     ))
 
 
@@ -377,26 +394,25 @@ def admin_orders_api(request):
 @login_required
 @require_POST
 def simulate_admin_order_delivery_api(request, order_id):
-    """Mark a courier order delivered for the local coursework simulation."""
+    """Mark a courier order delivered without a real carrier scan (demo mode)."""
     if not _is_catalog_admin(request.user):
         return HttpResponseForbidden("Hanya Admin yang dapat menjalankan simulasi pengiriman.")
-    if not settings.DEBUG:
-        return JsonResponse({"detail": "Simulasi pengiriman hanya aktif di lingkungan proyek."}, status=403)
+    if not _delivery_simulation_enabled():
+        return JsonResponse({"detail": "Simulasi pengiriman hanya aktif di mode demo."}, status=403)
 
     order = get_object_or_404(Order, order_id=order_id)
     if order.payment_status != Order.PaymentStatus.PAID:
         return JsonResponse({"detail": "Pesanan harus sudah dibayar sebelum status pengiriman disimulasikan."}, status=409)
     if order.fulfillment_method == Order.FulfillmentMethod.SELF_PICKUP:
         return JsonResponse({"detail": "Pesanan ambil sendiri tidak memiliki status ekspedisi."}, status=409)
-    if not order.tracking_number:
-        return JsonResponse({"detail": "Masukkan nomor resi simulasi terlebih dahulu."}, status=409)
     if order.status not in {"COURIER_BOOKED", "SHIPPED", "DELIVERED"}:
         return JsonResponse({"detail": "Pesanan belum siap diserahkan ke ekspedisi."}, status=409)
 
     if order.status != "DELIVERED" or not order.tracking_simulated:
         order.status = "DELIVERED"
         order.tracking_simulated = True
-        order.save(update_fields=["status", "tracking_simulated"])
+        order.tracking_number = order.tracking_number or f"DEMO-{order.pk:06d}"
+        order.save(update_fields=["status", "tracking_simulated", "tracking_number"])
     return JsonResponse({
         "detail": "Simulasi selesai: pesanan ditandai terkirim dan diterima.",
         "status": order.status,
@@ -503,7 +519,9 @@ def submit_order_review(request, order_id):
 @login_required
 def orders_page(request):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Halaman pesanan hanya untuk konsumen dan Mitra.")
     orders = Order.objects.filter(user=request.user).prefetch_related("items").select_related("review").order_by("-created_at")
     return render(request, "catalog/orders.html", _page_context(request, orders=orders))
 
@@ -511,7 +529,9 @@ def orders_page(request):
 @login_required
 def order_tracking(request, order_id):
     if not _can_shop(request.user):
-        return redirect("admin_dashboard") if _is_catalog_admin(request.user) else HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+        if _is_catalog_admin(request.user):
+            return redirect("admin_dashboard")
+        raise PermissionDenied("Halaman pesanan hanya untuk konsumen dan Mitra.")
     order = get_object_or_404(
         Order.objects.prefetch_related("items"),
         order_id=order_id,
@@ -524,7 +544,7 @@ def order_tracking(request, order_id):
             ("Pesanan dibuat", True, "bag"),
             ("Pembayaran berhasil", order.payment_status == Order.PaymentStatus.PAID, "payment"),
             ("Pesanan dikemas", packed, "package"),
-            ("Siap diambil Mitra", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "store"),
+            ("Siap diambil", order.status in ("READY_FOR_PICKUP", "PICKED_UP"), "store"),
             ("Sudah diambil", order.status == "PICKED_UP", "check"),
         ]
     else:
@@ -545,6 +565,7 @@ def order_tracking(request, order_id):
         request,
         order=order,
         steps=steps,
+        allow_payment_simulation=_payment_simulation_enabled(),
         show_payment_celebration=(request.GET.get("celebration") == "1" and order.payment_status == Order.PaymentStatus.PAID),
     ))
 
@@ -627,7 +648,7 @@ def get_products(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.image else None),
+            "image_url": (absolute_media_url(request, reverse("katalog:product_image", args=[product.pk])) if product.has_photo else None),
             "price": _unit_price(request.user, product),
             "stock": product.stock,
             "weight_grams": product.weight_grams,
@@ -674,7 +695,7 @@ def get_cart(request):
             "name": product.name,
             "category": product.category,
             "description": product.description,
-            "image_url": (request.build_absolute_uri(reverse("katalog:product_image", args=[product.pk])) if product.image else None),
+            "image_url": (absolute_media_url(request, reverse("katalog:product_image", args=[product.pk])) if product.has_photo else None),
             "unit_price": line["unit_price"],
             "quantity": line["quantity"],
             "line_total": line["line_total"],
@@ -978,8 +999,12 @@ def create_order(request):
                 product.stock -= line["quantity"]
                 product.save(update_fields=["stock"])
             OrderItem.objects.bulk_create(order_items)
-            order.snap_token = create_snap_token(order)
-            order.save(update_fields=["snap_token"])
+            if order.total_amount > 0:
+                order.snap_token = create_snap_token(order)
+                order.save(update_fields=["snap_token"])
+            else:
+                # Midtrans menolak transaksi Rp0; voucher sudah menutup seluruh tagihan.
+                _apply_payment_status(order, {"transaction_status": "settlement"})
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=502)
     except (VoucherUnavailable, ValueError) as error:
@@ -1005,7 +1030,8 @@ def create_order(request):
         "order_url": reverse("katalog:order_tracking", args=[order.order_id]),
         "refresh_payment_url": reverse("katalog:refresh_order_payment", args=[order.order_id]),
         "snap_token": order.snap_token,
-        "snap_url": snap_redirect_url(order.snap_token),
+        "snap_url": snap_redirect_url(order.snap_token) if order.snap_token else "",
+        "paid": order.payment_status == Order.PaymentStatus.PAID,
         "total_amount": order.total_amount,
     }, status=201)
 
@@ -1188,6 +1214,48 @@ def refresh_order_payment(request, order_id):
 
 
 @login_required
+@require_POST
+def simulate_order_payment(request, order_id):
+    """Tandai pesanan milik pembeli lunas tanpa membuka Midtrans (mode demo)."""
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+    if not _payment_simulation_enabled():
+        return JsonResponse({"error": "Simulasi pembayaran hanya aktif di mode demo."}, status=403)
+    with transaction.atomic():
+        order = get_object_or_404(
+            Order.objects.select_for_update(), order_id=order_id, user=request.user,
+        )
+        if order.payment_status == Order.PaymentStatus.PENDING and order.status == "PENDING":
+            _apply_payment_status(order, {"transaction_status": "settlement"})
+    if order.payment_status != Order.PaymentStatus.PAID:
+        return JsonResponse({"error": "Pesanan ini sudah tidak bisa dibayar."}, status=409)
+    return JsonResponse({"payment_status": order.payment_status, "status": order.status})
+
+
+@login_required
+@require_POST
+def cancel_order(request, order_id):
+    """Pembeli membatalkan pesanan yang belum dibayar; stok dan voucher dikembalikan."""
+    if not _can_shop(request.user):
+        return HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
+    order = get_object_or_404(Order, order_id=order_id, user=request.user)
+    if order.payment_status == Order.PaymentStatus.PENDING and order.status == "PENDING":
+        try:
+            payload = cancel_payment(order)
+        except ServiceError as error:
+            return JsonResponse({"error": str(error)}, status=502)
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=order.pk)
+            if order.payment_status == Order.PaymentStatus.PENDING:
+                _apply_payment_status(order, payload)
+    if order.status != "CANCELLED":
+        return JsonResponse(
+            {"error": "Pesanan sudah dibayar atau diproses, jadi tidak bisa dibatalkan."}, status=409,
+        )
+    return JsonResponse({"payment_status": order.payment_status, "status": order.status})
+
+
+@login_required
 @require_GET
 def track_order_api(request, order_id):
     is_admin = _is_catalog_admin(request.user)
@@ -1246,8 +1314,14 @@ def get_orders(request):
     if not _can_shop(request.user):
         return HttpResponseForbidden("Halaman pesanan hanya untuk konsumen dan Mitra.")
     orders = Order.objects.filter(user=request.user).prefetch_related("items").order_by("-created_at")
+    can_simulate_payment = _payment_simulation_enabled()
     data = [{
         "order_id": order.order_id,
+        "can_simulate_payment": (
+            can_simulate_payment
+            and order.payment_status == Order.PaymentStatus.PENDING
+            and order.status == "PENDING"
+        ),
         "amount": order.total_amount,
         "status": order.get_status_display(),
         "status_code": order.status,

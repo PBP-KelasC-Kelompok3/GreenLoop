@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from courier.models import WeightLog, points_for
 from courier.views import RECAP_PAGE_SIZE
+from scheduling.models import PickupSchedule
 
 from .helpers import PLAIN_STATIC, make_approved_courier, make_user
 
@@ -176,6 +177,20 @@ class UpdateWeightLogTests(RecapTestBase):
         self.assertIn("weight_kg", res.json()["errors"])
         log.refresh_from_db()
         self.assertEqual(log.weight_kg, Decimal("10.0"))
+
+    def test_weight_from_a_pickup_is_locked(self):
+        pickup = PickupSchedule.objects.create(
+            mitra=make_user("mitra_rekap", role="mitra"), estimated_weight=10,
+            pickup_date=timezone.localdate(), pickup_time_slot="08:00 - 10:00 WIB", status="COMPLETED",
+        )
+        log = make_log(self.user, "Kafe", "10.0")
+        WeightLog.objects.filter(pk=log.pk).update(pickup_schedule=pickup)
+        res = self.update(log.pk, weight_kg="99")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("weight_kg", res.json()["errors"])
+        self.assertEqual(self.update(log.pk, weight_kg="10", notes="catatan baru").status_code, 200)
+        log.refresh_from_db()
+        self.assertEqual((log.weight_kg, log.notes), (Decimal("10.0"), "catatan baru"))
 
     def test_owner_cannot_be_changed_by_update(self):
         log = make_log(self.user)

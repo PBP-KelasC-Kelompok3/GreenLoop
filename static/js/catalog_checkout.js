@@ -1,4 +1,4 @@
-﻿
+
 const checkoutConfig = JSON.parse(document.getElementById('checkoutConfig').textContent);
 const checkoutForm = document.getElementById('checkoutForm');
 const csrf = checkoutForm.querySelector('[name=csrfmiddlewaretoken]').value;
@@ -21,6 +21,13 @@ const voucherHint = document.getElementById('voucherHint');
 const promotionByCode = new Map();
 let voucherQuote = null;
 let voucherPreviewTimer = null;
+
+// "20000" -> "Rp 20.000"; label yang sudah lengkap ("15%") tidak diubah.
+function voucherValue(label) {
+    const text = String(label ?? '').trim();
+    if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) return text;
+    return `Rp ${Number(text.replaceAll('.', '')).toLocaleString('id-ID')}`;
+}
 
 async function loadPromotions() {
     try {
@@ -60,7 +67,7 @@ async function loadConsumerVouchers() {
         if (!response.ok) throw new Error(data.detail || 'Voucher konsumen tidak dapat dimuat.');
         (data.results || []).forEach(voucher => {
             const option = new Option('', voucher.code);
-            option.textContent = `${voucher.title} - ${voucher.value_label}${voucher.is_eligible ? '' : ` (minimal Rp ${Number(voucher.minimum_subtotal).toLocaleString('id-ID')})`}`;
+            option.textContent = `${voucher.title} - ${voucherValue(voucher.value_label)}${voucher.is_eligible ? '' : ` (minimal Rp ${Number(voucher.minimum_subtotal).toLocaleString('id-ID')})`}`;
             option.disabled = !voucher.is_eligible;
             voucherSelect.add(option);
         });
@@ -140,7 +147,7 @@ async function loadShippingOptions(destinationId) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Ongkir tidak dapat dihitung.');
         if (!data.options.length) { container.innerHTML = '<p class="shipping-placeholder">Belum ada kurir untuk tujuan ini.</p>'; return; }
-        container.innerHTML = data.options.map((option, index) => `<label class="shipping-option"><input type="radio" name="shippingChoice" value="${index}"><span class="shipping-radio"></span><strong>${option.courier_name} <small>${option.courier_code.toUpperCase()}</small></strong><span class="shipping-service">${option.service}<small>${option.etd ? `Estimasi ${option.etd}` : ''}</small></span><b>Rp ${Number(option.cost).toLocaleString('id-ID')}</b></label>`).join('');
+        container.innerHTML = data.options.map((option, index) => `<label class="shipping-option"><input type="radio" name="shippingChoice" value="${index}"><span class="shipping-radio"></span><strong>${option.courier_name} <small>${option.courier_code.toUpperCase()}</small></strong><span class="shipping-service">${option.service}<small>${option.etd ? `Estimasi ${option.etd.replace(/\s*\bdays?\b/i, ' hari')}` : ''}</small></span><b>Rp ${Number(option.cost).toLocaleString('id-ID')}</b></label>`).join('');
         container.querySelectorAll('input[name=shippingChoice]').forEach((radio, index) => radio.addEventListener('change', () => {
             selectedShipping = data.options[index];
             document.getElementById('courierCode').value = selectedShipping.courier_code;
@@ -191,6 +198,7 @@ checkoutForm.addEventListener('submit', async event => {
         const data = await readCheckoutResponse(response);
         if (!response.ok) throw new Error(data.error || 'Pesanan gagal dibuat.');
         document.getElementById('checkoutTotal').textContent = 'Rp ' + Number(data.total_amount).toLocaleString('id-ID');
+        if (data.paid) { window.location.href = `${data.order_url}?celebration=1`; return; }
         if (!window.snap) { window.location.href = data.order_url; return; }
         window.snap.pay(data.snap_token, {
             onSuccess: async () => {

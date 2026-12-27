@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from .demo_mode import demo_mode_enabled
 from .models import PickupSchedule, MitraProfile
 from .forms import MitraProfileForm, PickupScheduleForm
 from django.db.models import Sum
@@ -18,7 +19,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 from waste_reward.services import get_balance, get_lifetime_points
 from waste_reward.models import RewardTransaction
-from waste_reward.points import POINTS_PER_KILOGRAM, membership_progress, membership_tier
+from waste_reward.points import POINTS_PER_KG_BY_TIER, membership_progress, membership_tier
 from greenloop.impact import estimate_co2e_avoided
 from accounts.permissions import can_manage_greenloop
 from .schedule_rules import (
@@ -85,11 +86,10 @@ def mitra_dashboard(request):
     lifetime_points = get_lifetime_points(request.user)
 
     # 5. Penjemputan Terdekat
-    next_pickup = (
-        user_pickups.filter(status__in=['PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS'])
-        .order_by('pickup_date')
-        .first()
+    active_pickups = user_pickups.filter(
+        status__in=['PENDING', 'APPROVED', 'SCHEDULED', 'IN_PROGRESS']
     )
+    next_pickup = active_pickups.order_by('pickup_date').first()
     latest_pickup = user_pickups.first()
     cancelled_pickup_notice = (
         latest_pickup
@@ -116,7 +116,8 @@ def mitra_dashboard(request):
     next_tier = membership['next_tier'] if not membership['is_max_level'] else 'Max Level'
     target_points = membership['next_threshold']
     points_needed = membership['points_to_next']
-    kg_needed = round(points_needed / POINTS_PER_KILOGRAM, 1)
+    points_per_kg = POINTS_PER_KG_BY_TIER[current_tier]
+    kg_needed = round(points_needed / points_per_kg, 1)
     level_progress_pct = membership['progress']
 
     # 8. Agregasi Grafik 8 Minggu Terakhir
@@ -137,14 +138,14 @@ def mitra_dashboard(request):
         weekly_data.append(float(sum_weight))
 
     context = {
-        'pickups': user_pickups,
+        'active_pickups': active_pickups[:2],
         'total_waste': total_waste,
         'pickups_this_month': pickups_this_month,
         'co2_saved': co2_saved,
         'user_points': calculated_points,
         'user_points_display': f'{calculated_points:,}'.replace(',', '.'),
         'membership_points_display': f'{lifetime_points:,}'.replace(',', '.'),
-        'points_per_kg': POINTS_PER_KILOGRAM,
+        'points_per_kg': points_per_kg,
         'weekly_labels': json.dumps(weekly_labels),
         'weekly_data': json.dumps(weekly_data),
         'title': 'Dashboard Mitra',
@@ -166,13 +167,13 @@ def create_pickup(request):
     if request.method == 'POST':
         form = PickupScheduleForm(request.POST, request.FILES)
         if form.is_valid():
-            from courier.maps import in_depok
+            from courier.maps import in_service_area
             location = MitraProfile.objects.filter(user=request.user).first()
             if (
                 location is None
                 or location.latitude is None
                 or location.longitude is None
-                or not in_depok(location.latitude, location.longitude)
+                or not in_service_area(location.latitude, location.longitude)
             ):
                 if request.headers.get('HX-Request') == 'true':
                     return _ajax_feedback(
@@ -183,7 +184,7 @@ def create_pickup(request):
                     )
                 messages.error(
                     request,
-                    'Atur titik lokasi usaha di Kota Depok pada Profil sebelum mengajukan penjemputan.',
+                    'Atur titik lokasi usaha pada Profil sebelum mengajukan penjemputan.',
                 )
                 return redirect('mitra_profile')
             raw_waste_types = request.POST.get('waste_types')
@@ -260,7 +261,7 @@ def edit_pickup(request, pickup_id):
     try:
       if time_slot not in valid_slots:
         raise ValidationError('Slot waktu penjemputan tidak valid.')
-      validate_pickup_window(pickup_date, time_slot)
+      validate_pickup_window(pickup_date, time_slot, demo=demo_mode_enabled())
     except ValidationError as error:
       if request.headers.get('HX-Request') == 'true':
         return _ajax_feedback(request, error.messages[0], level='error', status=422)
@@ -502,18 +503,22 @@ def mitra_profile(request):
         lat_raw = request.POST.get('latitude', '').strip()
         lng_raw = request.POST.get('longitude', '').strip()
         map_valid = True
+        invalid_point = (
+            'Titik lokasi tidak valid.' if demo_mode_enabled()
+            else 'Pilih titik lokasi di dalam Kota Depok.'
+        )
 
         if lat_raw and lng_raw:
             try:
                 lat, lng = float(lat_raw), float(lng_raw)
-                from courier.maps import in_depok
-                if -90 <= lat <= 90 and -180 <= lng <= 180 and in_depok(lat, lng):
+                from courier.maps import in_service_area
+                if in_service_area(lat, lng):
                     profile.latitude = lat
                     profile.longitude = lng
                     profile.location_locked = True   # lokasi jadi permanen
                 else:
                     if not is_htmx:
-                        messages.error(request, 'Pilih titik lokasi di dalam Kota Depok.')
+                        messages.error(request, invalid_point)
                     map_valid = False
                     lat_raw = lng_raw = ''
             except ValueError:
@@ -529,7 +534,7 @@ def mitra_profile(request):
         if not map_valid and is_htmx:
             return _ajax_feedback(
                 request,
-                'Tentukan titik lokasi yang valid di dalam Kota Depok.',
+                invalid_point,
                 level='error',
                 status=422,
             )
@@ -569,11 +574,11 @@ def mitra_profile(request):
         ).aggregate(Sum('points_delta'))['points_delta__sum'] or 0
     )
     current_tier = membership_tier(get_lifetime_points(request.user))
-    from courier.maps import DEPOK_BOUNDS, DEPOK_BOUNDARY, in_depok
-    has_depok_location = (
+    from courier.maps import DEPOK_BOUNDS, in_service_area, service_boundary
+    has_valid_location = (
         profile.latitude is not None
         and profile.longitude is not None
-        and in_depok(profile.latitude, profile.longitude)
+        and in_service_area(profile.latitude, profile.longitude)
     )
 
     context = {
@@ -585,11 +590,11 @@ def mitra_profile(request):
         'membership_tier': current_tier,
         'co2e_dicegah': estimate_co2e_avoided(total_limbah),
         'map_data': {
-            'lat': profile.latitude if has_depok_location else None,
-            'lng': profile.longitude if has_depok_location else None,
+            'lat': profile.latitude if has_valid_location else None,
+            'lng': profile.longitude if has_valid_location else None,
             'locked': profile.location_locked,
             'bounds': DEPOK_BOUNDS,
-            'boundary': DEPOK_BOUNDARY,
+            'boundary': service_boundary(),
         },
     }
     return render(request, 'scheduling/mitra_profile.html', context)
@@ -626,7 +631,7 @@ def update_mitra_profile_photo(request):
     profile.profile_photo = cleaned_photo
     profile.save(update_fields=['profile_photo'])
     if previous_photo and previous_photo.name != profile.profile_photo.name:
-        previous_photo.delete(save=False)
+        previous_photo.storage.delete(previous_photo.name)
 
     return JsonResponse({'ok': True, 'photo_url': profile.profile_photo.url})
 

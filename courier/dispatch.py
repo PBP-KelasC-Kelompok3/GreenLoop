@@ -4,9 +4,10 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
+from scheduling.demo_mode import demo_mode_enabled
 from scheduling.models import MitraProfile, PickupSchedule
 
-from .maps import haversine_m, in_depok
+from .maps import haversine_m, in_service_area
 from .models import CourierAssignment, CourierProfile
 
 
@@ -67,12 +68,17 @@ def _eligible_profiles():
 
 
 def _candidate_load(profile, pickup):
+    demo = demo_mode_enabled()
+    statuses = ROUTE_PICKUP_STATUSES
+    if demo:
+        # Demo bisa diulang: pickup demo yang sudah selesai tidak memakan kuota rute.
+        statuses = ("SCHEDULED", "IN_PROGRESS")
     assignments = list(
         CourierAssignment.objects.filter(
             courier=profile.user,
             pickup_schedule__pickup_date=pickup.pickup_date,
             pickup_schedule__pickup_time_slot=pickup.pickup_time_slot,
-            pickup_schedule__status__in=ROUTE_PICKUP_STATUSES,
+            pickup_schedule__status__in=statuses,
         ).exclude(pickup_schedule_id=pickup.pk)
         .select_related("pickup_schedule__mitra")
     )
@@ -85,7 +91,8 @@ def _candidate_load(profile, pickup):
         for row in assignments
     )
     capacity_kg = VEHICLE_CAPACITY_KG[profile.vehicle_type]
-    if (
+    # Batas titik dan muatan rute tidak menghentikan orang yang sedang mencoba demo.
+    if not demo and (
         len(assignments) >= MAX_PICKUPS_PER_ROUTE
         or load_kg + float(pickup.estimated_weight) > capacity_kg
     ):
@@ -101,7 +108,7 @@ def _choose_courier(pickup):
         or profile.longitude is None
     ):
         return None, "missing_location"
-    if not in_depok(profile.latitude, profile.longitude):
+    if not in_service_area(profile.latitude, profile.longitude):
         return None, "outside_area"
 
     requested_rank = PICKUP_VEHICLE_RANK.get(pickup.armada)
@@ -166,7 +173,7 @@ def _choose_courier(pickup):
                 )
                 route_distances.append(distance)
 
-        if assignments and (
+        if assignments and not demo_mode_enabled() and (
             not route_locations_complete
             or any(distance > NEARBY_PICKUP_RADIUS_M for distance in route_distances)
         ):
@@ -175,7 +182,7 @@ def _choose_courier(pickup):
             continue
 
         vehicle_rank = COURIER_VEHICLE_RANK[courier_profile.vehicle_type]
-        if assignments:
+        if assignments and not demo_mode_enabled():
             # Prioritaskan penggabungan rute dekat, lalu kapasitas rute terendah.
             score = (0, max(route_distances), current_load / capacity,
                      len(assignments), vehicle_rank, courier_profile.user_id)
@@ -191,6 +198,36 @@ def _choose_courier(pickup):
         return None, "no_capacity"
 
     return min(candidates, key=lambda row: row[0])[1], None
+
+
+@transaction.atomic
+def take_demo_pickup(user):
+    """Mode demo: pindahkan satu pickup yang menunggu ke kurir ini, atau None bila tidak ada.
+
+    Dengan banyak akun kurir, dispatcher bisa memilih kurir lain. Ini membuat akun
+    kurir mana pun bisa mencoba alurnya. Pickup yang sedang dijemput tidak diambil.
+    """
+    pickup = next((
+        row for row in PickupSchedule.objects.select_for_update(of=("self",))
+        .filter(status__in=("APPROVED", "SCHEDULED"), pickup_date__gte=timezone.localdate())
+        .exclude(courier_assignment__courier=user)
+        .order_by("-created_at", "-pk")
+        if _has_location(row.mitra_id)
+    ), None)
+    if pickup is None:
+        return None
+    CourierAssignment.objects.update_or_create(
+        pickup_schedule=pickup, defaults={"courier": user},
+    )
+    if pickup.status != "SCHEDULED":
+        pickup.status = "SCHEDULED"
+        pickup.save(update_fields=["status"])
+    return pickup
+
+
+def _has_location(mitra_id):
+    profile = MitraProfile.objects.filter(user_id=mitra_id).first()
+    return profile is not None and in_service_area(profile.latitude, profile.longitude)
 
 
 @transaction.atomic

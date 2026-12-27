@@ -13,6 +13,8 @@ import urllib.request
 
 from django.core.cache import cache
 
+from scheduling.demo_mode import demo_mode_enabled
+
 DEFAULT_OSRM_URL = "https://router.project-osrm.org"
 REQUEST_TIMEOUT = 8  # detik
 CACHE_SECONDS = 300  # jawaban yang sama disimpan 5 menit agar API tidak dipanggil berulang
@@ -52,6 +54,22 @@ class RoutingError(Exception):
 def osrm_base_url():
     # Alamat bisa diganti lewat variabel lingkungan OSRM_BASE_URL (mis. server OSRM sendiri)
     return os.environ.get("OSRM_BASE_URL", DEFAULT_OSRM_URL).rstrip("/")
+
+
+def in_service_area(lat, lng):
+    """True bila titik bisa dilayani: Kota Depok, atau di mana saja selama mode demo."""
+    if not demo_mode_enabled():
+        return in_depok(lat, lng)
+    try:
+        lat, lng = float(lat), float(lng)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180
+
+
+def service_boundary():
+    """Batas wilayah untuk peta; kosong berarti titik boleh di mana saja."""
+    return () if demo_mode_enabled() else DEPOK_BOUNDARY
 
 
 def in_depok(lat, lng):

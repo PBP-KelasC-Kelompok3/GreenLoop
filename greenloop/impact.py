@@ -6,7 +6,7 @@ from django.db.models import Count, Sum
 from django.utils import timezone
 
 from accounts.models import UserProfile
-from waste_reward.points import POINTS_PER_KILOGRAM
+from waste_reward.points import POINTS_PER_KG_BY_TIER, POINTS_PER_KILOGRAM
 
 
 # Estimasi sementara untuk demo: kg CO2e avoided per kg limbah organik.
@@ -98,6 +98,7 @@ def build_live_impact_data(today=None, months_window=6):
         "total_waste_kg": _format_id_number(total_waste_dec),
         "carbon_reduction_kg": _format_id_number(co2e_dec),
         "points_per_kg": POINTS_PER_KILOGRAM,
+        "max_points_per_kg": max(POINTS_PER_KG_BY_TIER.values()),
         "partner_count": partner_count,
         "completed_pickups": completed_pickups,
         "monthly": monthly,

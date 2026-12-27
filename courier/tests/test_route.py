@@ -10,11 +10,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from courier.dashboard import build_dashboard
 from courier.maps import RoutingError, estimate_route
 from courier.models import CourierAssignment, CourierProfile, PickupRecord, WeightLog
+from courier.recap import summarize
 from courier.route_state import get_today_stops
 from courier.utils import get_courier_stats
 from scheduling.models import MitraProfile, PickupSchedule
+from waste_reward.models import RewardTransaction
 
 from .helpers import PLAIN_STATIC, make_approved_courier, make_user
 
@@ -288,6 +291,26 @@ class FinishPickupTests(RouteTestBase):
         self.assertIn("58,6 kg", data["message"])
         self.assertIn("+293 Waste Points", data["message"])
 
+    def test_points_follow_the_mitra_level_everywhere(self):
+        pk, other = self.ids()[:2]
+        mitra = PickupSchedule.objects.get(pk=pk).mitra
+        RewardTransaction.objects.create(
+            user=mitra, kind="pickup", points_delta=1000, balance_after=1000,
+            weight_kg=Decimal("200.0"), description="Setoran lama",
+        )
+        rates = {s["id"]: s["pointsPerKg"] for s in self.payload()[1]["stops"]}
+        self.assertEqual((rates[pk], rates[other]), (6, 5))
+
+        data = self.finish(pk, "10").json()
+
+        self.assertIn("+60 Waste Points", data["message"])
+        self.assertEqual({s["id"]: s for s in data["plan"]["stops"]}[pk]["points"], 60)
+        self.assertEqual(WeightLog.objects.get(courier=self.user).points, 60)
+        self.assertEqual(get_courier_stats(self.user)["points"], 60)
+        self.assertEqual(summarize(WeightLog.objects.filter(courier=self.user))["points"], 60)
+        kpis = build_dashboard(self.user, "month", today=timezone.localdate())["kpis"]
+        self.assertEqual({k["key"]: k["value"] for k in kpis}["points"], "60")
+
     def test_next_stop_becomes_target(self):
         pk = self.ids()[0]
         data = self.finish(pk, "58,6").json()
@@ -317,8 +340,19 @@ class FinishPickupTests(RouteTestBase):
 
     def test_boundaries_accepted(self):
         a, b = self.ids()[:2]
+        PickupSchedule.objects.filter(pk=b).update(estimated_weight=2500)
         self.assertEqual(self.finish(a, "0,1").status_code, 200)
         self.assertEqual(self.finish(b, "5000").status_code, 200)
+
+    def test_weight_far_above_estimate_is_rejected(self):
+        pk = self.ids()[0]
+        PickupSchedule.objects.filter(pk=pk).update(estimated_weight=7)
+        res = self.finish(pk, "14,1")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("estimasi Mitra (7 kg)", res.json()["errors"]["weight_kg"][0])
+        self.assertEqual(WeightLog.objects.count(), 0)
+        self.assertEqual(RewardTransaction.objects.count(), 0)
+        self.assertEqual(self.finish(pk, "14").status_code, 200)
 
     def test_cannot_finish_twice(self):
         pk = self.ids()[0]
@@ -477,10 +511,18 @@ class EstimateByCourierVehicleTests(RouteTestBase):
         self.assertEqual(estimate_for(7, "Kapal Layar"), 7)    # armada tak dikenal: batas terbesar
         self.assertEqual(estimate_for(7, None), 7)
 
-    def test_weight_log_is_not_limited_by_the_estimate(self):
-        # Estimasi hanya perkiraan; berat nyata tetap bisa dicatat sesuai timbangan
+    def test_weight_above_estimate_is_accepted_within_the_limit(self):
+        # Estimasi hanya perkiraan; berat nyata boleh lebih besar asalkan masih wajar
         self.set_vehicle(self.user, CourierProfile.VehicleType.MOTOR_BOX)
         self.assertEqual(self.finish(self.ids()[0], "58,6").status_code, 200)
+
+    def test_task_on_a_later_day_does_not_block_going_off_duty(self):
+        CourierProfile.objects.filter(user=self.user).update(is_on_duty=True)
+        off = lambda: self.client.post(reverse("courier:toggle_duty"), {"on_duty": "false"})
+        self.assertEqual(off().status_code, 409)
+        PickupSchedule.objects.update(pickup_date=timezone.localdate() + timedelta(days=2))
+        self.assertEqual(off().status_code, 200)
+        self.assertFalse(CourierProfile.objects.get(user=self.user).is_on_duty)
 
 
 class DayRolloverTests(RouteTestBase):

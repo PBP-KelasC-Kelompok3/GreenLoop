@@ -54,6 +54,8 @@
     function updateRedeemButtons() {
         const isBusy = Boolean(document.querySelector('[data-redeem-form][aria-busy="true"]'));
         document.querySelectorAll('[data-redeem-form]').forEach(form => {
+            // Voucher level lebih tinggi tetap terkunci berapa pun saldonya.
+            if (form.dataset.tierLocked) return;
             const button = form.querySelector('button[type="submit"]');
             button.disabled = isBusy || balance < Number(form.dataset.pointsCost);
             button.title = balance < Number(form.dataset.pointsCost) ? 'Poin belum cukup' : '';

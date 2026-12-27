@@ -10,11 +10,11 @@ class RewardVoucherAdmin(admin.ModelAdmin):
     form = RewardVoucherForm
     actions = ('activate_vouchers', 'deactivate_vouchers')
     list_display = (
-        'title', 'kind', 'target', 'value_label', 'points_cost',
+        'title', 'kind', 'target', 'min_tier', 'value_label', 'points_cost',
         'minimum_subtotal', 'valid_days',
         'redemption_count', 'is_active',
     )
-    list_filter = ('kind', 'target', 'is_active')
+    list_filter = ('kind', 'target', 'min_tier', 'is_active')
     search_fields = ('title', 'value_label', 'code', 'description')
     ordering = ('sort_order', 'points_cost')
     list_per_page = 50

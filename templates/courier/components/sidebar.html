@@ -28,8 +28,8 @@
 
     <div class="sidebar-bottom">
         <div class="pilot-card">
-            <p class="pilot-title"><i data-lucide="map-pin"></i> Area Pilot: Kota Depok</p>
-            <p>Layanan penjemputan saat ini khusus wilayah Kota Depok.</p>
+            <p class="pilot-title"><i data-lucide="map-pin"></i> {% if demo_mode %}Mode Demo Aktif{% else %}Area Pilot: Kota Depok{% endif %}</p>
+            <p>{% if demo_mode %}Titik penjemputan boleh di mana saja.{% else %}Layanan penjemputan saat ini khusus wilayah Kota Depok.{% endif %}</p>
         </div>
         <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}

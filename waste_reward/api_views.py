@@ -18,10 +18,10 @@ from .api_serializers import (
     RewardVoucherSerializer, UserVoucherSerializer,
 )
 from .models import RewardTransaction, RewardVoucher, UserVoucher
-from .points import POINTS_PER_KILOGRAM, membership_progress
+from .points import POINTS_PER_KG_BY_TIER, membership_progress, tier_benefits
 from .throttles import RedeemRateThrottle, VoucherCheckRateThrottle
 from .services import (
-    WHOLESALE_MIN_ITEMS, InsufficientPoints, VoucherUnavailable,
+    WHOLESALE_MIN_ITEMS, InsufficientPoints, TierRequired, VoucherUnavailable,
     get_point_totals,
     preview_voucher_at_checkout, redeem_voucher,
 )
@@ -64,12 +64,13 @@ def reward_dashboard(request):
     history = _transaction_page(request.user)
     return Response({
         'balance': balance,
-        'points_per_kg': POINTS_PER_KILOGRAM,
+        'points_per_kg': POINTS_PER_KG_BY_TIER[membership['tier']],
+        'tier_benefits': tier_benefits(),
         'lifetime_points': lifetime_points,
         'membership_tier': membership['tier'],
         'membership': membership,
         'vouchers': RewardVoucherSerializer(
-            vouchers, many=True, context={'balance': balance},
+            vouchers, many=True, context={'balance': balance, 'tier': membership['tier']},
         ).data,
         'owned_vouchers': UserVoucherSerializer(owned, many=True).data,
         # Halaman pertama riwayat; halaman berikutnya lewat /api/rewards/transactions/.
@@ -118,6 +119,8 @@ def redeem_reward_voucher(request, voucher_id):
             {'detail': 'Poin kamu belum cukup untuk menukar voucher ini.'},
             status=status.HTTP_409_CONFLICT,
         )
+    except TierRequired as error:
+        return Response({'detail': str(error)}, status=status.HTTP_403_FORBIDDEN)
     except VoucherUnavailable as error:
         return Response({'detail': str(error)}, status=status.HTTP_404_NOT_FOUND)
     except PermissionDenied as error:

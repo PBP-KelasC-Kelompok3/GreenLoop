@@ -5,6 +5,9 @@ from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_http_methods
 
+from media_storage.links import absolute_media_url
+
+from .demo_mode import demo_mode_enabled
 from .forms import PickupScheduleForm
 from .models import MitraProfile, PickupSchedule
 from .schedule_rules import validate_pickup_window
@@ -32,7 +35,7 @@ def _pickup_payload(pickup, request=None):
         ),
         'certificate_url': pickup.certificate.url if pickup.certificate else None,
         'photo_url': (
-            request.build_absolute_uri(pickup.waste_photo.url)
+            absolute_media_url(request, pickup.waste_photo.url)
             if request is not None and pickup.waste_photo
             else None
         ),
@@ -93,8 +96,8 @@ def pickups(request):
             {'detail': 'Lengkapi titik lokasi usaha di Profil Mitra sebelum mengajukan pickup.'},
             status=400,
         )
-    from courier.maps import in_depok
-    if not in_depok(location.latitude, location.longitude):
+    from courier.maps import in_service_area
+    if not in_service_area(location.latitude, location.longitude):
         return JsonResponse(
             {'detail': 'Titik lokasi usaha harus berada di dalam Kota Depok.'},
             status=400,
@@ -151,6 +154,7 @@ def reschedule_pickup(request, pickup_id):
         validate_pickup_window(
             form.cleaned_data['pickup_date'],
             form.cleaned_data['pickup_time_slot'],
+            demo=demo_mode_enabled(),
         )
     except ValidationError as error:
         return JsonResponse({'detail': error.messages[0]}, status=400)

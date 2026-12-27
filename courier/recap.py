@@ -84,14 +84,15 @@ def apply_filters(queryset, user, filters):
 
 def summarize(queryset):
     # Menghitung total berat, total poin, jumlah catatan, dan rata-rata dari data yang sudah difilter
-    weights = list(queryset.values_list("weight_kg", flat=True))
+    rows = list(queryset.values_list("weight_kg", "pickup_schedule__points"))
+    weights = [weight for weight, _ in rows]
     count = len(weights)
     total = sum(weights, Decimal("0"))
 
     return {
         "count": count,
         "total": total,
-        "points": sum(points_for(w) for w in weights),
+        "points": sum(points_for(weight, awarded) for weight, awarded in rows),
         "average": (total / count) if count else Decimal("0"),
     }
 

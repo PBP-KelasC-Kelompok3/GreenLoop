@@ -1,6 +1,6 @@
 /* ===== Palette GreenLoop ===== */
 :root {
-  --primary: #008A5F;
+  --primary: #00754F;
   --dark-green: #506649;
   --green: #789C6D;
   --light-green: #C0CCBB;
@@ -12,7 +12,7 @@
   --accent: #3DBE7E;
 
   --gl-text: #1d2b22;
-  --gl-muted: #6b7766;
+  --gl-muted: #56655A;
   --gl-border: #dbe7dd;
 }
 
@@ -57,7 +57,7 @@ body {
   font-weight: 600;
 }
 .user-name { font-size: .8rem; font-weight: 600; color: var(--gl-text); }
-.user-role { font-size: 10.5px; color: var(--gl-muted); }
+.user-role { font-size: 12px; color: var(--gl-muted); }
 
 /* ===== Judul halaman ===== */
 .page-title {
@@ -74,6 +74,7 @@ body {
 
 /* Tombol utama (Ajukan Penjemputan) */
 .page-header .btn-success,
+.btn-primary,
 .btn-forest {
   --bs-btn-bg: var(--forest);
   --bs-btn-border-color: var(--forest);

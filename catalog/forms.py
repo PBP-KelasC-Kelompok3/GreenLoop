@@ -3,11 +3,20 @@ from .models import Product
 
 
 class ProductForm(forms.ModelForm):
-    category = forms.CharField(max_length=80, required=False)
+    category = forms.CharField(max_length=80, required=False, label='Kategori')
 
     class Meta:
         model = Product
         fields = ['name', 'category', 'description', 'image', 'price_b2c', 'price_b2b', 'stock', 'weight_grams']
+        labels = {
+            'name': 'Nama produk',
+            'description': 'Deskripsi',
+            'image': 'Foto',
+            'price_b2c': 'Harga konsumen (Rp)',
+            'price_b2b': 'Harga Mitra (Rp)',
+            'stock': 'Stok',
+            'weight_grams': 'Berat (gram)',
+        }
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'Nama Produk'}),
             'description': forms.Textarea(attrs={'class': 'form-input', 'rows': 2, 'placeholder': 'Deskripsi produk...'}),

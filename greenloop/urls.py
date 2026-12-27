@@ -1,7 +1,5 @@
 from django.contrib import admin
 from django.urls import include, path
-from django.conf import settings
-from django.conf.urls.static import static
 
 from .views import home, coming_soon, admin_dashboard, live_impact_api
 
@@ -21,11 +19,6 @@ urlpatterns = [
     path('mitra/waste-reward/', include('waste_reward.urls')),
     path('katalog/', include('catalog.urls')),
     path('admin-dashboard/', admin_dashboard, name='site_admin_dashboard'),
+    path('media/', include('media_storage.urls')),
     path('coming-soon/<slug:module>/', coming_soon, name='coming_soon'),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(
-        settings.MEDIA_URL,
-        document_root=settings.MEDIA_ROOT,
-    )

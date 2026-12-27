@@ -98,7 +98,7 @@ def build_recap_context(request):
 
     # Membaca filter dari URL, lalu mengambil data milik kurir yang login
     filters = parse_filters(request.GET, today)
-    queryset = apply_filters(WeightLog.objects.all(), request.user, filters)
+    queryset = apply_filters(WeightLog.objects.select_related("pickup_schedule"), request.user, filters)
 
     # Membagi data per halaman; get_page aman untuk nomor halaman yang salah
     paginator = Paginator(queryset, RECAP_PAGE_SIZE)
@@ -228,7 +228,7 @@ def update_profile_photo(request):
     profile.profile_photo = form.cleaned_data["profile_photo"]
     profile.save(update_fields=["profile_photo"])
     if previous_photo and previous_photo.name != profile.profile_photo.name:
-        previous_photo.delete(save=False)
+        previous_photo.storage.delete(previous_photo.name)
 
     return JsonResponse({"ok": True, "photo_url": profile.profile_photo.url})
 

@@ -3,6 +3,7 @@ Django settings for greenloop project.
 """
 
 import os
+import sys
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -103,6 +104,10 @@ if IS_DEPLOYMENT and any(
 
 CORS_ALLOW_CREDENTIALS = True
 
+# Mode demo untuk semua akun, aktif kecuali DEMO_MODE=false. Lihat scheduling/demo_mode.py.
+# Tes memakai aturan lapangan biasa, kecuali yang menyalakan DEMO_MODE sendiri.
+DEMO_MODE = _env_bool("DEMO_MODE", sys.argv[1:2] != ["test"])
+
 # Cookies remain host-only. Their names and HttpOnly behavior are unchanged.
 SESSION_COOKIE_SECURE = IS_DEPLOYMENT
 SESSION_COOKIE_HTTPONLY = True
@@ -141,6 +146,7 @@ INSTALLED_APPS = [
     'courier',
     'waste_reward.apps.WasteRewardConfig',
     'catalog',
+    'media_storage.apps.MediaStorageConfig',
     'corsheaders',
 
 ]
@@ -172,6 +178,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'catalog.context_processors.cart_count',
+                'scheduling.demo_mode.demo_mode',
             ],
         },
     },
@@ -249,8 +256,9 @@ STATICFILES_DIRS = [
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 STORAGES = {
+    # Disk container PWS dibuat ulang setiap deploy, jadi unggahan disimpan di database.
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": "media_storage.storage.DatabaseMediaStorage",
     },
     'staticfiles': {
         'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',

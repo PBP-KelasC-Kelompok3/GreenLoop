@@ -181,5 +181,8 @@ class Command(BaseCommand):
                 changed.append("email")
             if changed:
                 user.save(update_fields=changed)
-        UserProfile.objects.update_or_create(user=user, defaults={"role": role})
+        # Signal menyimpan profil "consumer" di cache user; pakai profil yang sudah diperbarui.
+        user.userprofile, _ = UserProfile.objects.update_or_create(
+            user=user, defaults={"role": role},
+        )
         return user

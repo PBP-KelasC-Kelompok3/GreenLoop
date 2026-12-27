@@ -146,7 +146,7 @@
                     <polyline points="{{ map.path }}" fill="none" vector-effect="non-scaling-stroke"/>
                 </svg>
                 {% for p in map.pins %}
-                <span class="dash-pin dash-pin--{{ p.status }}{% if p.is_next %} is-next{% endif %}" style="--pin-left: {{ p.x }}%; --pin-top: {{ p.y }}%" title="{{ p.name }}">{% if p.status == 'done' %}✓{% else %}{{ p.num }}{% endif %}</span>
+                <span class="dash-pin dash-pin--{{ p.status }}{% if p.is_next %} is-next{% endif %}" style="--pin-left: {{ p.x }}%; --pin-top: {{ p.y }}%" title="{{ p.name }}">{% if p.status == 'done' %}<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{% else %}{{ p.num }}{% endif %}</span>
                 {% endfor %}
                 {% endif %}
                 <!-- Label jumlah titik yang sudah selesai -->

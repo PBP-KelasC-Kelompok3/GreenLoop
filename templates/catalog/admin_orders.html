@@ -1,4 +1,5 @@
 {% extends 'admin/base_admin.html' %}
+{% load format_id %}
 {% block title %}Kelola Pesanan | Dashboard Admin{% endblock title %}
 {% block admin_content %}
 <div class="admin-orders-page">
@@ -18,22 +19,22 @@
         <header class="admin-order-card-head">
           <div class="admin-order-identity">
             <span class="admin-order-icon"><i class="bi bi-bag-check" aria-hidden="true"></i></span>
-            <div><strong>#{{ order.order_id|slice:":12" }}</strong><span>{{ order.created_at|date:"d M Y, H:i" }}</span></div>
+            <div><strong>#{{ order.order_id|slice:":12" }}</strong><span>{{ order.created_at|tanggal:"d M Y, H:i" }}</span></div>
           </div>
           <div class="admin-order-badges">
-            <span class="admin-order-payment {% if order.payment_status == 'PAID' %}is-paid{% endif %}"><i class="bi {% if order.payment_status == 'PAID' %}bi-check-circle-fill{% else %}bi-clock-history{% endif %}" aria-hidden="true"></i>{{ order.get_payment_status_display }}</span>
-            <span class="admin-order-status">{{ order.get_status_display }}</span>
+            <span class="admin-order-payment {% if order.payment_status == 'PAID' %}is-paid{% else %}status-{{ order.payment_status|lower }}{% endif %}"><i class="bi {% if order.payment_status == 'PAID' %}bi-check-circle-fill{% elif order.payment_status == 'FAILED' %}bi-x-circle-fill{% else %}bi-clock-history{% endif %}" aria-hidden="true"></i>{{ order.get_payment_status_display }}</span>
+            <span class="admin-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span>
           </div>
         </header>
 
         <div class="admin-order-details">
           <div class="admin-order-detail"><span class="admin-order-label">Pembeli</span><strong>{{ order.user.get_full_name|default:order.user.username }}</strong></div>
-          <div class="admin-order-detail"><span class="admin-order-label">Ringkasan</span><strong>{{ order.items.count }} item</strong><b>Rp {{ order.total_amount|floatformat:0 }}</b></div>
+          <div class="admin-order-detail"><span class="admin-order-label">Ringkasan</span><strong>{{ order.items.count }} item</strong><b>Rp {{ order.total_amount|rupiah }}</b></div>
           <div class="admin-order-detail admin-order-shipping">
             <span class="admin-order-label">Pengiriman</span>
             {% if order.fulfillment_method == 'self_pickup' %}
               <span class="admin-fulfillment-badge is-pickup"><i class="bi bi-shop" aria-hidden="true"></i>Ambil sendiri</span>
-              <span class="admin-order-muted">Jadwal: {{ order.pickup_date|date:"d M Y"|default:"Belum dipilih" }}</span>
+              <span class="admin-order-muted">Jadwal: {{ order.pickup_date|tanggal:"d M Y"|default:"Belum dipilih" }}</span>
             {% else %}
               <span class="admin-fulfillment-badge"><i class="bi bi-truck" aria-hidden="true"></i>{{ order.courier_name|default:"Ekspedisi" }}{% if order.courier_service %} · {{ order.courier_service }}{% endif %}</span>
               <span class="admin-order-muted">Resi: {{ order.tracking_number|default:"Belum diinput" }}</span>
@@ -47,8 +48,8 @@
               {% for item in order.items.all %}
               <li>
                 <div class="admin-order-product-copy"><strong>{{ item.product_name }}</strong><span>{% if item.product %}{{ item.product.category }}{% else %}Kategori tidak tersedia{% endif %}</span></div>
-                <span class="admin-order-unit-price">Rp {{ item.unit_price|floatformat:0 }} × {{ item.quantity }} unit</span>
-                <strong class="admin-order-line-total">Rp {{ item.line_total|floatformat:0 }}</strong>
+                <span class="admin-order-unit-price">Rp {{ item.unit_price|rupiah }} × {{ item.quantity }} unit</span>
+                <strong class="admin-order-line-total">Rp {{ item.line_total|rupiah }}</strong>
               </li>
               {% empty %}<li class="admin-order-no-items">Rincian item tidak tersedia untuk pesanan ini.</li>{% endfor %}
             </ul>
@@ -67,7 +68,7 @@
           {% else %}<input type="hidden" name="tracking_number" value="{{ order.tracking_number }}">{% endif %}
           <div class="admin-order-actions">
             <button class="btn btn-success" type="submit"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Simpan</button>
-            {% if allow_delivery_simulation and order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' and order.tracking_number %}<button class="btn btn-outline-primary" type="button" data-simulate-delivery="{% url 'katalog:api_admin_simulate_order_delivery' order.order_id %}"><i class="bi bi-truck me-1" aria-hidden="true"></i>Simulasikan terkirim</button>{% endif %}
+            {% if allow_delivery_simulation and order.fulfillment_method != 'self_pickup' and order.status == 'COURIER_BOOKED' %}<button class="btn btn-outline-primary" type="button" data-simulate-delivery="{% url 'katalog:api_admin_simulate_order_delivery' order.order_id %}"><i class="bi bi-truck me-1" aria-hidden="true"></i>Simulasikan Terkirim (Mode Demo)</button>{% endif %}
           </div>
         </form>
       </article>
@@ -82,7 +83,7 @@
 {% block extra_js %}
 {% if allow_delivery_simulation %}<script>
 document.querySelectorAll('[data-simulate-delivery]').forEach(button => button.addEventListener('click', async () => {
-  if (!confirm('Tandai pesanan ini terkirim dan diterima dalam simulasi proyek?')) return;
+  if (!confirm('Tandai pesanan ini terkirim dan diterima tanpa scan ekspedisi (mode demo)?')) return;
   button.disabled = true;
   try {
     const csrf = button.closest('form').querySelector('[name=csrfmiddlewaretoken]').value;

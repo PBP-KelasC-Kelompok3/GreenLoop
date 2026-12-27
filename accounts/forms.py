@@ -3,6 +3,8 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 import re
 
+from scheduling.demo_mode import demo_mode_enabled
+
 from .models import UserProfile
 
 
@@ -146,7 +148,7 @@ class RegisterForm(UserCreationForm):
                         'Wajib diisi untuk akun Mitra.'
                     )
 
-            if cleaned.get('kota', '').strip().casefold() not in ('depok', 'kota depok'):
+            if not demo_mode_enabled() and cleaned.get('kota', '').strip().casefold() not in ('depok', 'kota depok'):
                 self.add_error('kota', 'Layanan mitra saat ini hanya tersedia di Kota Depok.')
 
             phone = cleaned.get('phone_number', '')
