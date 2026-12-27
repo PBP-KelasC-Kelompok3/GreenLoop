@@ -49,7 +49,7 @@ def show_dashboard(request):
     # Titik berikutnya: yang sedang dituju, kalau tidak ada maka yang pertama belum selesai
     next_stop = next((s for s in pending if s.status == STATUS_ON_THE_WAY), pending[0] if pending else None)
 
-    # Angka, grafik, dan ringkasan mengikuti periode di URL (?periode=7, 30, atau 365)
+    # Angka, grafik, dan ringkasan mengikuti periode di URL (?periode=7 minggu ini, 30 bulan ini, 365 tahun ini)
     context = build_dashboard(request.user, request.GET.get("periode", ""))
     context.update({
         "profile": profile,
