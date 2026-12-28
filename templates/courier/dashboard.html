@@ -1,4 +1,5 @@
 {% extends 'courier/base_courier.html' %}
+{% load static %}
 
 {% block title %}Dashboard Kurir{% endblock title %}
 
@@ -22,8 +23,8 @@
 
 {% if weather %}
 <!-- Kartu cuaca mengikuti tampilan ringkas di dashboard mobile -->
-<section class="courier-weather-card" title="{% if weather.rain %}Sedang hujan, berkendara hati-hati{% else %}Cuaca Depok{% endif %}">
-    <span class="courier-weather-icon" aria-hidden="true">
+<section class="courier-weather-card" id="courier-weather-card" data-weather-url="{% url 'courier_api:weather' %}" title="{% if weather.rain %}Sedang hujan, berkendara hati-hati{% else %}Cuaca {{ weather.location|default:'Depok' }}{% endif %}">
+    <span class="courier-weather-icon" data-weather-icon aria-hidden="true">
         {% if weather.rain %}
         <svg viewBox="0 0 24 24" focusable="false"><path d="M7.5 16.5h9a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.5 1.2 3.5 3.5 0 0 0 1.1 6.8Z"/><path d="m9 18-1 2m5-2-1 2m5-2-1 2"/></svg>
         {% else %}
@@ -31,10 +32,10 @@
         {% endif %}
     </span>
     <span class="courier-weather-copy">
-        <strong>Depok &middot; {{ weather.temperature }}&#176; {{ weather.text }}</strong>
-        <small>{% if weather.rain %}Cuaca hujan{% else %}Cuaca terkini{% endif %} &middot; via Open-Meteo</small>
+        <strong data-weather-summary>{{ weather.location|default:"Depok" }} &middot; {{ weather.temperature }}&#176; {{ weather.text }}</strong>
+        <small data-weather-caption>{% if weather.rain %}Cuaca hujan{% else %}Cuaca terkini{% endif %} &middot; via Open-Meteo</small>
     </span>
-    <span class="courier-weather-status {% if weather.rain %}is-warn{% endif %}">{% if weather.rain %}Waspada{% else %}Aman{% endif %}</span>
+    <span class="courier-weather-status {% if weather.rain %}is-warn{% endif %}" data-weather-status>{% if weather.rain %}Waspada{% else %}Aman{% endif %}</span>
 </section>
 {% endif %}
 
@@ -182,3 +183,7 @@
     </div>
 </section>
 {% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'courier/js/dashboard_weather.js' %}"></script>
+{% endblock extra_js %}

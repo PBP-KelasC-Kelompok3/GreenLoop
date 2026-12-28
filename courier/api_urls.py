@@ -64,6 +64,15 @@ urlpatterns = [
         name="dashboard",
     ),
     path(
+        "weather/",
+        drf_legacy_view(
+            api_views.weather,
+            ["GET"],
+            permissions=[IsAuthenticated, IsCourierUser],
+        ),
+        name="weather",
+    ),
+    path(
         "history/",
         drf_legacy_view(
             api_views.history,
