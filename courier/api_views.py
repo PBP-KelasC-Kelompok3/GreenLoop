@@ -10,8 +10,10 @@ from accounts.local_cors import LocalSessionAuthentication
 from accounts.permissions import IsCourierUser
 from .forms import CourierPasswordForm, CourierPhotoForm, CourierProfileForm, errors_to_dict
 from .models import CourierProfile, WeightLog, points_for
+from .route_views import weather_coordinates
 from .recap import PERIODS, apply_filters, parse_filters, period_label, summarize
 from .utils import PICKUP_STATUS, get_pickup_history, profile_payload
+from .weather import current_weather
 
 
 def _error(errors, status=400):
@@ -140,3 +142,12 @@ def dashboard(request):
     from .dashboard import build_dashboard
     period = request.GET.get("periode", "")
     return JsonResponse({"ok": True, **build_dashboard(request.user, period)})
+
+
+def weather(request):
+    """Cuaca dashboard berdasarkan GPS browser, dengan fallback pusat Depok."""
+    coordinates = weather_coordinates(request) or ()
+    return JsonResponse({
+        "ok": True,
+        "weather": current_weather(*coordinates),
+    })

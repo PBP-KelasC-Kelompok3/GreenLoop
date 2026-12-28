@@ -3,12 +3,36 @@ from io import BytesIO
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
+from courier.api_views import weather as dashboard_weather
 from courier.weather import current_weather, location_name
 
 
 class WeatherLocationTests(SimpleTestCase):
+    def test_dashboard_weather_endpoint_uses_browser_coordinates(self):
+        request = RequestFactory().get(
+            "/api/courier/weather/",
+            {"lat": "-6.59", "lng": "106.79"},
+        )
+        expected = {
+            "location": "Bogor",
+            "temperature": 27,
+            "text": "Berawan sebagian",
+            "icon": "cloud-sun",
+            "rain": False,
+        }
+
+        with (
+            patch("courier.api_views.weather_coordinates", return_value=(-6.59, 106.79)),
+            patch("courier.api_views.current_weather", return_value=expected) as current,
+        ):
+            response = dashboard_weather(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)["weather"], expected)
+        current.assert_called_once_with(-6.59, 106.79)
+
     def setUp(self):
         cache.clear()
 
