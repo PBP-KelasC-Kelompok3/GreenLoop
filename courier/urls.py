@@ -9,6 +9,7 @@ app_name = "courier"
 urlpatterns = [
     path("admin/verify/", admin_views.admin_verify_couriers, name="admin_verify_couriers"),
     path("admin/verify/approve/<int:courier_id>/", admin_views.approve_courier, name="approve_courier"),
+    path("admin/verify/active/<int:courier_id>/", admin_views.set_courier_active, name="set_courier_active"),
     path("admin/dispatch/<int:pickup_id>/", admin_views.redispatch_pickup, name="redispatch_pickup"),
     path("pending-verification/", views.pending_verification, name="pending_verification"),
     path("", views.show_dashboard, name="show_dashboard"),

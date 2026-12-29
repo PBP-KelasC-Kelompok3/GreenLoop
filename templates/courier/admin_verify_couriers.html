@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{% static 'css/sidebar_shared.css' %}">
   <link rel="stylesheet" href="{% static 'css/page_transitions.css' %}">
   <link rel="stylesheet" href="{% static 'css/dashboard_roles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/admin_courier_management.css' %}?v=1">
 </head>
 <body data-page="admin-dashboard">
 <div class="d-flex min-vh-100 admin-page-shell">
@@ -32,14 +33,28 @@
     </header>
 
     <div class="admin-main-content p-3 p-lg-4">
-    <div class="mb-4">
-      <p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">Dashboard Admin</p>
-      <h3 class="fw-bold text-dark mb-1">Verifikasi Pendaftaran Kurir</h3>
-      <p class="text-muted small mb-0">Setujui akun kurir agar dapat menerima penugasan.</p>
+    <div class="courier-page-heading mb-4">
+      <div>
+        <p class="role-dashboard-kicker role-dashboard-kicker--admin mb-1">Dashboard Admin · Operasional</p>
+        <h3 class="fw-bold text-dark mb-1">Kelola akun kurir</h3>
+        <p class="text-muted small mb-0">Setujui pendaftaran dan atur akun yang boleh masuk serta menerima penjemputan.</p>
+      </div>
+      <div class="courier-heading-icon" aria-hidden="true"><i class="bi bi-truck-front-fill"></i></div>
     </div>
 
+    {% if messages %}
+      <div class="courier-flash-stack mb-4" aria-live="polite">
+        {% for message in messages %}
+          <div class="alert courier-flash alert-{{ message.tags|default:'info' }} alert-dismissible fade show mb-2" role="alert">
+            <i class="bi {% if message.tags == 'error' %}bi-exclamation-circle-fill{% else %}bi-check-circle-fill{% endif %} me-2"></i>{{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
     <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
-      <h5 class="fw-bold text-dark mb-3"><i class="bi bi-clock-history text-warning me-2"></i>Menunggu Persetujuan</h5>
+      <div class="courier-section-heading"><div><h5 class="fw-bold text-dark mb-1"><i class="bi bi-clock-history text-warning me-2"></i>Menunggu persetujuan</h5><p class="text-muted small mb-0">Akun baru perlu disetujui sebelum bisa menerima tugas.</p></div><span class="courier-count">{{ pending_couriers|length }} akun</span></div>
       <div class="table-responsive">
         <table class="table table-hover align-middle">
           <thead class="table-light"><tr><th>Username</th><th>Plat Nomor</th><th>Armada</th><th>Status</th><th>Aksi</th></tr></thead>
@@ -49,8 +64,11 @@
               <td class="fw-bold">{{ courier.user.username }}</td>
               <td>{{ courier.plate_number|default:"-" }}</td>
               <td>{{ courier.get_vehicle_type_display }}</td>
-              <td><span class="badge bg-warning text-dark rounded-pill">Menunggu</span></td>
-              <td><a href="{% url 'courier:approve_courier' courier.id %}" class="btn btn-sm btn-success rounded-pill px-3" onclick="return confirm('Setujui akun kurir ini?');"><i class="bi bi-check-lg me-1"></i> Setujui</a></td>
+              <td>{% if courier.user.is_active %}<span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">Menunggu persetujuan</span>{% else %}<span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">Akun nonaktif</span>{% endif %}</td>
+              <td class="courier-actions">
+                {% if courier.user.is_active %}<a href="{% url 'courier:approve_courier' courier.id %}" class="btn btn-sm btn-success rounded-pill px-3" onclick="return confirm('Setujui akun kurir ini?');"><i class="bi bi-check-lg me-1"></i> Setujui</a>{% endif %}
+                <form method="post" action="{% url 'courier:set_courier_active' courier.id %}" class="d-inline">{% csrf_token %}<input type="hidden" name="active" value="{% if courier.user.is_active %}0{% else %}1{% endif %}"><button type="submit" class="btn btn-sm {% if courier.user.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %} rounded-pill px-3" onclick="return confirm('{% if courier.user.is_active %}Nonaktifkan{% else %}Aktifkan kembali{% endif %} akun {{ courier.user.username }}?');"><i class="bi {% if courier.user.is_active %}bi-person-slash{% else %}bi-person-check{% endif %} me-1"></i>{% if courier.user.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}</button></form>
+              </td>
             </tr>
             {% empty %}
             <tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada pendaftaran kurir yang menunggu verifikasi.</td></tr>
@@ -61,17 +79,17 @@
     </div>
 
     <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-      <h5 class="fw-bold text-dark mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Kurir Disetujui</h5>
-      <p class="text-muted small mb-3">Status tugas menunjukkan apakah kurir sedang menerima penjemputan.</p>
+      <div class="courier-section-heading"><div><h5 class="fw-bold text-dark mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Kurir disetujui</h5><p class="text-muted small mb-0">Nonaktifkan akun untuk mencabut akses tanpa menghapus riwayatnya.</p></div><span class="courier-count">{{ approved_couriers|length }} akun</span></div>
       <div class="table-responsive">
         <table class="table table-hover align-middle">
-          <thead class="table-light"><tr><th>Username</th><th>Plat Nomor</th><th>Armada</th><th>Status Tugas</th></tr></thead>
+          <thead class="table-light"><tr><th>Username</th><th>Plat Nomor</th><th>Armada</th><th>Status akun</th><th>Status tugas</th><th>Aksi</th></tr></thead>
           <tbody>
             {% for courier in approved_couriers %}
             <tr>
-              <td class="fw-bold">{{ courier.user.username }}</td>
+              <td><div class="courier-user-name">{{ courier.user.username }}</div><small class="text-muted">{{ courier.user.email|default:"Email tidak dicantumkan" }}</small></td>
               <td>{{ courier.plate_number|default:"-" }}</td>
               <td>{{ courier.get_vehicle_type_display }}</td>
+              <td>{% if courier.user.is_active %}<span class="badge bg-success-subtle text-success-emphasis rounded-pill"><i class="bi bi-check-circle me-1"></i>Aktif</span>{% else %}<span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><i class="bi bi-pause-circle me-1"></i>Nonaktif</span>{% endif %}</td>
               <td>
                 {% if courier.is_on_duty %}
                   <span class="badge bg-success-subtle text-success-emphasis rounded-pill"><i class="bi bi-circle-fill me-1" style="font-size:7px"></i>Sedang Bertugas</span>
@@ -79,9 +97,10 @@
                   <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><i class="bi bi-circle-fill me-1" style="font-size:7px"></i>Tidak Bertugas</span>
                 {% endif %}
               </td>
+              <td class="courier-actions"><form method="post" action="{% url 'courier:set_courier_active' courier.id %}">{% csrf_token %}<input type="hidden" name="active" value="{% if courier.user.is_active %}0{% else %}1{% endif %}"><button type="submit" class="btn btn-sm {% if courier.user.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %} rounded-pill px-3" onclick="return confirm('{% if courier.user.is_active %}Nonaktifkan{% else %}Aktifkan kembali{% endif %} akun {{ courier.user.username }}?');"><i class="bi {% if courier.user.is_active %}bi-person-slash{% else %}bi-person-check{% endif %} me-1"></i>{% if courier.user.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}</button></form></td>
             </tr>
             {% empty %}
-            <tr><td colspan="4" class="text-center py-4 text-muted">Belum ada kurir yang disetujui.</td></tr>
+            <tr><td colspan="6" class="text-center py-4 text-muted">Belum ada kurir yang disetujui.</td></tr>
             {% endfor %}
           </tbody>
         </table>

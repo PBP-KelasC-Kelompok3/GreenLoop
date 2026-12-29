@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.permissions import can_manage_greenloop
@@ -35,6 +36,37 @@ def approve_courier(request, courier_id):
     if profile.is_on_duty:
         dispatch_pending_pickups()
     messages.success(request, f"Akun kurir {profile.user.username} disetujui.")
+    return redirect("courier:admin_verify_couriers")
+
+
+@login_required
+@require_POST
+def set_courier_active(request, courier_id):
+    """Enable or disable a courier account without deleting its history."""
+    if not can_manage_greenloop(request.user):
+        return redirect("home")
+
+    profile = get_object_or_404(CourierProfile.objects.select_related("user"), pk=courier_id)
+    user = profile.user
+    should_activate = request.POST.get("active") == "1"
+
+    if not should_activate and profile.is_approved and user.courier_assignments.filter(
+        pickup_schedule__status__in=("PENDING", "APPROVED", "SCHEDULED", "IN_PROGRESS")
+    ).exists():
+        messages.error(
+            request,
+            f"{user.username} masih memiliki penjemputan aktif. Selesaikan atau batalkan penjemputannya dulu.",
+        )
+        return redirect("courier:admin_verify_couriers")
+
+    user.is_active = should_activate
+    user.save(update_fields=["is_active"])
+    if not should_activate:
+        profile.is_on_duty = False
+        profile.save(update_fields=["is_on_duty"])
+        messages.success(request, f"Akun kurir {user.username} dinonaktifkan. Riwayatnya tetap tersimpan.")
+    else:
+        messages.success(request, f"Akun kurir {user.username} diaktifkan kembali.")
     return redirect("courier:admin_verify_couriers")
 
 
