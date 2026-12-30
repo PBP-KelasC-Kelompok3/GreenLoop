@@ -7,7 +7,6 @@ from django.views.decorators.http import require_http_methods
 
 from media_storage.links import absolute_media_url
 
-from .demo_mode import demo_mode_enabled
 from .forms import PickupScheduleForm
 from .models import MitraProfile, PickupSchedule
 from .schedule_rules import validate_pickup_window
@@ -154,7 +153,6 @@ def reschedule_pickup(request, pickup_id):
         validate_pickup_window(
             form.cleaned_data['pickup_date'],
             form.cleaned_data['pickup_time_slot'],
-            demo=demo_mode_enabled(),
         )
     except ValidationError as error:
         return JsonResponse({'detail': error.messages[0]}, status=400)

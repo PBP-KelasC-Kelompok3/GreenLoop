@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from scheduling.demo_mode import demo_mode_enabled
@@ -65,6 +66,17 @@ def _eligible_profiles():
         .select_related("user")
         .order_by("user_id")
     )
+
+
+def _assigned_courier_is_eligible(courier):
+    """Check that an existing assignment still belongs to an available courier."""
+    return CourierProfile.objects.filter(
+        user=courier,
+        user__is_active=True,
+        user__userprofile__role="courier",
+        is_approved=True,
+        is_on_duty=True,
+    ).exists()
 
 
 def _candidate_load(profile, pickup):
@@ -201,36 +213,6 @@ def _choose_courier(pickup):
 
 
 @transaction.atomic
-def take_demo_pickup(user):
-    """Mode demo: pindahkan satu pickup yang menunggu ke kurir ini, atau None bila tidak ada.
-
-    Dengan banyak akun kurir, dispatcher bisa memilih kurir lain. Ini membuat akun
-    kurir mana pun bisa mencoba alurnya. Pickup yang sedang dijemput tidak diambil.
-    """
-    pickup = next((
-        row for row in PickupSchedule.objects.select_for_update(of=("self",))
-        .filter(status__in=("APPROVED", "SCHEDULED"), pickup_date__gte=timezone.localdate())
-        .exclude(courier_assignment__courier=user)
-        .order_by("-created_at", "-pk")
-        if _has_location(row.mitra_id)
-    ), None)
-    if pickup is None:
-        return None
-    CourierAssignment.objects.update_or_create(
-        pickup_schedule=pickup, defaults={"courier": user},
-    )
-    if pickup.status != "SCHEDULED":
-        pickup.status = "SCHEDULED"
-        pickup.save(update_fields=["status"])
-    return pickup
-
-
-def _has_location(mitra_id):
-    profile = MitraProfile.objects.filter(user_id=mitra_id).first()
-    return profile is not None and in_service_area(profile.latitude, profile.longitude)
-
-
-@transaction.atomic
 def dispatch_pickup(pickup_or_id):
     """Tugaskan satu pickup siap proses, atau biarkan di antrean bila belum ada kurir cocok."""
     pickup_id = getattr(pickup_or_id, "pk", pickup_or_id)
@@ -241,6 +223,17 @@ def dispatch_pickup(pickup_or_id):
         .filter(pickup_schedule=pickup)
         .first()
     )
+    if (
+        existing
+        and pickup.status in ("APPROVED", "SCHEDULED")
+        and pickup.pickup_date >= timezone.localdate()
+        and not _assigned_courier_is_eligible(existing.courier)
+    ):
+        # A scheduled pickup must not remain assigned to a courier who can no
+        # longer accept or perform work. Re-run the same dispatcher rules below.
+        existing.delete()
+        existing = None
+
     if existing:
         if pickup.status == "APPROVED":
             pickup.status = "SCHEDULED"
@@ -268,12 +261,26 @@ def dispatch_pickup(pickup_or_id):
 
 
 def dispatch_pending_pickups(limit=50):
-    """Coba ulang pickup yang admin setujui tetapi belum mendapat kurir."""
+    """Retry unassigned pickups and scheduled pickups with unavailable couriers."""
+    eligible_assignment = CourierAssignment.objects.filter(
+        pickup_schedule_id=OuterRef("pk"),
+        courier__is_active=True,
+        courier__userprofile__role="courier",
+        courier__courierprofile__is_approved=True,
+        courier__courierprofile__is_on_duty=True,
+    )
     pickup_ids = list(
-        PickupSchedule.objects.filter(
-            status="APPROVED",
-            courier_assignment__isnull=True,
-            pickup_date__gte=timezone.localdate(),
+        PickupSchedule.objects.annotate(
+            _has_eligible_assignment=Exists(eligible_assignment),
+        )
+        .filter(pickup_date__gte=timezone.localdate())
+        .filter(
+            Q(status="APPROVED", courier_assignment__isnull=True)
+            | Q(
+                status="SCHEDULED",
+                courier_assignment__isnull=False,
+                _has_eligible_assignment=False,
+            )
         )
         .order_by("pickup_date", "pickup_time_slot", "created_at", "pk")
         .values_list("pk", flat=True)[:limit]

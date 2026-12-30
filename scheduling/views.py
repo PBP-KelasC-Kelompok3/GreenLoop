@@ -261,7 +261,7 @@ def edit_pickup(request, pickup_id):
     try:
       if time_slot not in valid_slots:
         raise ValidationError('Slot waktu penjemputan tidak valid.')
-      validate_pickup_window(pickup_date, time_slot, demo=demo_mode_enabled())
+      validate_pickup_window(pickup_date, time_slot)
     except ValidationError as error:
       if request.headers.get('HX-Request') == 'true':
         return _ajax_feedback(request, error.messages[0], level='error', status=422)
@@ -345,6 +345,8 @@ def admin_dashboard(request):
 
     from .pickup_expiry import expire_missed_pickups
     expire_missed_pickups()
+    from courier.dispatch import dispatch_pending_pickups
+    dispatch_pending_pickups()
 
     # Ambil kata kunci pencarian dari URL (?q=nama)
     search_query = request.GET.get('q', '')

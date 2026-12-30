@@ -51,7 +51,7 @@
 
       <div class="pk-legend">
         <span><i class="pk-dot pk-dot-selected"></i> Dipilih</span>
-        <span><i class="pk-dot pk-dot-off"></i> {% if demo_mode %}Tanggal lewat{% else %}Minggu (libur){% endif %}</span>
+        <span><i class="pk-dot pk-dot-off"></i> Tanggal tidak tersedia</span>
       </div>
 
       <div id="date-error" class="pk-error d-none">Silakan pilih tanggal penjemputan terlebih dahulu.</div>
@@ -185,7 +185,6 @@
   var form       = document.getElementById('pickup-form');
   var serverToday = '{{ schedule_today|default:"" }}';
   var serverNowMinutes = Number('{{ schedule_now_minutes|default:0 }}');
-  var demoMode = {{ demo_mode|yesno:'true,false' }};   // mode demo: semua slot hari ini boleh dipilih
   var bookingLeadMinutes = 60;
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -212,6 +211,23 @@
   var slotDateLabel = document.getElementById('slot-date-label');
   var dateError = document.getElementById('date-error');
 
+  function dateHasAvailableSlot(date) {
+    if (!date || date < today || date.getDay() === 0) return false;
+    var dateValue = iso(date);
+    return Array.prototype.some.call(slotSelect.options, function (opt) {
+      if (!opt.value) return false;
+      var startMatch = opt.value.match(/^(\d{2}):(\d{2})/);
+      if (!startMatch) return false;
+      var slotStartMinutes = +startMatch[1] * 60 + +startMatch[2];
+      return dateValue > serverToday || slotStartMinutes >= serverNowMinutes + bookingLeadMinutes;
+    });
+  }
+
+  if (selected && !dateHasAvailableSlot(selected)) {
+    selected = null;
+    dateInput.value = '';
+  }
+
   function renderCalendar() {
     title.textContent = MONTHS[view.getMonth()] + ' ' + view.getFullYear();
     prev.disabled = (view.getFullYear() === today.getFullYear() && view.getMonth() <= today.getMonth());
@@ -228,7 +244,7 @@
       btn.type = 'button';
       btn.textContent = d;
       btn.className = 'pk-day';
-      var off = date < today || (!demoMode && date.getDay() === 0);
+      var off = !dateHasAvailableSlot(date);
       if (off) btn.disabled = true;
       if (selected && iso(date) === iso(selected)) btn.classList.add('is-selected');
       if (iso(date) === iso(today)) btn.classList.add('is-today');
@@ -261,13 +277,12 @@
     var availableCount = 0;
     Array.prototype.forEach.call(slotSelect.options, function (opt) {
       if (!opt.value) return;
-      var startMatch = opt.value.match(/^(\d{2}):(\d{2})/);
-      var slotStartMinutes = startMatch ? (+startMatch[1] * 60 + +startMatch[2]) : 0;
-      var dateValue = selected ? iso(selected) : '';
-      var available = dateValue && (
-        dateValue > serverToday ||
-        (dateValue === serverToday && (demoMode || slotStartMinutes >= serverNowMinutes + bookingLeadMinutes))
-      );
+      var available = selected && dateHasAvailableSlot(selected) && (function () {
+        var startMatch = opt.value.match(/^(\d{2}):(\d{2})/);
+        if (!startMatch) return false;
+        var slotStartMinutes = +startMatch[1] * 60 + +startMatch[2];
+        return iso(selected) > serverToday || slotStartMinutes >= serverNowMinutes + bookingLeadMinutes;
+      })();
       if (!available) return;
       availableCount++;
       var btn = document.createElement('button');
@@ -282,7 +297,7 @@
       var selectedOption = Array.prototype.find.call(slotSelect.options, function (opt) {
         return opt.value === slotSelect.value;
       });
-      if (!selectedOption || !selected || (!demoMode && iso(selected) === serverToday &&
+      if (!selectedOption || !selected || (iso(selected) === serverToday &&
           (+selectedOption.value.slice(0, 2) * 60 + +selectedOption.value.slice(3, 5)) < serverNowMinutes + bookingLeadMinutes)) {
         slotSelect.value = '';
       }
