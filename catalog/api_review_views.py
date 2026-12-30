@@ -39,15 +39,20 @@ def _consumer_only(request):
     return bool(profile and profile.role == 'consumer')
 
 
+def _can_read_reviews(request):
+    profile = getattr(request.user, 'userprofile', None)
+    return bool(profile and profile.role in ('consumer', 'mitra'))
+
+
 class ConsumerReviewListAPIView(APIView):
     authentication_classes = (LocalSessionAuthentication,)
     permission_classes = (IsAuthenticated,)
     renderer_classes = (JSONRenderer,)
 
     def get(self, request):
-        if not _consumer_only(request):
+        if not _can_read_reviews(request):
             return Response(
-                {'detail': 'Ulasan publik hanya tersedia untuk akun konsumen.'},
+                {'detail': 'Ulasan publik hanya tersedia untuk akun Konsumen dan Mitra.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
         reviews = (
