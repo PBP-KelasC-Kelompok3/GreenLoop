@@ -12,7 +12,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from catalog.models import CartItem, Order, Product
+from catalog.models import CartItem, Order, OrderItem, OrderReview, Product
 
 
 class EmptyCatalogTests(TestCase):
@@ -150,3 +150,39 @@ class LiveProductPhotoMigrationTests(TestCase):
         self.assertFalse(other.image)
         self.assertFalse(repriced.image)
         self.assertEqual(kept.image.name, kept_name)
+
+
+class ReviewListAccessTests(TestCase):
+    """Mitra ikut melihat ulasan produk; menulis ulasan tetap khusus Konsumen."""
+
+    def setUp(self):
+        self.product = Product.objects.create(name="Sabun", description="-", stock=5)
+        self.buyer = self.make_user("pembeli-ulasan", "consumer")
+        self.order = Order.objects.create(
+            user=self.buyer, product=self.product, subtotal=10000, total_amount=10000,
+            status="PICKED_UP", payment_status="PAID", fulfillment_method="self_pickup")
+        OrderItem.objects.create(
+            order=self.order, product=self.product, product_name="Sabun", unit_price=10000, quantity=1)
+        OrderReview.objects.create(order=self.order, rating=5, comment="Wangi.")
+
+    def make_user(self, username, role):
+        user = get_user_model().objects.create_user(username, password="Safe-test-password-123!")
+        user.userprofile.role = role
+        user.userprofile.save(update_fields=["role"])
+        return user
+
+    def get_reviews(self):
+        return self.client.get(reverse("katalog:consumer_reviews"), {"product_id": self.product.pk})
+
+    def test_mitra_and_consumer_can_read_reviews(self):
+        for user in (self.buyer, self.make_user("mitra-ulasan", "mitra")):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.get_reviews()
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["reviews"][0]["comment"], "Wangi.")
+
+    def test_guest_and_courier_cannot_read_reviews(self):
+        self.assertEqual(self.get_reviews().status_code, 403)
+        self.client.force_login(self.make_user("kurir-ulasan", "courier"))
+        self.assertEqual(self.get_reviews().status_code, 403)
