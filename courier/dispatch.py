@@ -213,6 +213,36 @@ def _choose_courier(pickup):
 
 
 @transaction.atomic
+def take_demo_pickup(user):
+    """Mode demo: pindahkan satu pickup yang menunggu ke kurir ini, atau None bila tidak ada.
+
+    Dengan banyak akun kurir, dispatcher bisa memilih kurir lain. Ini membuat akun
+    kurir mana pun bisa mencoba alurnya. Pickup yang sedang dijemput tidak diambil.
+    """
+    pickup = next((
+        row for row in PickupSchedule.objects.select_for_update(of=("self",))
+        .filter(status__in=("APPROVED", "SCHEDULED"), pickup_date__gte=timezone.localdate())
+        .exclude(courier_assignment__courier=user)
+        .order_by("-created_at", "-pk")
+        if _has_location(row.mitra_id)
+    ), None)
+    if pickup is None:
+        return None
+    CourierAssignment.objects.update_or_create(
+        pickup_schedule=pickup, defaults={"courier": user},
+    )
+    if pickup.status != "SCHEDULED":
+        pickup.status = "SCHEDULED"
+        pickup.save(update_fields=["status"])
+    return pickup
+
+
+def _has_location(mitra_id):
+    profile = MitraProfile.objects.filter(user_id=mitra_id).first()
+    return profile is not None and in_service_area(profile.latitude, profile.longitude)
+
+
+@transaction.atomic
 def dispatch_pickup(pickup_or_id):
     """Tugaskan satu pickup siap proses, atau biarkan di antrean bila belum ada kurir cocok."""
     pickup_id = getattr(pickup_or_id, "pk", pickup_or_id)

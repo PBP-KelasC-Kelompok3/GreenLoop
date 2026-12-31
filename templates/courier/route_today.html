@@ -14,7 +14,7 @@
 <div class="route-head">
     <div>
         <h1 class="page-title">Rute Hari Ini · {{ route.dateDisplay }}</h1>
-        <p class="page-subtitle">Ditugaskan: <span id="route-total">{{ route.total }}</span> penjemputan · Selesai: <span id="route-completed">{{ route.completed }}</span></p>
+        <p class="page-subtitle">Ditugaskan: <span id="route-total">{{ route.total }}</span> penjemputan · Selesai: <span id="route-completed">{{ route.completed }}</span>{% if demo_mode %}. Mode demo aktif: semua langkah bisa dicoba tanpa pindah lokasi.{% endif %}</p>
     </div>
 
     <label class="duty-switch" for="duty-toggle">
@@ -70,6 +70,9 @@
                 </li>
                 {% endfor %}
             </ol>
+            <button type="button" class="route-btn-outline route-demo-take" id="route-demo-take" {% if not demo_mode %}hidden{% endif %}>
+                <i data-lucide="plus"></i> Ambil Penjemputan (Mode Demo)
+            </button>
         </section>
 
         {# Diisi route.js sesuai titik yang dipilih #}

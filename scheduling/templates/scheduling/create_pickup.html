@@ -51,7 +51,7 @@
 
       <div class="pk-legend">
         <span><i class="pk-dot pk-dot-selected"></i> Dipilih</span>
-        <span><i class="pk-dot pk-dot-off"></i> Tanggal tidak tersedia</span>
+        <span><i class="pk-dot pk-dot-off"></i> {% if demo_mode %}Tanggal lewat{% else %}Tanggal tidak tersedia{% endif %}</span>
       </div>
 
       <div id="date-error" class="pk-error d-none">Silakan pilih tanggal penjemputan terlebih dahulu.</div>
@@ -185,6 +185,7 @@
   var form       = document.getElementById('pickup-form');
   var serverToday = '{{ schedule_today|default:"" }}';
   var serverNowMinutes = Number('{{ schedule_now_minutes|default:0 }}');
+  var demoMode = {{ demo_mode|yesno:'true,false' }};   // mode demo: semua slot hari ini dan hari Minggu boleh dipilih
   var bookingLeadMinutes = 60;
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -212,7 +213,9 @@
   var dateError = document.getElementById('date-error');
 
   function dateHasAvailableSlot(date) {
-    if (!date || date < today || date.getDay() === 0) return false;
+    if (!date || date < today) return false;
+    if (demoMode) return true;
+    if (date.getDay() === 0) return false;
     var dateValue = iso(date);
     return Array.prototype.some.call(slotSelect.options, function (opt) {
       if (!opt.value) return false;
@@ -290,7 +293,7 @@
         var startMatch = opt.value.match(/^(\d{2}):(\d{2})/);
         if (!startMatch) return false;
         var slotStartMinutes = +startMatch[1] * 60 + +startMatch[2];
-        return iso(selected) > serverToday || slotStartMinutes >= serverNowMinutes + bookingLeadMinutes;
+        return demoMode || iso(selected) > serverToday || slotStartMinutes >= serverNowMinutes + bookingLeadMinutes;
       })();
       if (!available) return;
       availableCount++;
@@ -306,7 +309,7 @@
       var selectedOption = Array.prototype.find.call(slotSelect.options, function (opt) {
         return opt.value === slotSelect.value;
       });
-      if (!selectedOption || !selected || (iso(selected) === serverToday &&
+      if (!selectedOption || !selected || (!demoMode && iso(selected) === serverToday &&
           (+selectedOption.value.slice(0, 2) * 60 + +selectedOption.value.slice(3, 5)) < serverNowMinutes + bookingLeadMinutes)) {
         slotSelect.value = '';
       }

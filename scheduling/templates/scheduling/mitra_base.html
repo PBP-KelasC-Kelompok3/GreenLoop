@@ -70,8 +70,8 @@
 
     <div class="sidebar-bottom">
       <div class="pilot-card">
-        <p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> Area Layanan: Kota Depok</p>
-        <p>Penjemputan GreenLoop saat ini beroperasi di wilayah Depok.</p>
+        <p class="pilot-title"><i class="bi bi-geo-alt-fill"></i> {% if demo_mode %}Mode Demo Aktif{% else %}Area Layanan: Kota Depok{% endif %}</p>
+        <p>{% if demo_mode %}Titik penjemputan boleh di mana saja.{% else %}Penjemputan GreenLoop saat ini beroperasi di wilayah Depok.{% endif %}</p>
       </div>
 
       {% if user.is_authenticated %}
