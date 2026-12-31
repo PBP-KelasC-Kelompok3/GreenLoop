@@ -31,7 +31,7 @@
         dutyToggle: document.getElementById("duty-toggle"),
         dutyLabel: document.getElementById("duty-label"),
         total: document.getElementById("route-total"),
-        completed: document.getElementById("route-completed")
+        demoTake: document.getElementById("route-demo-take")
     };
 
     /* ===== Fungsi kecil ===== */
@@ -145,12 +145,14 @@
     function renderList() {
         els.list.innerHTML = "";
         if (els.total) els.total.textContent = plan.stops.length;   // ikut berubah saat rute bertambah tanpa muat ulang
-        if (els.completed) els.completed.textContent = plan.stops.filter(function (s) { return s.status === "done"; }).length;
         if (!plan.stops.length) {
             els.list.appendChild(el("li", "route-empty", [
-                "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini. Pastikan akun sedang bertugas."
+                plan.demoMode
+                    ? "Belum ada penjemputan di rutemu. Ambil yang sudah disetujui admin untuk mencoba."
+                    : "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini."
             ]));
         }
+        if (els.demoTake) els.demoTake.hidden = !plan.demoMode;
         plan.stops.forEach(function (s) {
             var badge = el("span", "route-badge");
             if (s.status === "done") badge.appendChild(icon("check"));
@@ -252,7 +254,7 @@
         var points = el("p", { id: "route-points", class: "route-points", text: "Isi berat untuk melihat Waste Points." });
         var error = el("p", { id: "route-weight-error", class: "field-error", hidden: "" });
         var startBtn = el("button", { type: "button", class: "route-btn-outline", id: "route-start" }, [icon("navigation"), "Mulai Perjalanan"]);
-        var finishBtn = el("button", { type: "button", class: "btn-submit", id: "route-finish" }, [icon("check"), s.isDemo ? "Selesaikan Penjemputan" : "Selesai Pikap"]);
+        var finishBtn = el("button", { type: "button", class: "btn-submit", id: "route-finish" }, [icon("check"), s.isDemo ? "Selesaikan Penjemputan (Mode Demo)" : "Selesai Pikap"]);
         var arrival = el("p", { class: "route-arrival-note", "aria-live": "polite" });
 
         startBtn.disabled = s.status === "active";
@@ -345,6 +347,15 @@
             .finally(function () { busy = false; if (!failed) renderDetail(); refreshIcons(); });
     }
 
+    function takeDemoPickup() {
+        run(plan.demoTakeUrl, new FormData(), function (payload) {
+            applyPlan(payload.plan, true);
+            showToast(payload.message, false);
+        }, function (errors) {
+            showToast((errors.__all__ || ["Gagal mengambil penjemputan."]).join(" "), true);
+        });
+    }
+
     function startPickup(s) {
         run(plan.startUrl.replace("{id}", s.id), withPos(new FormData()), function (payload) {
             applyPlan(payload.plan, true);
@@ -390,11 +401,12 @@
         var arrived = finishStop.status === "active" && (finishStop.isDemo || (distance !== null && distance <= ARRIVAL_RADIUS_M));
         finishButton.disabled = !arrived;
 
-        arrivalNote.hidden = finishStop.isDemo;
-        if (finishStop.isDemo) {
-            arrivalNote.textContent = "";
+        if (finishStop.status !== "active" && finishStop.isDemo) {
+            arrivalNote.textContent = "Mode demo: klik Mulai Perjalanan, lalu penjemputan bisa langsung diselesaikan dari mana saja.";
         } else if (finishStop.status !== "active") {
             arrivalNote.textContent = "Mulai perjalanan terlebih dahulu; pikap baru bisa diselesaikan setelah tiba di lokasi.";
+        } else if (finishStop.isDemo) {
+            arrivalNote.textContent = "Mode demo: penjemputan bisa langsung diselesaikan tanpa pindah ke lokasi mitra.";
         } else if (distance === null) {
             arrivalNote.textContent = "Aktifkan izin lokasi agar kedatangan di lokasi mitra bisa diverifikasi.";
         } else if (arrived) {
@@ -773,6 +785,7 @@
 
     initMap();
     initDuty();
+    if (els.demoTake) els.demoTake.addEventListener("click", takeDemoPickup);
     /* Di layar kecil, ringkasan dan pesan posisi diketuk untuk dibuka atau ditutup */
     function initOverlayToggles() {
         [els.summary, els.mapMsg].forEach(function (node) {

@@ -1,5 +1,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from .demo_mode import demo_mode_enabled
 from .models import MitraProfile, PickupSchedule
 from .schedule_rules import (
     MOTOR_BOX_MAX_WEIGHT_KG,
@@ -90,7 +91,7 @@ class PickupScheduleForm(forms.ModelForm):
         time_slot = cleaned_data.get('pickup_time_slot')
         if pickup_date and time_slot:
             try:
-                validate_pickup_window(pickup_date, time_slot)
+                validate_pickup_window(pickup_date, time_slot, demo=demo_mode_enabled())
             except ValidationError as error:
                 self.add_error('pickup_time_slot', error)
         return cleaned_data

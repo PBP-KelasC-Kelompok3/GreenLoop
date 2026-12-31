@@ -25,7 +25,7 @@ from .maps import (
     service_boundary,
 )
 from .models import CourierAssignment, POINTS_PER_KG, CourierProfile, PickupRecord, WeightLog, points_for
-from .dispatch import dispatch_pending_pickups
+from .dispatch import dispatch_pending_pickups, take_demo_pickup
 from media_storage.links import absolute_media_url
 from scheduling.demo_mode import demo_mode_enabled
 from scheduling.models import PickupSchedule
@@ -170,7 +170,6 @@ def build_route_payload(request):
             "vehicleType": getattr(getattr(request.user, "courierprofile", None), "get_vehicle_type_display", lambda: "")(),
         },
         "total": len(order),
-        "completed": sum(1 for stop in order if statuses[stop.pk] == "done"),
         "origin": {"lat": origin[0], "lng": origin[1]} if origin else None,
         "locationNote": location_note,
         "bounds": DEPOK_BOUNDS,
@@ -212,6 +211,7 @@ def build_route_payload(request):
         "startUrl": reverse("courier_api:start_pickup", args=[0]).replace("/0/", "/{id}/"),
         "finishUrl": reverse("courier_api:finish_pickup", args=[0]).replace("/0/", "/{id}/"),
         "dutyUrl": reverse("courier_api:toggle_duty"),
+        "demoTakeUrl": reverse("courier_api:demo_take_pickup"),
     }
 
 
@@ -407,6 +407,29 @@ def finish_pickup(request, pk):
 
 @role_required(['courier'])
 @require_POST
+def demo_take_pickup(request):
+    """Mode demo: ambil satu pickup yang sudah disetujui admin, walau ditugaskan ke kurir lain."""
+    if not demo_mode_enabled():
+        return _error("Fitur ini hanya tersedia di mode demo.", status=403)
+    profile, _ = CourierProfile.objects.get_or_create(user=request.user)
+    if not profile.is_approved:
+        return _error("Akun kurir ini belum disetujui admin.", status=403)
+    expire_missed_pickups()
+    pickup = take_demo_pickup(request.user)
+    if pickup is None:
+        return _error(
+            "Belum ada penjemputan yang bisa diambil. Ajukan dari akun Mitra, lalu setujui dari akun Admin.",
+            status=404,
+        )
+    return JsonResponse({
+        "ok": True,
+        "message": f"PK-{pickup.pk:04d} sekarang ada di rutemu.",
+        "plan": build_route_payload(request),
+    })
+
+
+@role_required(['courier'])
+@require_POST
 def toggle_duty(request):
     """Ubah status Sedang Bertugas / Tidak Bertugas (AJAX)."""
     profile, _ = CourierProfile.objects.get_or_create(user=request.user)
@@ -426,9 +449,7 @@ def toggle_duty(request):
     profile.is_on_duty = on_duty
     profile.save(update_fields=["is_on_duty"])
 
-    # Setelah status berubah ke tidak bertugas, jadwal yang belum dimulai
-    # juga dicoba dialihkan ke kurir lain yang aktif dan sedang bertugas.
-    dispatched = dispatch_pending_pickups()
+    dispatched = dispatch_pending_pickups() if profile.is_on_duty else []
 
     return JsonResponse({
         "ok": True,

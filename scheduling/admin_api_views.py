@@ -1,13 +1,10 @@
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import can_manage_greenloop
-from courier.dispatch import (
-    dispatch_pending_pickups,
-    dispatch_pickup,
-    dispatch_wait_message,
-)
+from courier.dispatch import dispatch_pickup, dispatch_wait_message
 from media_storage.links import absolute_media_url
 from scheduling.models import MitraProfile, PickupSchedule
 
@@ -26,7 +23,9 @@ def _admin_pickup_payload(request, pickup):
         ]
     photo_url = None
     if pickup.waste_photo:
-        photo_url = absolute_media_url(request, pickup.waste_photo.url)
+        photo_url = absolute_media_url(
+            request, reverse('admin_pickup_photo', args=[pickup.pk])
+        )
     courier_name = None
     if assignment is not None:
         courier = assignment.courier
@@ -70,7 +69,6 @@ def admin_pickups(request):
 
     from scheduling.pickup_expiry import expire_missed_pickups
     expire_missed_pickups()
-    dispatch_pending_pickups()
 
     rows = PickupSchedule.objects.select_related('mitra').prefetch_related(
         'courier_assignment__courier'
