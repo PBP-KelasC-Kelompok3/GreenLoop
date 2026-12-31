@@ -228,15 +228,6 @@
     dateInput.value = '';
   }
 
-  // Di akhir bulan, buka langsung bulan yang masih punya tanggal tersedia.
-  if (!selected) {
-    var firstOpen = new Date(today);
-    for (var tries = 0; tries < 7 && !dateHasAvailableSlot(firstOpen); tries++) {
-      firstOpen.setDate(firstOpen.getDate() + 1);
-    }
-    view = new Date(firstOpen.getFullYear(), firstOpen.getMonth(), 1);
-  }
-
   function renderCalendar() {
     title.textContent = MONTHS[view.getMonth()] + ' ' + view.getFullYear();
     prev.disabled = (view.getFullYear() === today.getFullYear() && view.getMonth() <= today.getMonth());
