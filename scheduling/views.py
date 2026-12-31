@@ -345,6 +345,8 @@ def admin_dashboard(request):
 
     from .pickup_expiry import expire_missed_pickups
     expire_missed_pickups()
+    from courier.dispatch import dispatch_pending_pickups
+    dispatch_pending_pickups()
 
     # Ambil kata kunci pencarian dari URL (?q=nama)
     search_query = request.GET.get('q', '')

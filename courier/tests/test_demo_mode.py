@@ -11,7 +11,7 @@ from django.utils import timezone
 from PIL import Image
 
 from accounts.models import UserProfile
-from courier.dispatch import dispatch_pickup
+from courier.dispatch import dispatch_pending_pickups, dispatch_pickup
 from courier.maps import RoutingError
 from courier.models import CourierAssignment, CourierProfile
 from courier.tests.helpers import PLAIN_STATIC, make_approved_courier, make_user
@@ -140,6 +140,43 @@ class DemoModeTests(TestCase):
         self.run_courier(other, pickup.pk)
         self.assertEqual(CourierAssignment.objects.get(pickup_schedule=pickup).courier, other)
 
+    def test_taken_pickup_stays_and_admin_shows_the_same_courier(self):
+        pickup = self.pickup()
+        dispatch_pickup(pickup)
+        other = make_courier("kurir_b")
+        CourierProfile.objects.filter(user=other).update(is_on_duty=False)
+        self.client.force_login(other)
+        self.assertEqual(self.client.post("/api/courier/route/demo/take/").status_code, 200)
+
+        def assert_admin_shows_other():
+            # Membuka halaman admin juga menjalankan penugasan otomatis.
+            self.client.force_login(self.admin)
+            self.assertContains(self.client.get("/scheduling/admin-panel/"), "Kurir: <strong>kurir_b</strong>")
+            rows = self.client.get("/api/admin/pickups/").json()["results"]
+            self.assertEqual([r["courier_name"] for r in rows if r["id"] == pickup.pk], ["kurir_b"])
+            self.assertEqual(CourierAssignment.objects.get(pickup_schedule=pickup).courier, other)
+
+        assert_admin_shows_other()
+        self.run_courier(other, pickup.pk)
+        assert_admin_shows_other()
+
+    def test_taking_a_pickup_puts_the_courier_on_duty_so_it_is_not_reassigned(self):
+        pickup = self.pickup()
+        dispatch_pickup(pickup)
+        other = make_courier("kurir_b")
+        CourierProfile.objects.filter(user=other).update(is_on_duty=False)
+        self.client.force_login(other)
+        self.assertEqual(self.client.post("/api/courier/route/demo/take/").status_code, 200)
+        self.assertTrue(CourierProfile.objects.get(user=other).is_on_duty)
+        dispatch_pending_pickups()
+        self.assertEqual(CourierAssignment.objects.get(pickup_schedule=pickup).courier, other)
+
+    def test_nothing_to_take_leaves_duty_unchanged(self):
+        CourierProfile.objects.filter(user=self.courier).update(is_on_duty=False)
+        self.client.force_login(self.courier)
+        self.assertEqual(self.client.post("/api/courier/route/demo/take/").status_code, 404)
+        self.assertFalse(CourierProfile.objects.get(user=self.courier).is_on_duty)
+
     def test_take_ignores_pending_running_and_finished_pickups(self):
         for status in ("PENDING", "IN_PROGRESS", "COMPLETED"):
             row = self.pickup(status=status)
@@ -179,9 +216,9 @@ class DemoModeTests(TestCase):
 
     def test_route_header_counts_a_pickup_for_tomorrow(self):
         self.client.force_login(self.courier)
-        self.assertContains(self.client.get("/courier/route/"), '<span id="route-total">0</span> penjemputan di rutemu')
+        self.assertContains(self.client.get("/courier/route/"), 'Ditugaskan: <span id="route-total">0</span> penjemputan · Selesai: <span id="route-completed">0</span>')
         dispatch_pickup(self.pickup(day=timezone.localdate() + timedelta(days=1)))
-        self.assertContains(self.client.get("/courier/route/"), '<span id="route-total">1</span> penjemputan di rutemu')
+        self.assertContains(self.client.get("/courier/route/"), 'Ditugaskan: <span id="route-total">1</span> penjemputan · Selesai: <span id="route-completed">0</span>')
 
     def test_missing_photo_files_show_a_placeholder(self):
         pickup = self.pickup(waste_photo="pickup_photos/sudah-hilang.png", status="CANCELLED")

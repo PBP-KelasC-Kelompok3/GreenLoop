@@ -286,6 +286,9 @@
                       </a>
                     {% elif pickup.status == 'COMPLETED' or pickup.status == 'completed' or pickup.status == 'Selesai' %}
                       <p class="text-muted small mb-3">Penjemputan ini telah selesai diproses.</p>
+                      {% if pickup.courier_assignment %}
+                        <p class="small mb-2">Kurir: <strong>{{ pickup.courier_assignment.courier.get_full_name|default:pickup.courier_assignment.courier.username }}</strong></p>
+                      {% endif %}
                       <div class="alert alert-success border text-center small mb-0 py-2">
                         <i class="bi bi-check-circle-fill me-1"></i> Status: <strong>Selesai</strong>
                       </div>

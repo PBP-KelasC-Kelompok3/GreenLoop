@@ -170,6 +170,7 @@ def build_route_payload(request):
             "vehicleType": getattr(getattr(request.user, "courierprofile", None), "get_vehicle_type_display", lambda: "")(),
         },
         "total": len(order),
+        "completed": sum(1 for stop in order if statuses[stop.pk] == "done"),
         "origin": {"lat": origin[0], "lng": origin[1]} if origin else None,
         "locationNote": location_note,
         "bounds": DEPOK_BOUNDS,
@@ -415,7 +416,12 @@ def demo_take_pickup(request):
     if not profile.is_approved:
         return _error("Akun kurir ini belum disetujui admin.", status=403)
     expire_missed_pickups()
-    pickup = take_demo_pickup(request.user)
+    with transaction.atomic():
+        pickup = take_demo_pickup(request.user)
+        if pickup is not None and not profile.is_on_duty:
+            # Tugas kurir yang tidak bertugas otomatis dialihkan ke kurir lain.
+            profile.is_on_duty = True
+            profile.save(update_fields=["is_on_duty"])
     if pickup is None:
         return _error(
             "Belum ada penjemputan yang bisa diambil. Ajukan dari akun Mitra, lalu setujui dari akun Admin.",
@@ -449,7 +455,9 @@ def toggle_duty(request):
     profile.is_on_duty = on_duty
     profile.save(update_fields=["is_on_duty"])
 
-    dispatched = dispatch_pending_pickups() if profile.is_on_duty else []
+    # Setelah status berubah ke tidak bertugas, jadwal yang belum dimulai
+    # juga dicoba dialihkan ke kurir lain yang aktif dan sedang bertugas.
+    dispatched = dispatch_pending_pickups()
 
     return JsonResponse({
         "ok": True,

@@ -31,6 +31,7 @@
         dutyToggle: document.getElementById("duty-toggle"),
         dutyLabel: document.getElementById("duty-label"),
         total: document.getElementById("route-total"),
+        completed: document.getElementById("route-completed"),
         demoTake: document.getElementById("route-demo-take")
     };
 
@@ -145,11 +146,12 @@
     function renderList() {
         els.list.innerHTML = "";
         if (els.total) els.total.textContent = plan.stops.length;   // ikut berubah saat rute bertambah tanpa muat ulang
+        if (els.completed) els.completed.textContent = plan.stops.filter(function (s) { return s.status === "done"; }).length;
         if (!plan.stops.length) {
             els.list.appendChild(el("li", "route-empty", [
                 plan.demoMode
                     ? "Belum ada penjemputan di rutemu. Ambil yang sudah disetujui admin untuk mencoba."
-                    : "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini."
+                    : "Belum ada penjemputan yang ditugaskan kepada akun kurir ini untuk hari ini. Pastikan akun sedang bertugas."
             ]));
         }
         if (els.demoTake) els.demoTake.hidden = !plan.demoMode;
@@ -350,6 +352,8 @@
     function takeDemoPickup() {
         run(plan.demoTakeUrl, new FormData(), function (payload) {
             applyPlan(payload.plan, true);
+            if (els.dutyToggle) els.dutyToggle.checked = true;   // mengambil tugas berarti mulai bertugas
+            if (els.dutyLabel) els.dutyLabel.textContent = "Sedang Bertugas";
             showToast(payload.message, false);
         }, function (errors) {
             showToast((errors.__all__ || ["Gagal mengambil penjemputan."]).join(" "), true);
